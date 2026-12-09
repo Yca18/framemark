@@ -176,6 +176,24 @@ def test_crop_too_far_off_centre_fails(signed):
 
 
 @ffmpeg
+def test_captioned_vertical_crop_is_cropped(signed):
+    """A caption bar over the bottom of the crop moves the window's pHash far out of reach, but
+    it covers only edge tiles: the tile fallback still finds every frame."""
+    d, frames, v4, _ = signed
+    captioned = []
+    for f in _crop(frames):
+        f = f.copy()
+        h, w = f.shape[:2]
+        f[int(h * 0.80):int(h * 0.92), int(w * 0.06):int(w * 0.94)] = 20
+        f[int(h * 0.83):int(h * 0.86), int(w * 0.12):int(w * 0.8)] = 235
+        captioned.append(f)
+    path = d / "crop-caption.mp4"
+    _encode(captioned, path, 26)
+    res = check_segment_video(path, v4)
+    assert res.counts.get(CROPPED, 0) == N and res.intact, res.counts
+
+
+@ffmpeg
 def test_face_sized_swap_inside_the_crop_fails(signed):
     d, frames, v4, _ = signed
     crops = _crop(frames)
@@ -274,15 +292,19 @@ def test_sign_with_crops_writes_v4_and_cli_says_cropped(tmp_path, key):
 
 
 @ffmpeg
-def test_sign_without_crops_stays_v3(tmp_path, key):
+def test_crops_are_on_by_default_where_the_source_allows(tmp_path, key):
     src = tmp_path / "in.mp4"
     _encode(_natural(20, size=HD), src, 18)
-    m = sign_segment_video(src, None, key, CID, "ep1", "phash", width=1280, height=720, fps=30,
-                           has_audio=False)
-    assert m.format == sg.FORMAT_V3
-    m = sign_segment_video(src, None, key, CID, "ep1", "phash", width=1280, height=720, fps=30,
-                           has_audio=False, crops=True)
+    sign = lambda path, w, h, **kw: sign_segment_video(path, None, key, CID, "ep1", "phash", width=w,
+                                                        height=h, fps=30, has_audio=False, **kw)
+    assert sign(src, 1280, 720, crops=False).format == sg.FORMAT_V3
+    m = sign(src, 1280, 720)
     assert m.format == sg.FORMAT_V4 and len(m.all_crop_phashes()) == 20
+    small = tmp_path / "small.mp4"
+    _encode(_natural(10, size=(360, 640)), small, 18)
+    assert sign(small, 640, 360).format == sg.FORMAT_V3        # too small: v3, no error
+    with pytest.raises(ValueError):
+        sign(small, 640, 360, crops=True)
     pooled = sign_segment_video(src, None, key, CID, "ep1", "phash", width=1280, height=720, fps=30,
                                 has_audio=False, crops=True, workers=2)
     assert pooled.all_crop_phashes() == m.all_crop_phashes() and pooled.all_crop_tiles() == m.all_crop_tiles()

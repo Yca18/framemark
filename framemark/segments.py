@@ -142,9 +142,14 @@ CROP_MAX_SHARE = 0.8
 # 4x4 tiles need ~70 px of width to hash stably (at 360 rows honest re-encodes drifted interior
 # tiles 16-22 bits, as far as a face swap; at 720 they pass, scripts/bench_crops.py).
 CROP_MIN_HEIGHT = 720
-# The verifier searches at this frame height (a received crop is resized to it first, up or
-# down): 123 window positions across a 9:16 crop, ~7 once the position is locked.
+# The verifier searches on a *crop strip*: the received frame in grey, resized once to
+# CROP_STRIP_ROWS rows and to the width it would have at CROP_WORK_HEIGHT rows (405 px for a
+# 9:16 frame).  Windows are cut from the strip one pixel apart (123 positions across a 9:16
+# crop, ~7 once the position is locked) and hashed like any picture (pHash resizes to 64 rows,
+# tiles to 128), so a strip is all a verifier needs: the browser extension keeps one per frame
+# instead of pixels.
 CROP_WORK_HEIGHT = 720
+CROP_STRIP_ROWS = 128
 # A received frame takes the crop path only if it is narrower than the signed one by this factor.
 # A same-shape copy whose sides were changed must fail, not pass as a crop.
 CROP_NARROWER = 0.97
@@ -263,6 +268,16 @@ def crop_window(rgb: np.ndarray) -> np.ndarray:
     iw = min(w, crop_window_width(h))
     x = (w - iw) // 2
     return np.ascontiguousarray(rgb[:, x:x + iw])
+
+
+def crop_strip(rgb: np.ndarray) -> np.ndarray:
+    """The crop strip of a received frame (CROP_STRIP_ROWS x width-at-720-rows, grey uint8):
+    what :meth:`SegmentStreamVerifier.check_crop_strip` searches.  PIL's convert("L") and
+    LANCZOS resize, which the extension reproduces exactly."""
+    h, w = rgb.shape[:2]
+    width = max(1, int(round(w * CROP_WORK_HEIGHT / h)))
+    grey = Image.fromarray(np.ascontiguousarray(rgb)).convert("L")
+    return np.asarray(grey.resize((width, CROP_STRIP_ROWS), Image.Resampling.LANCZOS))
 
 
 def compute_crop_hashes(rgb: np.ndarray) -> tuple[int, list[int]]:
@@ -941,26 +956,24 @@ class SegmentStreamVerifier:
         return m.has_crops and h > 0 and w * m.source_height < CROP_NARROWER * m.source_width * h
 
     def _check_crop(self, rgb: np.ndarray) -> FrameCheck | None:
-        """v4: slide the signed crop window across a narrower frame and report it CROPPED when a
-        position matches a signed crop window (pHash within threshold, tiles passing
-        :func:`tile_verdict`).  None when nothing matches: the caller then checks the frame as
-        usual (it will fail).
+        """:meth:`check_crop_strip` on this frame's :func:`crop_strip`."""
+        return self.check_crop_strip(crop_strip(rgb))
+
+    def check_crop_strip(self, strip: np.ndarray) -> FrameCheck | None:
+        """v4: slide the signed crop window across a narrower frame's :func:`crop_strip` and
+        report it CROPPED when a position matches a signed crop window (pHash within threshold,
+        tiles passing :meth:`_crop_tiles_pass`).  None when nothing matches: the caller then
+        checks the frame as usual (it will fail).  Call only for frames :meth:`_narrower`
+        accepts.
 
         The expected next frame is tried first, at the position found last time (±CROP_LOCK_PX)
         and then at every position: in a pan the window of frame N+1 sits a few pixels from
         frame N's, so "first position that matches anything" would jump between frames.  Only
-        if the expected frame matches nowhere is the best match near it accepted (it may be a
-        discontinuity, as in :meth:`_align`).
-
-        The frame is resized to CROP_WORK_HEIGHT (or the signed height, if lower) first, up or
-        down; a crop keeps the full height, so the window is ``crop_window_width`` of that
-        height wide."""
-        h, w = rgb.shape[:2]
-        wh = min(self.manifest.source_height, CROP_WORK_HEIGHT)
-        ww = max(1, int(round(w * wh / h)))
-        small = rgb if wh == h else np.asarray(
-            Image.fromarray(np.ascontiguousarray(rgb)).resize((ww, wh), Image.Resampling.LANCZOS))
-        iw = crop_window_width(wh)
+        if the expected frame matches nowhere are its tiles tried near the last position without
+        the pHash (a caption over the crop), and then the best match near it accepted (it may be
+        a discontinuity, as in :meth:`_align`)."""
+        ww = strip.shape[1]
+        iw = crop_window_width(CROP_WORK_HEIGHT)
         if iw > ww:
             return None
         xs = range(ww - iw + 1)
@@ -970,12 +983,12 @@ class SegmentStreamVerifier:
 
         def ph_at(x: int) -> int:
             if x not in hashes:
-                hashes[x] = compute_phash(np.ascontiguousarray(small[:, x:x + iw]), self._bits)
+                hashes[x] = compute_phash(np.ascontiguousarray(strip[:, x:x + iw]), self._bits)
             return hashes[x]
 
-        def accept(x: int, idx: int) -> FrameCheck | None:
-            v = self._crop_tiles_pass(np.ascontiguousarray(small[:, x:x + iw]), idx)
-            if v is None:
+        def accept(x: int, idx: int, overlay: bool = False) -> FrameCheck | None:
+            v = self._crop_tiles_pass(np.ascontiguousarray(strip[:, x:x + iw]), idx)
+            if v is None or (overlay and v.share >= 1.0):
                 return None
             dist = hamming(ph_at(x), self._crop_ints[idx])
             self.checked += 1
@@ -1005,6 +1018,16 @@ class SegmentStreamVerifier:
                 return fc
         if (fc := try_expected(xs)) is not None:
             return fc
+        # A caption or sticker over the crop moves the window's pHash too far to locate it, but
+        # its tiles still pass: try the expected frame's tiles where the window was last (or at
+        # the centre), as full frames fall back to tiles.  Only if some edge tile differs: an
+        # overlay must explain the pHash miss.  With every edge intact the change is in the
+        # middle (a face swap), which the pHash gate is there to catch.
+        if expected < n:
+            home = self._crop_x if self._crop_x is not None else (ww - iw) // 2
+            for x in sorted((x for x in xs if abs(x - home) <= CROP_LOCK_PX), key=lambda x: abs(x - home)):
+                if (fc := accept(x, expected, overlay=True)) is not None:
+                    return fc
         best: list[tuple[int, int, int]] = []          # (distance, x, signed index)
         for x in xs:
             idx, dist = self._align(ph_at(x), table=self._crop_ph)

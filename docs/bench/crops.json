@@ -18,8 +18,8 @@
         }
       },
       "ms_per_frame": {
-        "full_frame_hashes": 4.321388193347957,
-        "both_crops_extra": 5.14920930659476
+        "full_frame_hashes": 4.2949773600169765,
+        "both_crops_extra": 5.11156986001879
       },
       "raw_bytes_per_frame": {
         "full_frame": 160,
@@ -29,21 +29,21 @@
       "renditions": {
         "9:16 1080x1920 3M": {
           "crop_phash_pass": 1.0,
-          "crop_tiles_pass": 1.0,
+          "crop_tiles_pass": 0.9933333333333333,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 2.0,
-          "crop_dist_max": 8
+          "crop_dist_max": 6
         },
         "9:16 720x1280 1.2M": {
           "crop_phash_pass": 1.0,
           "crop_tiles_pass": 1.0,
           "full_frame_pass": 0.0,
-          "crop_dist_p50": 0.0,
-          "crop_dist_max": 4
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
         },
         "9:16 360x640 400k": {
           "crop_phash_pass": 1.0,
-          "crop_tiles_pass": 0.96,
+          "crop_tiles_pass": 0.9733333333333334,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 2.0,
           "crop_dist_max": 8
@@ -53,7 +53,7 @@
           "crop_tiles_pass": 0.9966666666666667,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 2.0,
-          "crop_dist_max": 6
+          "crop_dist_max": 4
         },
         "9:16 off 0.5%": {
           "crop_phash_pass": 0.0033333333333333335,
@@ -102,10 +102,10 @@
           "crop_tiles_pass": 0.99,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 66.0,
-          "crop_dist_max": 78
+          "crop_dist_max": 80
         },
         "9:16 + face-sized swap": {
-          "crop_phash_pass": 0.38666666666666666,
+          "crop_phash_pass": 0.41,
           "crop_tiles_pass": 0.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 14.0,
@@ -127,8 +127,8 @@
         }
       },
       "ms_per_frame": {
-        "full_frame_hashes": 3.8033537499723025,
-        "both_crops_extra": 5.190719860062624
+        "full_frame_hashes": 3.868483890061422,
+        "both_crops_extra": 5.2622197233722545
       },
       "raw_bytes_per_frame": {
         "full_frame": 160,
@@ -148,7 +148,7 @@
           "crop_tiles_pass": 1.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 0.0,
-          "crop_dist_max": 6
+          "crop_dist_max": 4
         },
         "9:16 360x640 400k": {
           "crop_phash_pass": 1.0,
@@ -162,7 +162,7 @@
           "crop_tiles_pass": 1.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 0.0,
-          "crop_dist_max": 4
+          "crop_dist_max": 6
         },
         "9:16 off 0.5%": {
           "crop_phash_pass": 0.0,
@@ -214,7 +214,7 @@
           "crop_dist_max": 48
         },
         "9:16 + face-sized swap": {
-          "crop_phash_pass": 0.016666666666666666,
+          "crop_phash_pass": 0.013333333333333334,
           "crop_tiles_pass": 0.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 26.0,
@@ -236,8 +236,8 @@
         }
       },
       "ms_per_frame": {
-        "full_frame_hashes": 3.5014206932586,
-        "both_crops_extra": 4.977240416725787
+        "full_frame_hashes": 3.566034443307823,
+        "both_crops_extra": 4.968305416696239
       },
       "raw_bytes_per_frame": {
         "full_frame": 160,
@@ -250,7 +250,7 @@
           "crop_tiles_pass": 1.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 2.0,
-          "crop_dist_max": 6
+          "crop_dist_max": 4
         },
         "9:16 720x1280 1.2M": {
           "crop_phash_pass": 1.0,
@@ -306,7 +306,7 @@
           "crop_tiles_pass": 0.0,
           "full_frame_pass": 0.0,
           "crop_dist_p50": 116.0,
-          "crop_dist_max": 130
+          "crop_dist_max": 128
         },
         "9:16 off 10%": {
           "crop_phash_pass": 0.0,
@@ -319,7 +319,7 @@
           "crop_phash_pass": 0.0,
           "crop_tiles_pass": 1.0,
           "full_frame_pass": 0.0,
-          "crop_dist_p50": 38.0,
+          "crop_dist_p50": 40.0,
           "crop_dist_max": 50
         },
         "9:16 + face-sized swap": {
@@ -345,8 +345,8 @@
         }
       },
       "ms_per_frame": {
-        "full_frame_hashes": 3.6083130566597297,
-        "both_crops_extra": 4.942175280011725
+        "full_frame_hashes": 8.253303469973616,
+        "both_crops_extra": 8.074033333299061
       },
       "raw_bytes_per_frame": {
         "full_frame": 160,
@@ -400,7 +400,7 @@
           "crop_phash_pass": 0.0,
           "crop_tiles_pass": 0.0,
           "full_frame_pass": 0.0,
-          "crop_dist_p50": 120.0,
+          "crop_dist_p50": 118.0,
           "crop_dist_max": 130
         },
         "9:16 off 3%": {
@@ -460,7 +460,6 @@
   },
   "inner_search": {
     "inner": 0.7,
-    "step": 4,
     "sample": 5,
     "renditions": {
       "9:16 1080x1920 3M": {
@@ -476,7 +475,7 @@
       "9:16 360x640 400k": {
         "frames": 240,
         "phash": 240,
-        "phash_and_tiles": 233
+        "phash_and_tiles": 240
       },
       "9:16 off 0.5%": {
         "frames": 240,
@@ -486,7 +485,7 @@
       "9:16 off 1%": {
         "frames": 240,
         "phash": 240,
-        "phash_and_tiles": 239
+        "phash_and_tiles": 240
       },
       "9:16 off 2%": {
         "frames": 240,
@@ -500,20 +499,30 @@
       },
       "9:16 off 5%": {
         "frames": 240,
-        "phash": 19,
-        "phash_and_tiles": 9
+        "phash": 11,
+        "phash_and_tiles": 5
       },
       "9:16 off 10%": {
         "frames": 240,
         "phash": 0,
         "phash_and_tiles": 0
+      },
+      "9:16 + caption": {
+        "frames": 240,
+        "phash": 0,
+        "phash_and_tiles": 240
+      },
+      "9:16 + face-sized swap": {
+        "frames": 240,
+        "phash": 17,
+        "phash_and_tiles": 13
       }
     },
     "false_matches": {
       "same_clip_far": {
-        "hits": 631,
+        "hits": 570,
         "pairs": 45888,
-        "rate": 0.013750871687587169
+        "rate": 0.012421548117154811
       },
       "other_clips": {
         "hits": 0,

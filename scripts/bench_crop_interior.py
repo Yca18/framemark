@@ -3,7 +3,8 @@
 Behind ``segments.CROP_INTERIOR_WORST`` / ``CROP_INTERIOR_REST`` (docs/bench/crops.md, "Verifier
 rule"). Signs the crop window of 150 frames of a 720p clip, re-cuts them to a centred 9:16 crop
 (honest, or with a swapped rectangle in the middle), re-encodes, finds the window at its best
-pixel offset, and reports the worst and second-worst interior tile distance per frame.
+pixel offset on the received frame's crop strip (as the verifier does), and reports the worst
+and second-worst interior tile distance per frame.
 
     python scripts/bench_crop_interior.py [--source samples/apollo11_one_small_step.mp4]
 """
@@ -64,11 +65,11 @@ def main() -> None:
         _encode(src, d / "c.mp4", crf)
         worst, ok_ph, passing = [], 0, 0
         for i, f in enumerate(_read(d / "c.mp4")):
-            h, w = f.shape[:2]
-            iw = sg.crop_window_width(h)
-            x = min(range(w - iw + 1), key=lambda x: sg.hamming(
-                sg.compute_phash(np.ascontiguousarray(f[:, x:x + iw])), signed[i][0]))
-            win = np.ascontiguousarray(f[:, x:x + iw])
+            strip = sg.crop_strip(f)
+            iw = sg.crop_window_width(sg.CROP_WORK_HEIGHT)
+            x = min(range(strip.shape[1] - iw + 1), key=lambda x: sg.hamming(
+                sg.compute_phash(np.ascontiguousarray(strip[:, x:x + iw])), signed[i][0]))
+            win = np.ascontiguousarray(strip[:, x:x + iw])
             ph = sg.hamming(sg.compute_phash(win), signed[i][0]) <= sg.PHASH_THRESHOLD
             tl = sg.compute_tile_hashes(win)
             ds = sorted((sg.hamming(tl[k], signed[i][1][k]) for k in inner), reverse=True)
