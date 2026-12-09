@@ -127,6 +127,7 @@ class Player:
         invalid_count  = 0
         unread_count   = 0
         partial_count  = 0
+        cropped_count  = 0
         seal:          VideoSeal | None          = None
         seal_valid:    bool | None               = None
         creator_id:    str | None                = None
@@ -190,6 +191,7 @@ class Player:
                     unread_count += sf.unread
                     invalid_count += sf.invalid
                     partial_count += sf.partial
+                    cropped_count += sf.cropped
                     if pub_key is not None and creator_id:
                         _start_domain_check(creator_id, pub_key)
                 else:
@@ -273,7 +275,7 @@ class Player:
 
                 status = hud.Status.from_counts(
                     checked=content_frames - unread_count if seg_sv is not None else content_frames,
-                    invalid=invalid_count, unread=unread_count, partial=partial_count, creator=creator_id,
+                    invalid=invalid_count, unread=unread_count, partial=partial_count, cropped=cropped_count, creator=creator_id,
                     seal_valid=seal_valid, identity=_identity_text(domain_result, domain_checking),
                     detail=detail, identity_severity=_identity_severity(domain_result, self._public_key is not None),
                     foreign=_foreign(),
@@ -315,7 +317,7 @@ class Player:
             ret_bgr = np.zeros((self._dh, self._dw, 3), np.uint8)
             final = hud.Status.from_counts(
                 checked=max(1, content_frames - unread_count), invalid=invalid_count,
-                unread=unread_count, partial=partial_count, creator=creator_id, seal_valid=seal_valid,
+                unread=unread_count, partial=partial_count, cropped=cropped_count, creator=creator_id, seal_valid=seal_valid,
                 identity=_identity_text(domain_result, domain_checking), detail=summary,
                 identity_severity=_identity_severity(domain_result, self._public_key is not None),
                 foreign=_foreign(),

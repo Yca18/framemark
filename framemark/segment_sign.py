@@ -35,7 +35,7 @@ from .exceptions import FramemarkError
 from .frametag import FrameTag
 from .frameio import read_bgr
 from .keys import CreatorKey
-from .segments import SegmentManifest, compute_phash, compute_tile_hashes, embed_in_mp4
+from .segments import SegmentManifest, compute_crop_hashes, compute_phash, compute_tile_hashes, embed_in_mp4, signs_crops
 
 TAGGED_STYLES = ("dctmark", "edgestrip")
 DEFAULT_SEGMENT_FRAMES = 30
@@ -131,6 +131,7 @@ class _FrameJob:
     vtag: int
     style: str
     segment_frames: int
+    crops: bool = False
 
 
 def _mark_frame(bgr: np.ndarray, n: int, job: _FrameJob) -> np.ndarray:
@@ -158,13 +159,18 @@ def _init_worker(job: _FrameJob, shm_name: str, shape: tuple[int, ...]) -> None:
     _worker.update(job=job, shm=shm, ring=np.ndarray(shape, dtype=np.uint8, buffer=shm.buf))
 
 
-def _mark_slot(slot: int, n: int) -> tuple[int, list[int]]:
+def _hashes(rgb: np.ndarray, job: _FrameJob) -> tuple:
+    """(pHash, tile hashes, crop hashes or None) of a marked frame."""
+    return compute_phash(rgb), compute_tile_hashes(rgb), compute_crop_hashes(rgb) if job.crops else None
+
+
+def _mark_slot(slot: int, n: int) -> tuple:
     """Mark the BGR frame in ring slot ``slot`` in place (it becomes the RGB output) and return
     its hashes."""
     ring = _worker["ring"]
     rgb = _mark_frame(ring[slot], n, _worker["job"])
     ring[slot] = rgb
-    return compute_phash(rgb), compute_tile_hashes(rgb)
+    return _hashes(rgb, _worker["job"])
 
 
 def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorKey, creator_id: str,
@@ -172,7 +178,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
                        has_audio: bool, segment_frames: int = DEFAULT_SEGMENT_FRAMES,
                        progress: Callable[[int], None] | None = None,
                        workers: int | None = 1, encoder: str = "libx264",
-                       preset: str = "medium") -> SegmentManifest:
+                       preset: str = "medium", crops: bool = False) -> SegmentManifest:
     """Sign ``input_path``; write the marked video, with its manifest in the MP4 metadata, to
     ``output_path`` (None: hashes only, nothing written).  Returns the signed manifest.
 
@@ -181,21 +187,30 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     ``__main__``: call it from under ``if __name__ == "__main__":`` (the CLI and hosted signing
     pass :func:`sign_workers`).  None means :func:`sign_workers`'s default.
     ``encoder`` / ``preset``: see :func:`encoder_args`; they change the encoded file, not the
-    marked pixels or the signed hashes."""
+    marked pixels or the signed hashes.
+    ``crops``: also sign each frame's centre crop window (manifest format 4, roadmap #24), so a
+    vertical or square re-cut of the video verifies as "cropped" (amber).  Refused for a frame
+    too narrow to be re-cut (:func:`~framemark.segments.signs_crops`)."""
+    if crops and not signs_crops(width, height):
+        raise ValueError(f"--crops needs a landscape or square video at least 720 px tall, "
+                         f"not {width}x{height}")
     encoder_args(encoder, preset)       # fail on a bad choice before starting ffmpeg
     workers = sign_workers(workers)
     tmp_out = output_path.with_suffix(".tmp" + output_path.suffix) if output_path else None
     writer = None if tmp_out is None else open_ffmpeg_writer(
         tmp_out, width, height, fps, audio_source=input_path if has_audio else None,
         encoder=encoder, preset=preset)
-    job = _FrameJob(SegmentManifest.build(key, creator_id, video_id, [0]).video_tag, style, segment_frames)
+    job = _FrameJob(SegmentManifest.build(key, creator_id, video_id, [0]).video_tag, style, segment_frames, crops)
 
     phashes: list[int] = []
     tiles: list[list[int]] = []    # format v3: lets verifiers tolerate UI drawn over the edges
+    crop_hashes: list[tuple[int, list[int]]] = []    # format v4: vertical/square re-cuts
 
-    def emit(rgb: np.ndarray, phash: int, tile: list[int]) -> None:
+    def emit(rgb: np.ndarray, phash: int, tile: list[int], crop: tuple | None) -> None:
         phashes.append(phash)
         tiles.append(tile)
+        if crop is not None:
+            crop_hashes.append(crop)
         if writer is not None:
             writer.stdin.write(np.ascontiguousarray(rgb).tobytes())
         if progress is not None:
@@ -206,7 +221,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
         if workers <= 1:
             while (bgr := read_bgr(cap)) is not None:
                 rgb = _mark_frame(bgr, len(phashes), job)
-                emit(rgb, compute_phash(rgb), compute_tile_hashes(rgb))
+                emit(rgb, *_hashes(rgb, job))
         elif (first := read_bgr(cap)) is not None:
             _mark_in_pool(cap, first, job, workers, emit)
     finally:
@@ -217,7 +232,9 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     if not phashes:
         raise ValueError(f"{input_path}: no frames")
     manifest = SegmentManifest.build(key, creator_id, video_id, phashes,
-                                     fps=fps, segment_frames=segment_frames, tile_hashes=tiles)
+                                     fps=fps, segment_frames=segment_frames, tile_hashes=tiles,
+                                     crop_hashes=crop_hashes if crops else None,
+                                     source_size=(width, height) if crops else None)
     if tmp_out is not None:
         embed_in_mp4(tmp_out, manifest, output_path)  # type: ignore[arg-type]
         tmp_out.unlink(missing_ok=True)
@@ -225,7 +242,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
 
 
 def _mark_in_pool(cap: cv2.VideoCapture, first: np.ndarray, job: _FrameJob, workers: int,
-                  emit: Callable[[np.ndarray, int, list[int]], None]) -> None:
+                  emit: Callable[..., None]) -> None:
     """Mark every frame of ``cap`` (starting with ``first``) in a pool of ``workers`` processes,
     calling ``emit`` in frame order.  Each in-flight frame owns one slot of a shared ring: the
     parent copies the decoded frame in, a worker overwrites it with the marked frame, and the
@@ -244,14 +261,14 @@ def _mark_in_pool(cap: cv2.VideoCapture, first: np.ndarray, job: _FrameJob, work
         def finish_oldest() -> None:
             slot, future = pending.popleft()
             try:
-                phash, tile = future.result()
+                hashes = future.result()
             except BrokenProcessPool as exc:
                 raise FramemarkError(
                     "a frame-marking worker process died. Calling sign_segment_video with "
                     "workers > 1 from a script? Put the call under "
                     "`if __name__ == \"__main__\":` (workers re-import __main__), or use "
                     "workers=1.") from exc
-            emit(ring[slot], phash, tile)
+            emit(ring[slot], *hashes)
             free.append(slot)
 
         n, bgr = 0, first

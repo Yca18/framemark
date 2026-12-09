@@ -15,7 +15,7 @@ import numpy as np
 
 from . import dctmark, edgestrip
 from .keys import CreatorPublicKey
-from .segments import NO_MATCH, OK, PARTIAL, FrameCheck, SegmentManifest, SegmentStreamVerifier
+from .segments import CROPPED, NO_MATCH, OK, PARTIAL, FrameCheck, SegmentManifest, SegmentStreamVerifier
 
 
 @dataclass
@@ -35,8 +35,13 @@ class SegmentFrame:
         return self.check.partial
 
     @property
+    def cropped(self) -> bool:
+        """A vertical or square cut of the signed picture (v4 crop hashes): amber, not green."""
+        return self.check.cropped
+
+    @property
     def invalid(self) -> bool:
-        return not self.check.valid and not self.unread and not self.partial
+        return not self.check.valid and not self.unread and not self.partial and not self.cropped
 
     @property
     def debug_label(self) -> str:
@@ -72,6 +77,8 @@ class SegmentPlayback:
         fc = self._sv.check(np.ascontiguousarray(rgb), tag, segment_tag=seg_tag, cropped=True)
         if fc.valid:
             detail = f"frame {fc.frame_number} via {fc.method}"
+        elif fc.cropped:
+            detail = f"frame {fc.frame_number}, cropped (a vertical or square cut of the signed picture)"
         elif fc.partial:
             detail = (f"frame {fc.frame_number} matches except where something is drawn over it "
                       f"({fc.tile_share:.0%} of tiles)")
@@ -153,6 +160,7 @@ class SegmentVideoCheck:
     methods: dict[str, int] = field(default_factory=dict)
     failures: list[tuple[int, FrameCheck]] = field(default_factory=list)   # (frame read, check)
     tile_shares: list[float] = field(default_factory=list)                # one per partial frame
+    cropped_frames: int = 0         # v4: frames that are a crop of the signed frame (CROPPED)
     complete: bool = False          # reached the last signed frame
     over_limit: bool = False        # stopped at max_frames: more frames than the manifest allows
     foreign: int = 0
@@ -161,8 +169,8 @@ class SegmentVideoCheck:
 
     @property
     def bad(self) -> int:
-        """Frames that are neither OK nor PARTIAL."""
-        return sum(v for k, v in self.counts.items() if k not in (OK, PARTIAL))
+        """Frames that are neither OK, PARTIAL nor CROPPED."""
+        return sum(v for k, v in self.counts.items() if k not in (OK, PARTIAL, CROPPED))
 
     @property
     def partial_frames(self) -> int:
@@ -213,6 +221,8 @@ def check_segment_video(path: str | Path, manifest: SegmentManifest, *,
             out.methods[r.method] = out.methods.get(r.method, 0) + 1
             if r.partial:
                 out.tile_shares.append(r.tile_share)  # type: ignore[arg-type]
+            elif r.cropped:
+                out.cropped_frames += 1
             elif not r.valid:
                 out.failures.append((out.checked, r))
             out.checked += 1
