@@ -1,0 +1,329 @@
+{
+  "video": "apollo11_one_small_step.mp4",
+  "frames": 300,
+  "style": "edgestrip",
+  "machine": "arm64 arm 16 CPUs",
+  "python": "3.13.13",
+  "numpy": "2.4.6",
+  "opencv": "4.13.0",
+  "results": [
+    {
+      "height": 480,
+      "width": 854,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "pHash-256 (imagehash)": 1.71,
+        "tile hashes 4x4": 1.28,
+        "decode (OpenCV)": 0.25,
+        "BGR to RGB + badge": 0.25,
+        "edgestrip embed": 0.17,
+        "frame to bytes": 0.03,
+        "manifest build + sign": 0.01
+      },
+      "python_stages_ms_per_frame": 3.69,
+      "encode_ms_per_frame": {
+        "libx264:medium": 5.57,
+        "libx264:veryfast": 2.37
+      },
+      "runs": [
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 1330458,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 3.16,
+          "ms_per_frame": 10.54,
+          "x_realtime": 3.16,
+          "sha256": "83381f518a73d48f6afa8fd148b61940202920376102bf00795f4b8ba01a236a",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 1330458,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 3.47,
+          "ms_per_frame": 11.55,
+          "x_realtime": 2.88,
+          "sha256": "83381f518a73d48f6afa8fd148b61940202920376102bf00795f4b8ba01a236a",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 1180143,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 1.64,
+          "ms_per_frame": 5.46,
+          "x_realtime": 6.1,
+          "sha256": "c69b407209648b54c69706366b328afef3181122025e5a4b5acb11428002b45c",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 1180143,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 2.84,
+          "ms_per_frame": 9.47,
+          "x_realtime": 3.52,
+          "sha256": "c69b407209648b54c69706366b328afef3181122025e5a4b5acb11428002b45c",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 3553407,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 1.54,
+          "ms_per_frame": 5.15,
+          "x_realtime": 6.47,
+          "sha256": "393c6478ab7d81a32355cc64c954fb24df1d55597b53762106e6c6b5511a15c6",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 3553407,
+          "manifest_sha256": "845d8f7d42a796eebe09d89ac8c49083ef0e8771f22798bfe47555013f81bf40",
+          "wall_s": 2.37,
+          "ms_per_frame": 7.89,
+          "x_realtime": 4.22,
+          "sha256": "9151e6c47042cff9a30593933c6f43893bea104b263fa49331701da7089009e4",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 720,
+      "width": 1282,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "pHash-256 (imagehash)": 4.95,
+        "tile hashes 4x4": 4.69,
+        "decode (OpenCV)": 2.04,
+        "BGR to RGB + badge": 0.59,
+        "edgestrip embed": 0.54,
+        "frame to bytes": 0.21,
+        "manifest build + sign": 0.01
+      },
+      "python_stages_ms_per_frame": 13.04,
+      "encode_ms_per_frame": {
+        "libx264:medium": 11.5,
+        "libx264:veryfast": 2.85
+      },
+      "runs": [
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 2795833,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 3.1,
+          "ms_per_frame": 10.35,
+          "x_realtime": 3.22,
+          "sha256": "b8a60e0bf08992b181a138cc5b8ada956ced77c4ceba0073dd4c9cf234770af0",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 2795833,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 5.72,
+          "ms_per_frame": 19.05,
+          "x_realtime": 1.75,
+          "sha256": "b8a60e0bf08992b181a138cc5b8ada956ced77c4ceba0073dd4c9cf234770af0",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 2456078,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 2.93,
+          "ms_per_frame": 9.78,
+          "x_realtime": 3.41,
+          "sha256": "7b9215a7a018ef945ee62f0b30842eafd477e056000ebb9fc482d62dc21d3322",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 2456078,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 3.68,
+          "ms_per_frame": 12.27,
+          "x_realtime": 2.72,
+          "sha256": "7b9215a7a018ef945ee62f0b30842eafd477e056000ebb9fc482d62dc21d3322",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 6761710,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 2.61,
+          "ms_per_frame": 8.7,
+          "x_realtime": 3.83,
+          "sha256": "d51abf0b9e94f3d5468666c13c353be1f9a63c5dd5cd13c86342279ffcb81988",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 6761710,
+          "manifest_sha256": "5b4f78663a623e95cb9d1e5d078c46855165ebccab9b2f01ed6bc2997a2da8a5",
+          "wall_s": 2.92,
+          "ms_per_frame": 9.73,
+          "x_realtime": 3.43,
+          "sha256": "0a89b8d1673b34c4c247fdbf3456282ca7972a5ce03e69030e3de5671061b86a",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 1080,
+      "width": 1922,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "pHash-256 (imagehash)": 4.93,
+        "tile hashes 4x4": 4.86,
+        "decode (OpenCV)": 1.12,
+        "edgestrip embed": 0.56,
+        "BGR to RGB + badge": 0.36,
+        "frame to bytes": 0.19,
+        "manifest build + sign": 0.01
+      },
+      "python_stages_ms_per_frame": 12.01,
+      "encode_ms_per_frame": {
+        "libx264:medium": 25.27,
+        "libx264:veryfast": 10.77
+      },
+      "runs": [
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 5899014,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 9.66,
+          "ms_per_frame": 32.19,
+          "x_realtime": 1.04,
+          "sha256": "d93db17485af3311092c22da0188e9af3b0cbb3b71cacfb4c78f70e618037b40",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 5899014,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 10.37,
+          "ms_per_frame": 34.55,
+          "x_realtime": 0.96,
+          "sha256": "d93db17485af3311092c22da0188e9af3b0cbb3b71cacfb4c78f70e618037b40",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 5252849,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 5.72,
+          "ms_per_frame": 19.05,
+          "x_realtime": 1.75,
+          "sha256": "615fe0c2c64819f63413e937b3b91c156eec265bc30e15d368f2071089497ea8",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 5252849,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 6.02,
+          "ms_per_frame": 20.06,
+          "x_realtime": 1.66,
+          "sha256": "615fe0c2c64819f63413e937b3b91c156eec265bc30e15d368f2071089497ea8",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 12817529,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 4.25,
+          "ms_per_frame": 14.16,
+          "x_realtime": 2.35,
+          "sha256": "f0cf43eed699728e02c26c655f07b35baa26ccd87484b5569ce782efdb19416e",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "style": "edgestrip",
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 12817529,
+          "manifest_sha256": "77c08f821e8e028ea341682d410a0e5141b39abd2fa889aae305d7549b8d59b3",
+          "wall_s": 4.0,
+          "ms_per_frame": 13.34,
+          "x_realtime": 2.5,
+          "sha256": "8884bcec037ffa2ed781adeeb6a0839bded1a6f67780466ef2304f1728081a57",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    }
+  ]
+}

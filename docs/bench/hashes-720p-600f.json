@@ -1,0 +1,157 @@
+{
+  "frames": 600,
+  "width": 1280,
+  "height": 720,
+  "hashes": {
+    "phash64": {
+      "bits": 64,
+      "ms_per_frame": 2.407594929973129,
+      "drift": {
+        "crf28": {
+          "mean": 0.14666666666666667,
+          "p99": 2.0,
+          "max": 2
+        },
+        "crf35": {
+          "mean": 0.25,
+          "p99": 2.0,
+          "max": 2
+        },
+        "crf40": {
+          "mean": 0.46,
+          "p99": 2.0,
+          "max": 4
+        },
+        "480p": {
+          "mean": 0.12666666666666668,
+          "p99": 2.0,
+          "max": 2
+        },
+        "360p": {
+          "mean": 0.14666666666666667,
+          "p99": 2.0,
+          "max": 2
+        },
+        "yt720": {
+          "mean": 0.08333333333333333,
+          "p99": 2.0,
+          "max": 2
+        },
+        "yt360": {
+          "mean": 0.14666666666666667,
+          "p99": 2.0,
+          "max": 2
+        }
+      },
+      "max_drift": 4,
+      "threshold": 5,
+      "collision_at_threshold": 0.6466666666666666,
+      "adjacent_resolved_at_threshold": 0.01001669449081803,
+      "conventional_threshold": 10,
+      "collision_at_conventional": 0.8333333333333334,
+      "far_min_distance_median": 4.0
+    },
+    "phash256": {
+      "bits": 256,
+      "ms_per_frame": 1.7795738883432932,
+      "drift": {
+        "crf28": {
+          "mean": 0.9466666666666667,
+          "p99": 4.0,
+          "max": 4
+        },
+        "crf35": {
+          "mean": 1.71,
+          "p99": 4.019999999999982,
+          "max": 6
+        },
+        "crf40": {
+          "mean": 2.8,
+          "p99": 8.0,
+          "max": 8
+        },
+        "480p": {
+          "mean": 0.86,
+          "p99": 4.0,
+          "max": 4
+        },
+        "360p": {
+          "mean": 0.9633333333333334,
+          "p99": 4.0,
+          "max": 4
+        },
+        "yt720": {
+          "mean": 0.6533333333333333,
+          "p99": 2.0,
+          "max": 4
+        },
+        "yt360": {
+          "mean": 0.9233333333333333,
+          "p99": 4.0,
+          "max": 4
+        }
+      },
+      "max_drift": 8,
+      "threshold": 9,
+      "collision_at_threshold": 0.06166666666666667,
+      "adjacent_resolved_at_threshold": 0.06010016694490818,
+      "conventional_threshold": 40,
+      "collision_at_conventional": 0.8183333333333334,
+      "far_min_distance_median": 28.0
+    },
+    "pdq": {
+      "bits": 256,
+      "ms_per_frame": 13.374484791711438,
+      "drift": {
+        "crf28": {
+          "mean": 1.0933333333333333,
+          "p99": 4.0,
+          "max": 6
+        },
+        "crf35": {
+          "mean": 2.066666666666667,
+          "p99": 6.0,
+          "max": 8
+        },
+        "crf40": {
+          "mean": 3.2733333333333334,
+          "p99": 8.0,
+          "max": 16
+        },
+        "480p": {
+          "mean": 4.786666666666667,
+          "p99": 10.0,
+          "max": 12
+        },
+        "360p": {
+          "mean": 4.283333333333333,
+          "p99": 10.0,
+          "max": 10
+        },
+        "yt720": {
+          "mean": 0.6133333333333333,
+          "p99": 2.019999999999982,
+          "max": 6
+        },
+        "yt360": {
+          "mean": 4.22,
+          "p99": 10.0,
+          "max": 10
+        }
+      },
+      "max_drift": 16,
+      "threshold": 17,
+      "collision_at_threshold": 0.26,
+      "adjacent_resolved_at_threshold": 0.01335559265442404,
+      "conventional_threshold": 31,
+      "collision_at_conventional": 0.53,
+      "far_min_distance_median": 30.0,
+      "quality": {
+        "min": 100,
+        "median": 100.0,
+        "share_ge_50": 1.0
+      },
+      "collision_at_threshold_quality_ge_50": 0.26
+    }
+  }
+}

@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# framemark runtime data
+framemark_data/
+
+# Local manual testing scratch space (scaffolded by scripts/setup_local_testing.sh)
+local_testing/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# macOS
+.DS_Store
+framemark/_chroma_c*.so
+build/
+
+
+# Copied in by the Dockerfile (docs pages); the source is docs/.
+framemark/api/web/docs/
+
+# Operator backups (scripts/backup_postgres.sh) and key copies: never commit them.
+backups/
+*.dump
+*.pem

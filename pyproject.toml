@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "framemark"
+version = "0.1.0"
+description = "Frame-by-frame cryptographic signing and verification for video content"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Luke Stadtler" }]
+requires-python = ">=3.11"
+keywords = [
+    "video",
+    "signing",
+    "verification",
+    "provenance",
+    "authenticity",
+    "ed25519",
+    "deepfake",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = [
+    "cryptography>=41.0",
+    "qrcode[pil]>=7.4",
+    "Pillow>=10.0",
+    "imagehash>=4.3",
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "click>=8.1",
+]
+
+[project.urls]
+Homepage = "https://registry.framemark.io"
+Source = "https://github.com/Yca18/framemark"
+Issues = "https://github.com/Yca18/framemark/issues"
+
+[project.optional-dependencies]
+# Content Credentials (C2PA) record in signed MP4s: `pipx install "framemark[c2pa]"`.
+c2pa = [
+    "c2pa-python>=0.39",
+    "dnspython>=2.6",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "c2pa-python>=0.39",
+    "dnspython>=2.6",
+]
+
+[project.scripts]
+framemark = "framemark.cli:cli"
+framemark-debugger = "framemark.monitor:main"
+framemark-viewer = "framemark.viewer:main"
+framemark-player = "framemark.player:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# Only the package goes into the sdist and wheel: no tests, samples, scripts, docs
+# screenshots, runtime data or deploy files. The optional C extension (setup_ext.py,
+# framemark/src/) is not built here; chromawave falls back to numpy without it.
+[tool.hatch.build.targets.sdist]
+only-include = ["framemark", "README.md", "LICENSE", "pyproject.toml"]
+exclude = ["framemark/src", "*.so", "__pycache__"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["framemark"]
+exclude = ["framemark/src", "*.so", "__pycache__"]

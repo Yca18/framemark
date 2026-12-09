@@ -1,0 +1,311 @@
+{
+  "video": "apollo11_one_small_step.mp4",
+  "frames": 300,
+  "machine": "arm64 arm 16 CPUs",
+  "python": "3.13.13",
+  "numpy": "2.5.5",
+  "opencv": "5.1.0",
+  "results": [
+    {
+      "height": 480,
+      "width": 854,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 12.95,
+        "pHash-256 (imagehash)": 2.28,
+        "tile hashes 4x4": 1.14,
+        "decode (OpenCV)": 0.28,
+        "BGR to RGB + badge": 0.24,
+        "frame to bytes": 0.03,
+        "manifest build + sign": 0.01
+      },
+      "python_stages_ms_per_frame": 16.92,
+      "encode_ms_per_frame": {
+        "libx264:medium": 5.33,
+        "libx264:veryfast": 2.11
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 1699607,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 5.47,
+          "ms_per_frame": 18.22,
+          "x_realtime": 1.83,
+          "sha256": "fcd2f6e4bb31a4f643432c891632823fdfad5d6bb918bd7d9c203e229d5d5f8e",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 1699607,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 4.53,
+          "ms_per_frame": 15.11,
+          "x_realtime": 2.21,
+          "sha256": "fcd2f6e4bb31a4f643432c891632823fdfad5d6bb918bd7d9c203e229d5d5f8e",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 1519444,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 7.57,
+          "ms_per_frame": 25.25,
+          "x_realtime": 1.32,
+          "sha256": "f84a414c5478e29a436a002fabccb1d43a555609a4eb19723f68e8728b88ad53",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 1519444,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 3.48,
+          "ms_per_frame": 11.59,
+          "x_realtime": 2.88,
+          "sha256": "f84a414c5478e29a436a002fabccb1d43a555609a4eb19723f68e8728b88ad53",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 5307509,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 5.01,
+          "ms_per_frame": 16.71,
+          "x_realtime": 2.0,
+          "sha256": "e7798a9c2c84aa2610ff9891ae951011babc77a9e6e0937ad7dd45c9e4e0817e",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 5307509,
+          "manifest_sha256": "62882607edf2024842724c2bfb260eb7ac7f856d896deff9ed05b8335321f48a",
+          "wall_s": 3.24,
+          "ms_per_frame": 10.8,
+          "x_realtime": 3.09,
+          "sha256": "a2695d7515939358be539ce38b4a9566c84c12d1ac2edd7fa5ed88f12ae979d5",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 720,
+      "width": 1282,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 22.75,
+        "tile hashes 4x4": 2.04,
+        "pHash-256 (imagehash)": 1.82,
+        "decode (OpenCV)": 0.42,
+        "BGR to RGB + badge": 0.23,
+        "frame to bytes": 0.07,
+        "manifest build + sign": 0.0
+      },
+      "python_stages_ms_per_frame": 27.33,
+      "encode_ms_per_frame": {
+        "libx264:medium": 11.2,
+        "libx264:veryfast": 4.48
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 3389281,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 10.1,
+          "ms_per_frame": 33.66,
+          "x_realtime": 0.99,
+          "sha256": "e09ef21b4be78cb921b5ecec5c647da2cbacc03fbfde594cf77e55cc5ff74a22",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 3389281,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 7.55,
+          "ms_per_frame": 25.15,
+          "x_realtime": 1.33,
+          "sha256": "e09ef21b4be78cb921b5ecec5c647da2cbacc03fbfde594cf77e55cc5ff74a22",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 2986222,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 8.58,
+          "ms_per_frame": 28.61,
+          "x_realtime": 1.17,
+          "sha256": "cb629efe7f2ab299c5b46ff113db80692250e1337eed54d1751bf3ae968769ad",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 2986222,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 5.62,
+          "ms_per_frame": 18.73,
+          "x_realtime": 1.78,
+          "sha256": "cb629efe7f2ab299c5b46ff113db80692250e1337eed54d1751bf3ae968769ad",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 9647059,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 8.58,
+          "ms_per_frame": 28.61,
+          "x_realtime": 1.17,
+          "sha256": "8fe27451087bf7d01b4c5d9883d83283a39bfb04f1ad0eebca07a74220bc882c",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 9647059,
+          "manifest_sha256": "ec9a7684622998b781fb69fa6767f64988aeae21c5a4b3c27abd001c9c37451f",
+          "wall_s": 4.62,
+          "ms_per_frame": 15.39,
+          "x_realtime": 2.17,
+          "sha256": "5b0c4231d5605aefce6179895c5c12191f21f1a1787612d19ee8b96fbb55bbee",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 1080,
+      "width": 1922,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 41.32,
+        "tile hashes 4x4": 3.72,
+        "pHash-256 (imagehash)": 3.52,
+        "decode (OpenCV)": 0.86,
+        "BGR to RGB + badge": 0.31,
+        "frame to bytes": 0.14,
+        "manifest build + sign": 0.0
+      },
+      "python_stages_ms_per_frame": 49.87,
+      "encode_ms_per_frame": {
+        "libx264:medium": 25.29,
+        "libx264:veryfast": 10.16
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 1,
+          "bytes": 6858371,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 19.95,
+          "ms_per_frame": 66.52,
+          "x_realtime": 0.5,
+          "sha256": "c9dea59d26c2022ed96761c270104dfccb1a6f1090fc8a164b9cc5b9ff86b95d",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 6858371,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 13.85,
+          "ms_per_frame": 46.18,
+          "x_realtime": 0.72,
+          "sha256": "c9dea59d26c2022ed96761c270104dfccb1a6f1090fc8a164b9cc5b9ff86b95d",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 1,
+          "bytes": 5950537,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 15.82,
+          "ms_per_frame": 52.73,
+          "x_realtime": 0.63,
+          "sha256": "dfff295933d7a408de9f43880ae2e655b780a416de284373b2c64010ce1fb78d",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "libx264:veryfast",
+          "workers": 8,
+          "bytes": 5950537,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 9.8,
+          "ms_per_frame": 32.66,
+          "x_realtime": 1.02,
+          "sha256": "dfff295933d7a408de9f43880ae2e655b780a416de284373b2c64010ce1fb78d",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 1,
+          "bytes": 17518618,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 15.66,
+          "ms_per_frame": 52.2,
+          "x_realtime": 0.64,
+          "sha256": "7a111c33f2260b3cf52d025d2637e93b94cd024d4cc0fbc3ff8a117669386a96",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        },
+        {
+          "codec": "videotoolbox",
+          "workers": 8,
+          "bytes": 17518618,
+          "manifest_sha256": "881aa683eb8d9f003d1af44ca6050705ec9f1aa6dd06e6afc1641f0c003bef16",
+          "wall_s": 7.83,
+          "ms_per_frame": 26.11,
+          "x_realtime": 1.28,
+          "sha256": "910ef8fbd886ff981f0e6f932f16dc1fc52998f19012e4f15040e4e31d45e262",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    }
+  ],
+  "conditions": "Measured with another app (a game: ~1.5 cores and the GPU) and endpoint-security agents running; load average 5-24 during the run. Wall times are best of 2. Compare with sign-300f-step2.json (quiet machine) only loosely."
+}

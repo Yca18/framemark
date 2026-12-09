@@ -1,0 +1,238 @@
+"""Find a segment manifest by the ``video_tag`` decoded from the picture (docs/trust-registry.md §4.14).
+
+Platforms re-encode uploads and strip container metadata, so a re-uploaded copy keeps its
+in-picture tag (dctmark / edgestrip) but loses the ``udta`` manifest, and nobody has the
+sidecar.  The registry (or any mirror) serves signed manifests by tag at ``/v1/manifests/<tag>``.
+
+Nothing fetched is trusted.  The tag is only 16 bits, so many videos share one, and a hostile
+server can serve anything.  :func:`select_manifest` keeps only candidates whose tag matches,
+whose signatures verify, whose key the caller's ``key_ok`` accepts, and whose signed pHashes
+match the frames actually in the video; the winner then goes through the same full
+verification as a sidecar manifest.  Fetching can make a video verifiable; it can never make
+verification weaker.
+
+Privacy: the server sees which tag was looked up (one of 65536, shared by many videos), not
+which video.  A proof bundle or sidecar avoids the lookup; a mirror moves it off the registry.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.error
+import urllib.request
+from collections import Counter
+from pathlib import Path
+from typing import Callable
+
+from .segments import SegmentManifest, SegmentStreamVerifier, compute_phash
+
+LIST_FORMAT = "framemark-manifest-list/1"
+MAX_PAGES = 8
+MAX_RESPONSE_BYTES = 64 * 1024 ** 2
+SAMPLE_FRAMES = 90
+MATCH_RATIO = 0.8
+_TAG_RE = re.compile(r"^[0-9a-f]{4}$")
+
+HttpGet = Callable[[str], "tuple[int, bytes]"]
+# (pHash, decoded FrameTag or None, whether the tag is a dctmark segment tag)
+Sample = tuple
+
+
+def tag_hex(tag: int) -> str:
+    if not 0 <= tag <= 0xFFFF:
+        raise ValueError("video_tag is 16 bits")
+    return f"{tag:04x}"
+
+
+def parse_tag(text: str) -> int | None:
+    return int(text, 16) if _TAG_RE.match(text) else None
+
+
+def tag_path(tag: int) -> str:
+    """Path of the tag's manifest list, the same on the registry and on a static mirror."""
+    return f"/v1/manifests/{tag_hex(tag)}"
+
+
+def default_http_get(url: str) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                               "User-Agent": "framemark-manifest-lookup/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status, resp.read(MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        return exc.code, b""
+
+
+# ---------------------------------------------------------------------------
+# Reading the video
+# ---------------------------------------------------------------------------
+
+def sample_video(video: str | Path, max_frames: int = SAMPLE_FRAMES) -> tuple[int | None, list[Sample]]:
+    """Decode the first ``max_frames`` frames: the most common decoded ``video_tag`` (None if
+    no tag decoded at least twice) and each frame's (pHash, tag, segment_tag)."""
+    import cv2
+
+    from .frameio import read_bgr
+
+    from . import dctmark, edgestrip
+
+    acc = dctmark.TagAccumulator()
+    samples: list[Sample] = []
+    tags: Counter[int] = Counter()
+    cap = cv2.VideoCapture(str(video))
+    try:
+        while len(samples) < max_frames:
+            bgr = read_bgr(cap)
+            if bgr is None:
+                break
+            import numpy as np
+            rgb = np.ascontiguousarray(bgr[:, :, ::-1])
+            tag, seg = edgestrip.decode_tag_rgb(rgb), False
+            if tag is None:
+                tag, seg = acc.push_rgb(rgb), True
+            if tag is not None:
+                tags[tag.video_tag] += 1
+            samples.append((compute_phash(rgb), tag, seg))
+    finally:
+        cap.release()
+    best = tags.most_common(1)
+    return (best[0][0] if best and best[0][1] >= 2 else None), samples
+
+
+# ---------------------------------------------------------------------------
+# Fetching (untrusted)
+# ---------------------------------------------------------------------------
+
+def _read(source: str, path: str, http_get: HttpGet) -> dict | None:
+    if "://" not in source:            # a mirror directory; any URL goes through http_get
+        p = Path(source) / path.lstrip("/")
+        try:
+            if p.stat().st_size > MAX_RESPONSE_BYTES:
+                return None
+            body = p.read_bytes()
+        except OSError:
+            return None
+    else:
+        try:
+            status, body = http_get(source.rstrip("/") + path)
+        except OSError:
+            return None
+        if status != 200 or len(body) > MAX_RESPONSE_BYTES:
+            return None
+    try:
+        page = json.loads(body)
+    except ValueError:
+        return None
+    return page if isinstance(page, dict) and page.get("format") == LIST_FORMAT else None
+
+
+def parse_candidates(entries: object, tag: int) -> list[SegmentManifest]:
+    """Manifests from an untrusted list: unparseable ones and other tags are dropped."""
+    out: list[SegmentManifest] = []
+    for d in entries if isinstance(entries, list) else []:
+        try:
+            m = SegmentManifest.from_dict(d)
+            if m.video_tag == tag:
+                out.append(m)
+        except Exception:       # untrusted input: anything malformed is just skipped
+            continue
+    return out
+
+
+def fetch_candidates(source: str, tag: int, *, http_get: HttpGet = default_http_get,
+                     max_pages: int = MAX_PAGES) -> list[SegmentManifest]:
+    """Every manifest ``source`` (a registry URL, a mirror URL or a mirror directory) lists
+    for ``tag``, following ``next`` for up to ``max_pages`` pages.  Errors give []."""
+    out: list[SegmentManifest] = []
+    path = tag_path(tag)
+    for _ in range(max_pages):
+        page = _read(source, path, http_get)
+        if page is None:
+            break
+        out += parse_candidates(page.get("manifests"), tag)
+        nxt = page.get("next")
+        if not isinstance(nxt, str) or not re.fullmatch(r"[0-9a-f]{64}", nxt):
+            break
+        path = f"{tag_path(tag)}?after={nxt}"
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Choosing (the security boundary)
+# ---------------------------------------------------------------------------
+
+def content_score(manifest: SegmentManifest, samples: list[Sample]) -> float:
+    """Share of sampled frames that verify against ``manifest``'s signed pHashes."""
+    if not samples:
+        return 0.0
+    sv = SegmentStreamVerifier(manifest)
+    ok = sum(sv.check(None, tag, phash=ph, segment_tag=seg).valid  # type: ignore[arg-type]
+             for ph, tag, seg in samples)
+    return ok / len(samples)
+
+
+def select_manifest(samples: list[Sample], candidates: list[SegmentManifest], tag: int, *,
+                    key_ok: Callable[[SegmentManifest], bool] | None = None,
+                    min_ratio: float = MATCH_RATIO) -> SegmentManifest | None:
+    """The candidate for these frames, or None.  A candidate must carry ``tag``, verify
+    (signatures, chain, seal), match at least ``min_ratio`` of the sampled frames, and pass
+    ``key_ok`` (checked last, since it may ask the registry).  The best content match wins."""
+    scored = []
+    for m in candidates:
+        if m.video_tag != tag or not m.verify().valid:
+            continue
+        score = content_score(m, samples)
+        if score >= min_ratio:
+            scored.append((score, m))
+    scored.sort(key=lambda x: -x[0])
+    for _, m in scored:
+        if key_ok is None or key_ok(m):
+            return m
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Cache (untrusted too: it is re-checked on every use)
+# ---------------------------------------------------------------------------
+
+def _cache_file(cache_dir: Path, tag: int) -> Path:
+    return cache_dir / f"{tag_hex(tag)}.json"
+
+
+def load_cache(cache_dir: Path | None, tag: int) -> list[SegmentManifest]:
+    if cache_dir is None:
+        return []
+    try:
+        return parse_candidates(json.loads(_cache_file(cache_dir, tag).read_text()), tag)
+    except (OSError, ValueError):
+        return []
+
+
+def save_cache(cache_dir: Path | None, tag: int, manifests: list[SegmentManifest]) -> None:
+    if cache_dir is None:
+        return
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    _cache_file(cache_dir, tag).write_text(json.dumps([m.to_dict() for m in manifests]))
+
+
+def lookup_manifest(video: str | Path, sources: list[str], *, http_get: HttpGet = default_http_get,
+                    key_ok: Callable[[SegmentManifest], bool] | None = None,
+                    cache_dir: Path | None = None,
+                    samples: tuple[int | None, list[Sample]] | None = None,
+                    ) -> tuple[SegmentManifest | None, str | None, int | None]:
+    """(manifest, where it came from, decoded tag).  Tries the cache, then each source."""
+    tag, frames = samples if samples is not None else sample_video(video)
+    if tag is None:
+        return None, None, None
+    cached = load_cache(cache_dir, tag)
+    m = select_manifest(frames, cached, tag, key_ok=key_ok)
+    if m is not None:
+        return m, "cache", tag
+    for source in sources:
+        cands = fetch_candidates(source, tag, http_get=http_get)
+        m = select_manifest(frames, cands, tag, key_ok=key_ok)
+        if m is not None:
+            save_cache(cache_dir, tag, [m])
+            return m, source, tag
+    return None, None, tag

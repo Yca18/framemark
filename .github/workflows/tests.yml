@@ -1,0 +1,45 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Oldest supported (pyproject requires-python) to the newest the classifiers claim.
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # ffmpeg: signing and re-encode tests. A slow package mirror once hung this step for
+      # 15+ minutes: capped attempts with retries (.github/scripts/apt-install.sh).
+      - name: Install ffmpeg
+        timeout-minutes: 15
+        run: .github/scripts/apt-install.sh ffmpeg
+
+      - name: Install framemark
+        run: pip install -e ".[dev]"
+
+      - name: Run tests
+        run: pytest -q -ra

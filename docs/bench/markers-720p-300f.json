@@ -1,0 +1,344 @@
+{
+  "frames": 300,
+  "width": 1280,
+  "height": 720,
+  "schemes": {
+    "qr": {
+      "footprint_pct": 3.4379340277777777,
+      "psnr_db": 18.81639203488965,
+      "ssim": 0.9645765961505521,
+      "embed_ms": 15.538721778236019,
+      "sign_ms": 1.7695644389217098,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 12.580063182006901,
+          "bytes": 4519326
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 12.578787485836074,
+          "bytes": 1839147
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 13.089027896639891,
+          "bytes": 852428
+        },
+        "crf40": {
+          "verified": 0.0033333333333333335,
+          "verify_ms": 11.43008233649501,
+          "bytes": 460120
+        },
+        "480p": {
+          "verified": 0.93,
+          "verify_ms": 12.523920686217025,
+          "bytes": 1624916
+        },
+        "360p": {
+          "verified": 0.6133333333333333,
+          "verify_ms": 12.465366079316786,
+          "bytes": 1063817
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 12.452137217042036,
+          "bytes": 1877112
+        },
+        "yt360": {
+          "verified": 0.15333333333333332,
+          "verify_ms": 11.082353865300925,
+          "bytes": 637630
+        }
+      }
+    },
+    "chromawave": {
+      "footprint_pct": 2.6398104936414235,
+      "psnr_db": 24.799133420411493,
+      "ssim": 0.9748592402007654,
+      "embed_ms": 4.3718944416226195,
+      "sign_ms": 1.1271073865160968,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 3.9513440071217096,
+          "bytes": 3605727
+        },
+        "crf28": {
+          "verified": 0.0033333333333333335,
+          "verify_ms": 3.5930498697174094,
+          "bytes": 1102469
+        },
+        "crf35": {
+          "verified": 0.0,
+          "verify_ms": 3.645071401648844,
+          "bytes": 420960
+        },
+        "crf40": {
+          "verified": 0.0,
+          "verify_ms": 3.612935798591934,
+          "bytes": 204491
+        },
+        "480p": {
+          "verified": 0.0,
+          "verify_ms": 5.823568208143115,
+          "bytes": 968459
+        },
+        "360p": {
+          "verified": 0.0,
+          "verify_ms": 5.738372472114861,
+          "bytes": 587947
+        },
+        "yt720": {
+          "verified": 0.02,
+          "verify_ms": 3.614392802119255,
+          "bytes": 1848135
+        },
+        "yt360": {
+          "verified": 0.0,
+          "verify_ms": 5.810554425697774,
+          "bytes": 620431
+        }
+      }
+    },
+    "pixelcode": {
+      "footprint_pct": 0.0,
+      "psnr_db": 29.179051813835923,
+      "ssim": 0.5390138638238197,
+      "embed_ms": 24.177029187170167,
+      "sign_ms": 1.1856284770571317,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 86.24514867687442,
+          "bytes": 30325672
+        },
+        "crf28": {
+          "verified": 0.023333333333333334,
+          "verify_ms": 34.02623999165371,
+          "bytes": 1594592
+        },
+        "crf35": {
+          "verified": 0.006666666666666667,
+          "verify_ms": 34.2916473565856,
+          "bytes": 207661
+        },
+        "crf40": {
+          "verified": 0.0,
+          "verify_ms": 34.54237879273327,
+          "bytes": 96430
+        },
+        "480p": {
+          "verified": 0.006666666666666667,
+          "verify_ms": 34.514832926215604,
+          "bytes": 849806
+        },
+        "360p": {
+          "verified": 0.0,
+          "verify_ms": 33.99579527496826,
+          "bytes": 332354
+        },
+        "yt720": {
+          "verified": 0.02666666666666667,
+          "verify_ms": 33.83570724263942,
+          "bytes": 1784086
+        },
+        "yt360": {
+          "verified": 0.0,
+          "verify_ms": 34.66072222819397,
+          "bytes": 578919
+        }
+      }
+    },
+    "dctmark": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.49929081004181,
+      "sign_ms": 2.645406263248636,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.097246670018649,
+          "phash_mean_dist": 0.88,
+          "tag": 1.0,
+          "bytes": 3188820
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 12.282321686634532,
+          "phash_mean_dist": 1.18,
+          "tag": 1.0,
+          "bytes": 838998
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 12.6548394366849,
+          "phash_mean_dist": 1.8466666666666667,
+          "tag": 0.68,
+          "bytes": 310274
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.217121556677739,
+          "phash_mean_dist": 3.013333333333333,
+          "tag": 0.02,
+          "bytes": 145727
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.103786360089241,
+          "phash_mean_dist": 1.26,
+          "tag": 1.0,
+          "bytes": 769042
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.637981966678732,
+          "phash_mean_dist": 1.1,
+          "tag": 0.9933333333333333,
+          "bytes": 471201
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.464307610025571,
+          "phash_mean_dist": 1.0,
+          "tag": 1.0,
+          "bytes": 1725862
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.5194233567041615,
+          "phash_mean_dist": 1.2,
+          "tag": 0.9933333333333333,
+          "bytes": 580370
+        }
+      }
+    },
+    "edgestrip": {
+      "footprint_pct": 1.1111111111111112,
+      "psnr_db": 24.866823746926936,
+      "ssim": 0.9843654972495071,
+      "embed_ms": 0.18761080398689955,
+      "sign_ms": 1.8252855791555096,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 2.241275408111202,
+          "phash_mean_dist": 0.9533333333333334,
+          "tag": 1.0,
+          "bytes": 2547983
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 2.2238700138404965,
+          "phash_mean_dist": 1.3,
+          "tag": 1.0,
+          "bytes": 712943
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 2.2200611161921793,
+          "phash_mean_dist": 1.82,
+          "tag": 1.0,
+          "bytes": 282126
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 2.2499091329518706,
+          "phash_mean_dist": 2.8333333333333335,
+          "tag": 1.0,
+          "bytes": 148895
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 1.4667213983678569,
+          "phash_mean_dist": 1.1933333333333334,
+          "tag": 1.0,
+          "bytes": 636881
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 1.9756101483168702,
+          "phash_mean_dist": 1.38,
+          "tag": 1.0,
+          "bytes": 370810
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 6.474957892787643,
+          "phash_mean_dist": 1.1133333333333333,
+          "tag": 1.0,
+          "bytes": 1748595
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 1.6861879175606493,
+          "phash_mean_dist": 1.24,
+          "tag": 1.0,
+          "bytes": 590053
+        }
+      }
+    },
+    "phash": {
+      "footprint_pct": 0.0,
+      "psnr_db": 99.0,
+      "ssim": 1.0,
+      "embed_ms": 0.0005390000296756625,
+      "sign_ms": 5.762728936000106,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 1.6147078044014052,
+          "phash_mean_dist": 1.08,
+          "bytes": 2549185
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 1.6333007003413513,
+          "phash_mean_dist": 1.2133333333333334,
+          "bytes": 702056
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 1.6159007011447102,
+          "phash_mean_dist": 1.6466666666666667,
+          "bytes": 271602
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 1.623560117635255,
+          "phash_mean_dist": 2.5533333333333332,
+          "bytes": 140081
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 0.9210365252026046,
+          "phash_mean_dist": 1.2333333333333334,
+          "bytes": 617256
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 0.6143457345509281,
+          "phash_mean_dist": 1.26,
+          "bytes": 361789
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 1.6020527625611674,
+          "phash_mean_dist": 1.0933333333333333,
+          "bytes": 1748536
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 0.5918287611954535,
+          "phash_mean_dist": 1.2,
+          "bytes": 598545
+        }
+      },
+      "phash_collision_rate": 0.3433333333333333,
+      "phash_bits": 256,
+      "phash_threshold": 12
+    }
+  }
+}

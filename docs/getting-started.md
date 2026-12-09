@@ -1,0 +1,433 @@
+# Getting started
+
+This guide takes a creator from nothing to a signed video that anyone can check, and
+shows viewers how to check one. Every command here was run against a local registry;
+the output is real, trimmed. The examples use the fake domain `example.test`: use your
+own domain.
+
+The public registry is `https://registry.framemark.io`. Its log is
+append-only and permanent: whatever you register, anchor or publish there stays in it.
+To try things out first without writing to it, see [Practice without the registry](#practice-without-the-registry).
+
+## 1. What framemark proves, and what it doesn't
+
+framemark proves **who signed a video**, and that the frames are the ones they signed,
+in order, with nothing cut from the end.
+
+- **Who:** your signing key is registered in a public trust registry against an identity
+  you proved: a domain you control. Viewers see "Signed by example.test".
+- **Intact:** every frame is bound to a signed manifest. Cuts, inserted frames, trims
+  and a re-signed copy all show up.
+
+It does **not** prove the video is true, unedited before you signed it, or that you
+filmed it. A signature says "this came from example.test". Whether to believe
+example.test is up to the viewer. That's why results say "Signed by X", never
+"Verified" or "authentic".
+
+## 2. Install
+
+You need Python 3.11 or newer and `ffmpeg`/`ffprobe` on your `PATH`.
+
+**ffmpeg first:**
+
+| OS | Command |
+|---|---|
+| macOS | `brew install ffmpeg` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| Windows | `winget install Gyan.FFmpeg` |
+
+Check it: `ffmpeg -version`.
+
+**Then the CLI**, with [pipx](https://pipx.pypa.io/) (`brew install pipx`,
+`sudo apt install pipx`, or `py -m pip install --user pipx` on Windows):
+
+```bash
+pipx install framemark
+framemark --help
+```
+
+This installs `framemark`, `framemark-player`, `framemark-viewer` and `framemark-debugger`.
+`pipx upgrade framemark` updates them later. If pipx picks a Python older than 3.11, point it
+at a newer one: `pipx install --python python3.13 framemark`.
+
+**Or from source**, to read the code or run the tests:
+
+```bash
+git clone https://github.com/Yca18/framemark.git
+cd framemark
+python3.13 -m venv .venv          # any 3.11+; on macOS plain `python3` is often 3.9
+.venv/bin/pip install -e .
+.venv/bin/framemark --help
+```
+
+Put `.venv/bin` on your `PATH`, or call `.venv/bin/framemark` directly.
+
+**No registry setup needed.** The CLI uses the framemark registry
+(`https://registry.framemark.io`) by default, and its log key is built in. The
+CLI checks every answer the registry gives against that key, so a tampered registry can't lie
+to you.
+
+To use another registry, set `FRAMEMARK_REGISTRY_URL` (and that registry's
+`FRAMEMARK_LOG_PUBLIC_KEY`) or pass `--registry` / `--log-key`. To use none, set
+`FRAMEMARK_REGISTRY_URL=off`.
+
+## 3. Make a key and keep it safe
+
+```bash
+framemark keygen --output my-key.pem
+```
+
+```
+Private key : my-key.pem
+Public key  : my-key.pub.pem
+Public key  (base64): qFXU1LxMd65QxyYMu3M2o5dFUH5y2bV08vkMxxMb5kg=
+```
+
+- `my-key.pem` is your **private** key. Anyone who has it can sign as you. Treat it
+  like a password.
+- `my-key.pub.pem` is public. Share it freely.
+- Add `--password` to encrypt the private key with a passphrase. Then pass
+  `--password` to `sign`, `register`, `rotate` and the other commands too.
+- Skipping `keygen` is fine: `framemark register DOMAIN` creates a key at
+  `~/.framemark/keys/DOMAIN.pem` if you don't give `--key`.
+
+**Back it up.** Keep a copy offline (a password manager, an encrypted USB stick). If
+you lose it, you can recover the identity with a fresh domain proof (see
+[section 8](#8-rotate-revoke-and-what-happens-to-old-videos)), but it's slower and
+viewers see the change. Never commit the key to git or upload it anywhere: the
+`/claim` page and hosted signing never need it.
+
+## 4. Register your identity
+
+Registering binds your key to your domain in the registry. You prove you control the
+domain one of two ways:
+
+- **DNS TXT record** at `_framemark.<domain>`, or
+- **a file** at `https://<domain>/.well-known/framemark.json`.
+
+Platform sign-in (YouTube, Twitch, TikTok) is coming. It isn't switched on in
+production yet, so today only domains work.
+
+### With the CLI
+
+1. Start registration. Without `-y` it prints what to publish and waits:
+
+   ```bash
+   framemark register example.test --key my-key.pem
+   ```
+
+   ```
+   Using key my-key.pem  (key id 2f6601695f59a3c9…)
+
+   Prove you control the domain with EITHER:
+     DNS   TXT  _framemark.example.test  "framemark-v1 key=2f6601695f59a3c912e888a3b004e731c353c3a785616133ebc11e06ff4ba11f"
+     HTTPS publish example.test.framemark.json at https://example.test/.well-known/framemark.json
+
+   Published? Submit registration now [Y/n]:
+   ```
+
+   It also writes `example.test.framemark.json` in the current folder.
+
+2. Publish **one** of them:
+   - **DNS:** in your DNS provider, add a `TXT` record. Name/host `_framemark`
+     (some providers want the full `_framemark.example.test`). Value: the quoted
+     `framemark-v1 key=…` string. Wait a few minutes, then check with
+     `dig +short TXT _framemark.example.test`.
+   - **File:** upload `example.test.framemark.json` so it is served at
+     `https://example.test/.well-known/framemark.json`, over HTTPS. A redirect to
+     `https://www.example.test/...` is fine; a redirect to any other host is refused. Check with
+     `curl -L https://example.test/.well-known/framemark.json`. Site builders such as
+     Squarespace can't serve a file at that path, so use the DNS record there.
+
+3. Press Enter. The registry checks the proof and logs the key:
+
+   ```
+   ✓ Registered example.test at log index 0 (tree size 1).
+   Sign videos with: framemark sign VIDEO --key my-key.pem --creator-id example.test
+   ```
+
+   Use `--method dns` or `--method well-known` to try only one. Use `-y` to skip the
+   prompt when the proof is already live.
+
+4. Check it:
+
+   ```bash
+   framemark lookup example.test
+   ```
+
+   ```
+   example.test  [domain verified]  — example.test, verified against log checkpoint of size 1
+     identity: fresh (last verified 2026-11-30T21:49:45+00:00)
+     active    2f6601695f59a3c9…  added at index 0
+   ```
+
+**Keep the proof published.** The registry re-checks domains regularly. Verifiers stop
+trusting an identity that hasn't been re-verified within 30 days. If a check fails, fix
+the record and run `framemark reverify example.test`.
+
+### On the web: `/claim`
+
+Open `https://registry.framemark.io/claim`:
+
+1. Choose **A website or organization**.
+2. **Create a new key** (made in your browser and downloaded; never uploaded), or
+   load an existing `.pem` without a passphrase.
+3. Enter your domain, press **Show what to publish**, publish the DNS record or the
+   file, then press **Check**.
+
+The page shows the `framemark sign` command to use next.
+
+## 5. Sign a video
+
+```bash
+framemark sign talk.mp4 --key my-key.pem --creator-id example.test --output talk.signed.mp4
+```
+
+```
+Video       : talk.mp4  (854×480 @ 30.000 fps, ~600 frames)
+Creator     : example.test  |  Video ID: talk
+Style       : dctmark
+Signed 600 frames in 20 segments.
+Signed video : talk.signed.mp4  (manifest also in MP4 metadata)
+Segments     : talk.signed.segments.json  (197 KB)
+  (proof bundle also in talk.signed.mp4's metadata)
+Anchored     : manifest 7f8e96265b8cef84… at log index 1 (2026-11-30T21:51:07+00:00)
+Proof bundle : talk.signed.anchor.json
+C2PA         : Content Credentials record embedded (signer shows as untrusted in C2PA tools)
+Published    : video tag f3e8 at https://…/v1/manifests/f3e8
+```
+
+Signing re-encodes every frame, on all your CPU cores (up to 8; `--workers N` to change it).
+On a recent laptop it is faster than the video plays at 480p (this 20-second clip took about
+5 seconds) and about as fast as it plays at 1080p; expect longer on fewer cores.
+
+`--creator-id` must be the domain you registered. The default style, `dctmark`, hides an
+invisible tag in every frame. Pick another with `--style` (below).
+
+### Choosing a style
+
+Every style signs the same frames with the same key. They differ in what they add to the
+picture, and so in how the result looks and how a copy is found again once a platform has
+stripped the file's metadata.
+
+| `--style` | What viewers see | Picture quality | Found again on YouTube etc.? | Signing speed |
+|---|---|---|---|---|
+| `dctmark` (default) | Nothing obvious. A faint texture can show on flat areas (sky, sea, walls) | About 37 dB PSNR: slightly softer than the original | Yes, by the tag hidden in the picture | Baseline |
+| `edgestrip` | A thin coded strip along the bottom edge (about 1% of the frame, where the player's progress bar sits) | The rest of the picture is untouched | Yes, by the tag in the strip. It's the most robust style: reads after CRF 40 | 1.5–2.5× faster than `dctmark` |
+| `phash` | Nothing: the picture isn't changed | Identical to the original | **No.** There's no tag, so a copy can only be checked with its manifest file | Fast |
+
+```bash
+framemark sign talk.mp4 --key my-key.pem --creator-id example.test --style edgestrip --output talk.signed.mp4
+```
+
+- **Want viewers to see the video is signed, or care most about a clean picture?** Use
+  `edgestrip`.
+- **Want nothing visible?** Keep the default, `dctmark`. Check a frame of the signed file on
+  your footage first: fine detail hides the mark, smooth gradients show it most.
+- **Posting upright phone video to TikTok, Reels or Shorts?** Both styles verify a 9:16
+  clip after platform-style compression, down to 240p. `edgestrip` still reads its tag on
+  every frame there; `dctmark`'s tag fades at low bitrates, so frames are matched by
+  picture alone. Export in 9:16 before signing: a platform that crops a landscape video
+  to fill the screen breaks verification.
+- **Can't change the picture at all?** Use `phash`, and post the `.segments.json` manifest
+  next to the video, because a re-uploaded copy can't be looked up without it.
+
+The browser extension reads `dctmark` and `edgestrip` tags. Full measurements (every
+re-encode, downscale and platform rendition, and the legacy `qr`, `chromawave` and
+`pixelcode` styles, which don't survive re-encoding) are in
+[verification-markers.md](verification-markers.md#choosing-a-method).
+
+**What you get:**
+
+| File | What it is | Do you share it? |
+|---|---|---|
+| `talk.signed.mp4` | The video, with its tag in every frame (invisible with the default style). Its MP4 metadata also holds the manifest, the proof bundle and, with the `framemark[c2pa]` extra, a C2PA record. | Yes: this is what you post. |
+| `talk.signed.segments.json` | The **manifest**: one signature per second of video, covering every frame's fingerprint. | Optional. The registry has a copy. |
+| `talk.signed.anchor.json` | The **proof bundle**: the registry's receipt that this manifest was logged at a given time, plus the proofs to check it offline. | Optional. Keep it; post it next to the video if you can. |
+
+Because a registry is configured, `sign` also did two things on the registry:
+
+- **Anchored** the manifest: logged its hash with a timestamp. That keeps the video
+  verifying after you rotate or retire the key (section 8). `--no-anchor` skips it.
+- **Published** the manifest, so a copy whose metadata was stripped can still be
+  checked by the tag in its picture. `--no-publish` skips it.
+
+If anchoring fails (registry down, key not registered yet), the signed files are kept,
+`sign` exits 1, and it prints the `framemark anchor` command to retry.
+
+## 6. Publish or upload
+
+Upload `talk.signed.mp4` wherever you normally post. Don't edit it after signing: sign
+the final cut.
+
+**What survives:**
+
+| What happens to the video | Result |
+|---|---|
+| Platform re-encodes it and strips the metadata | Usually still checks. The tag in the picture finds the published manifest. In our test a CRF 28 re-encode with metadata removed passed. |
+| Downscaled hard (to 360p at CRF 30) | May fail on a frame or two. In our test one frame in 600 failed, so the result was red. |
+| Trimmed, cut or reordered | Fails, by design. A trimmed copy reports "Reached end: NO — trimmed?". |
+| Cropped, filtered, overlaid with captions | Fails, or amber where only the edges changed. |
+| Screen-recorded or re-filmed | Fails. |
+
+The benchmark numbers behind this are in [verification-markers.md](verification-markers.md).
+If you can, also post the signed file somewhere that keeps it byte for byte (your own
+site), and link to it.
+
+## 7. Verify a video (for viewers)
+
+You need the CLI installed (section 2). It checks the framemark registry by default, so:
+
+```bash
+framemark verify talk.signed.mp4
+```
+
+With the registry set, the CLI checks that the signing key belongs to the creator the
+video names:
+
+```
+Frames checked : 600  (ok=600)
+Reached end    : yes
+
+PASS  — all frames match the signed manifest.
+TRUSTED — signed by example.test (domain verified); identity verified 2026-11-30T21:49:45+00:00
+```
+
+A re-uploaded copy with no metadata is looked up by its tag:
+
+```
+Manifest       : fetched by video tag f3e8 from https://… (example.test / talk); verified locally like any other
+```
+
+Other ways to check:
+
+- `framemark verify VIDEO --key creator.pub.pem` checks against a public key you got
+  from the creator, with no registry.
+- `framemark verify VIDEO --offline` checks from the proof bundle alone
+  (`talk.signed.anchor.json`, or the copy in the MP4's metadata). It can't see
+  revocations logged after the bundle was made.
+- `framemark-viewer VIDEO` (or `framemark-player VIDEO`) plays the video with a status bar. Like `framemark verify`, both check the framemark registry by default (override with `--registry` / `FRAMEMARK_REGISTRY_URL`; `FRAMEMARK_REGISTRY_URL=off` for none).
+  `framemark-player` is the faster player; `framemark-debugger` shows per-frame detail.
+
+### Reading the result
+
+The players show one coloured status bar; `verify` prints the same verdict as text and an
+exit code.
+
+| Colour | Player shows | `verify` says (exit code) | What it means |
+|---|---|---|---|
+| **Green** | ✓ Signed by example.test | `PASS` + `TRUSTED` (0) | Intact, and the registry ties the key to that creator. |
+| **Amber** | ? Signer not checked | `UNVERIFIED` (3) | Intact, but nothing checked who owns the key (no registry and no `--key`). Anyone can make a key and call themselves anything. |
+| **Amber** | ~ Signed by X, identity verified at signing | `TRUSTED`, with a note | Anchored while the identity was good; the identity isn't current any more. |
+| **Amber** | ~ Signed by X, except where something is drawn over it | partial match | Matches except at the edges (captions, a logo bug). |
+| **Amber** | ! Signed by X | lookalike or foreign | The name looks like another creator's, or the frames also carry another framemark signature (someone re-signed a copy). |
+| **Amber** | ! Partly unverified | warnings | Some frames couldn't be read. |
+| **Red** | ✗ Changed since signing / not from creator | `FAIL` or `UNTRUSTED` (1) | Frames changed, missing or reordered; trimmed; or the key is revoked or not the creator's. |
+| **Grey** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
+
+"First signed by X on <date>" in amber means the same footage was anchored earlier by
+another creator. That's evidence of an earlier signature, not proof of who made it.
+
+## 8. Rotate, revoke, and what happens to old videos
+
+**Rotate** to replace your key (for example, once a year):
+
+```bash
+framemark rotate example.test --key my-key.pem
+```
+
+```
+✓ Rotated example.test at log index 2. New key: my-key.pem
+Update your domain proof to the new key so re-verification keeps passing:
+  DNS TXT _framemark.example.test  "framemark-v1 key=773a4bc6763d3dcaacf480e8bcc4d9e701e335be7448ea663188eb3bc524b734"
+```
+
+The old key is kept as `my-key.old.pem`. **Update your DNS record or
+`.well-known` file to the new key**, or the next re-check fails.
+
+Old videos keep verifying because they were **anchored**: the registry logged them
+while the old key was active.
+
+```
+TRUSTED — signed by example.test (domain verified) — signed before the key was retired, anchored at 2026-11-30T21:51:07+00:00 (log index 1); …
+```
+
+**Revoke** a key you no longer trust:
+
+```bash
+framemark revoke example.test --key my-key.old.pem --reason compromised \
+  --compromised-since 2026-11-30T21:52:00Z
+```
+
+```
+✓ Key 2f6601695f59a3c9… compromised at log index 4.
+```
+
+- `--reason retired` or `lost`: videos signed with that key stay valid.
+- `--reason compromised`: videos anchored **before** `--compromised-since` stay valid;
+  videos anchored later, or never anchored, are red. Without `--compromised-since`, the
+  cutoff is the time the revocation is logged, so give the earliest time the key could
+  have leaked.
+- `--key` is a key that signs the revocation: the revoked key itself or another active
+  key. Use `--key-id` to name a different key to revoke.
+
+**Lost every key?** Publish a new proof and register again with
+`framemark register example.test --key new.pem --replace-keys lost` (or
+`compromised`). The fresh domain proof supersedes the old keys.
+
+## 9. Hosted signing (delegation)
+
+If you can't run ffmpeg yourself, the registry's hosted signing service can sign for
+you. You never upload your private key. Instead you sign a short-lived `delegate`
+record that lets the service's own key sign for your domain:
+
+```bash
+framemark delegate example.test --key my-key.pem --days 7 --max-videos 5
+```
+
+```
+✓ framemark hosted signing may sign videos for example.test until 2026-12-07T21:53:50+00:00 (delegate key 5fc7172e6e834d70…, log index 3).
+Job token saved to ~/.framemark/delegations/example.test.token (keep it secret; it lets the holder submit signing jobs).
+Submit videos with:
+  curl -H "Authorization: Bearer $(cat ~/.framemark/delegations/example.test.token)" -F video=@video.mp4 -F creator_id=example.test …/v1/jobs
+```
+
+Poll `GET /v1/jobs/<job_id>` until `completed`, then download
+`/v1/jobs/<job_id>/signed-video`. Viewers see "signed via framemark for example.test".
+End a delegation early with the `framemark revoke` command it prints.
+
+## 10. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `register` fails with `HTTP 422: dns: no TXT record …; well-known: could not fetch …` | The proof isn't visible yet. Check `dig +short TXT _framemark.<domain>` or `curl https://<domain>/.well-known/framemark.json`. DNS can take minutes; the file must be HTTPS with no cross-host redirect. |
+| `dns: … has a framemark record for a different key (…), but this key is …` | The record names another key: an older key, or one made by a second click on `/claim`. Set the record to this key's value. If you've just changed it, wait a few minutes for your DNS host's nameservers to update, then check again. |
+| `sign` says it signed "without anchoring or publishing" | The identity isn't registered at the registry yet (or the registry couldn't be reached). Register on `/claim`, then run `framemark anchor` on the `.segments.json`. |
+| `pipx install framemark` says no matching distribution, or `requires a different Python` | pipx is using a Python older than 3.11. Run `pipx install --python python3.13 framemark` (or any 3.11+). |
+| `pip install -e .` says editable mode needs setuptools, or the install fails | Your Python is older than 3.11. Use `python3.13 -m venv .venv` (or any 3.11+). |
+| `sign` exits 1 after "Signed …" with an anchoring error | The signed files are kept. Register the key first, then run the `framemark anchor …` command it printed. |
+| `verify` says `UNVERIFIED` (exit 3) | Nothing checked who owns the key: the registry couldn't be reached, or `FRAMEMARK_REGISTRY_URL=off`. Check your connection, or pass `--key PUB.pem`. |
+| `verify` says `UNTRUSTED` | The key isn't an active key for that creator, is revoked, or the identity is stale. Run `framemark lookup <domain>`. |
+| `verify` on an unsigned video talks about QR codes and a missing seal | It found no framemark tag and fell back to the oldest format. The video isn't signed (grey). |
+| Identity shows `stale` | The registry couldn't re-check your domain within 30 days. Fix the record, then `framemark reverify <domain>`. |
+| `ffmpeg` / `ffprobe` not found | Install ffmpeg (section 2) and make sure it's on your `PATH`. |
+
+## Practice without the registry
+
+To try signing and verifying without writing anything to the public log, turn the default
+registry off and check against your public key file instead:
+
+```bash
+export FRAMEMARK_REGISTRY_URL=off
+framemark keygen --output /tmp/practice.pem
+framemark sign samples/apollo11_one_small_step.mp4 -k /tmp/practice.pem \
+  --creator-id example.test -o /tmp/practice.signed.mp4
+framemark verify /tmp/practice.signed.mp4 -k /tmp/practice.pub.pem
+```
+
+A sample clip is in `samples/apollo11_one_small_step.mp4`. Registry commands (`register`,
+`anchor`, `lookup`) need a registry, so they can't be practised this way.
+
+More detail: [README.md](../README.md), the design in
+[trust-registry.md](trust-registry.md), and the threat model in
+[threat-model-adoption.md](threat-model-adoption.md).

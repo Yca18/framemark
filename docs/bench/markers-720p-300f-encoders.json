@@ -1,0 +1,593 @@
+{
+  "frames": 300,
+  "height": 720,
+  "scheme": "dctmark",
+  "note": "bench_markers.py --schemes dctmark --encoder/--preset/--vt-quality; the as-signed master is encoded with each, then re-encoded per condition with libx264",
+  "encoders": {
+    "libx264 medium (default)": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.49929081004181,
+      "sign_ms": 2.645406263248636,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.097246670018649,
+          "phash_mean_dist": 0.88,
+          "tag": 1.0,
+          "bytes": 3188820
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 12.282321686634532,
+          "phash_mean_dist": 1.18,
+          "tag": 1.0,
+          "bytes": 838998
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 12.6548394366849,
+          "phash_mean_dist": 1.8466666666666667,
+          "tag": 0.68,
+          "bytes": 310274
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.217121556677739,
+          "phash_mean_dist": 3.013333333333333,
+          "tag": 0.02,
+          "bytes": 145727
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.103786360089241,
+          "phash_mean_dist": 1.26,
+          "tag": 1.0,
+          "bytes": 769042
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.637981966678732,
+          "phash_mean_dist": 1.1,
+          "tag": 0.9933333333333333,
+          "bytes": 471201
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.464307610025571,
+          "phash_mean_dist": 1.0,
+          "tag": 1.0,
+          "bytes": 1725862
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.5194233567041615,
+          "phash_mean_dist": 1.2,
+          "tag": 0.9933333333333333,
+          "bytes": 580370
+        }
+      }
+    },
+    "libx264 ultrafast": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.337497093262453,
+      "sign_ms": 3.021215143326117,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.390462356682595,
+          "phash_mean_dist": 0.9,
+          "tag": 1.0,
+          "bytes": 6953727
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.61498555001405,
+          "phash_mean_dist": 1.1466666666666667,
+          "tag": 0.99,
+          "bytes": 1003228
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.3040132234746125,
+          "phash_mean_dist": 1.7466666666666666,
+          "tag": 0.6633333333333333,
+          "bytes": 345477
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 8.705280096698212,
+          "phash_mean_dist": 2.9133333333333336,
+          "tag": 0.02,
+          "bytes": 166860
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.220336920019084,
+          "phash_mean_dist": 1.2533333333333334,
+          "tag": 0.9933333333333333,
+          "bytes": 815566
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.626141826616125,
+          "phash_mean_dist": 1.1533333333333333,
+          "tag": 0.9866666666666667,
+          "bytes": 506383
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 9.891870840001502,
+          "phash_mean_dist": 1.0466666666666666,
+          "tag": 1.0,
+          "bytes": 1828497
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 3.1371235967162647,
+          "phash_mean_dist": 1.2933333333333332,
+          "tag": 0.9833333333333333,
+          "bytes": 602653
+        }
+      }
+    },
+    "libx264 superfast": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 26.659283469974373,
+      "sign_ms": 3.608129213371285,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.280371256644382,
+          "phash_mean_dist": 0.8266666666666667,
+          "tag": 1.0,
+          "bytes": 4667340
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.413654996623033,
+          "phash_mean_dist": 1.22,
+          "tag": 0.9966666666666667,
+          "bytes": 833293
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 10.092567516718796,
+          "phash_mean_dist": 1.8666666666666667,
+          "tag": 0.5966666666666667,
+          "bytes": 309439
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 8.087147753406802,
+          "phash_mean_dist": 3.046666666666667,
+          "tag": 0.02,
+          "bytes": 145233
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.357260399992811,
+          "phash_mean_dist": 1.22,
+          "tag": 0.9933333333333333,
+          "bytes": 765726
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.8540666997772255,
+          "phash_mean_dist": 1.1133333333333333,
+          "tag": 0.9933333333333333,
+          "bytes": 466032
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 9.187905533435696,
+          "phash_mean_dist": 0.9466666666666667,
+          "tag": 1.0,
+          "bytes": 1735568
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.777047036579461,
+          "phash_mean_dist": 1.1866666666666668,
+          "tag": 0.9866666666666667,
+          "bytes": 590166
+        }
+      }
+    },
+    "libx264 veryfast": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 60.76350953672469,
+      "sign_ms": 5.963400019997304,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 10.30550100011169,
+          "phash_mean_dist": 0.9,
+          "tag": 1.0,
+          "bytes": 2795985
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 9.005561539864479,
+          "phash_mean_dist": 1.16,
+          "tag": 0.99,
+          "bytes": 848858
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.48316526326865,
+          "phash_mean_dist": 1.78,
+          "tag": 0.6033333333333334,
+          "bytes": 313935
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.573090976657113,
+          "phash_mean_dist": 2.84,
+          "tag": 0.02,
+          "bytes": 150523
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.32621960688266,
+          "phash_mean_dist": 1.3266666666666667,
+          "tag": 0.9933333333333333,
+          "bytes": 747420
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 4.259526400116253,
+          "phash_mean_dist": 1.1733333333333333,
+          "tag": 0.9766666666666667,
+          "bytes": 466405
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.751841276646398,
+          "phash_mean_dist": 1.0266666666666666,
+          "tag": 1.0,
+          "bytes": 1742938
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 3.8158158334287386,
+          "phash_mean_dist": 1.22,
+          "tag": 0.9766666666666667,
+          "bytes": 599743
+        }
+      }
+    },
+    "libx264 faster": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.566985943262505,
+      "sign_ms": 2.563393773380085,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 8.28418709007868,
+          "phash_mean_dist": 0.88,
+          "tag": 1.0,
+          "bytes": 3255995
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.56345527322992,
+          "phash_mean_dist": 1.1933333333333334,
+          "tag": 0.9933333333333333,
+          "bytes": 844050
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 8.683481546662128,
+          "phash_mean_dist": 1.7733333333333334,
+          "tag": 0.6033333333333334,
+          "bytes": 307406
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.823155129929849,
+          "phash_mean_dist": 2.7733333333333334,
+          "tag": 0.02666666666666667,
+          "bytes": 145238
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.260384680116355,
+          "phash_mean_dist": 1.18,
+          "tag": 1.0,
+          "bytes": 775755
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.645157903219418,
+          "phash_mean_dist": 1.1666666666666667,
+          "tag": 0.9866666666666667,
+          "bytes": 475192
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.235024583169434,
+          "phash_mean_dist": 0.9933333333333333,
+          "tag": 1.0,
+          "bytes": 1733078
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.5829145468378556,
+          "phash_mean_dist": 1.1466666666666667,
+          "tag": 0.99,
+          "bytes": 589110
+        }
+      }
+    },
+    "libx264 fast": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.239224843380118,
+      "sign_ms": 2.458644576605972,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 14.09103473323436,
+          "phash_mean_dist": 0.7933333333333333,
+          "tag": 1.0,
+          "bytes": 3405922
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 19.373191810057808,
+          "phash_mean_dist": 1.12,
+          "tag": 0.9933333333333333,
+          "bytes": 829773
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.371214680085056,
+          "phash_mean_dist": 1.9066666666666667,
+          "tag": 0.63,
+          "bytes": 305282
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.416078089845541,
+          "phash_mean_dist": 2.8533333333333335,
+          "tag": 0.023333333333333334,
+          "bytes": 143891
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.211557789943375,
+          "phash_mean_dist": 1.3066666666666666,
+          "tag": 1.0,
+          "bytes": 769177
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 3.6988230599066205,
+          "phash_mean_dist": 1.2133333333333334,
+          "tag": 0.99,
+          "bytes": 470989
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.293590853235703,
+          "phash_mean_dist": 0.9,
+          "tag": 1.0,
+          "bytes": 1733433
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.583584856717304,
+          "phash_mean_dist": 1.1933333333333334,
+          "tag": 0.9833333333333333,
+          "bytes": 585873
+        }
+      }
+    },
+    "videotoolbox q65": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.569043043278118,
+      "sign_ms": 2.531636656591824,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.286140556558773,
+          "phash_mean_dist": 1.02,
+          "tag": 1.0,
+          "bytes": 1819461
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.739979856632999,
+          "phash_mean_dist": 1.3066666666666666,
+          "tag": 0.96,
+          "bytes": 811724
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.4180489133990095,
+          "phash_mean_dist": 1.84,
+          "tag": 0.38333333333333336,
+          "bytes": 318030
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.476766486579436,
+          "phash_mean_dist": 2.7466666666666666,
+          "tag": 0.02,
+          "bytes": 155463
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.192307666768708,
+          "phash_mean_dist": 1.3333333333333333,
+          "tag": 0.97,
+          "bytes": 748836
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.8412047233602302,
+          "phash_mean_dist": 1.22,
+          "tag": 0.92,
+          "bytes": 452659
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.250638293141189,
+          "phash_mean_dist": 1.08,
+          "tag": 1.0,
+          "bytes": 1688797
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.5872389233093904,
+          "phash_mean_dist": 1.28,
+          "tag": 0.9466666666666667,
+          "bytes": 600932
+        }
+      }
+    },
+    "videotoolbox q75": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 19.392646823192383,
+      "sign_ms": 2.381999716805391,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.31600874334011,
+          "phash_mean_dist": 0.8866666666666667,
+          "tag": 1.0,
+          "bytes": 3633088
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.603698733316075,
+          "phash_mean_dist": 1.2133333333333334,
+          "tag": 0.99,
+          "bytes": 819928
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.949005396597689,
+          "phash_mean_dist": 1.8,
+          "tag": 0.51,
+          "bytes": 308228
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.497351356663178,
+          "phash_mean_dist": 2.8733333333333335,
+          "tag": 0.016666666666666666,
+          "bytes": 147444
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.363062496534742,
+          "phash_mean_dist": 1.2333333333333334,
+          "tag": 0.9933333333333333,
+          "bytes": 764191
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.6616605867093313,
+          "phash_mean_dist": 1.2066666666666668,
+          "tag": 0.9733333333333334,
+          "bytes": 459916
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 22.020341529920795,
+          "phash_mean_dist": 0.94,
+          "tag": 1.0,
+          "bytes": 1715250
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 7.499339269973764,
+          "phash_mean_dist": 1.2133333333333334,
+          "tag": 0.98,
+          "bytes": 583801
+        }
+      }
+    },
+    "videotoolbox q85": {
+      "footprint_pct": 0.0,
+      "psnr_db": 37.44821581957667,
+      "ssim": 0.9463594678834168,
+      "embed_ms": 27.402088490101352,
+      "sign_ms": 6.660656226667925,
+      "conditions": {
+        "master": {
+          "verified": 1.0,
+          "verify_ms": 7.30519579674971,
+          "phash_mean_dist": 0.8266666666666667,
+          "tag": 1.0,
+          "bytes": 9141418
+        },
+        "crf28": {
+          "verified": 1.0,
+          "verify_ms": 7.359833633126982,
+          "phash_mean_dist": 1.1266666666666667,
+          "tag": 1.0,
+          "bytes": 813210
+        },
+        "crf35": {
+          "verified": 1.0,
+          "verify_ms": 7.405124333284523,
+          "phash_mean_dist": 1.94,
+          "tag": 0.59,
+          "bytes": 287245
+        },
+        "crf40": {
+          "verified": 1.0,
+          "verify_ms": 7.633681483360609,
+          "phash_mean_dist": 3.0733333333333333,
+          "tag": 0.02,
+          "bytes": 136572
+        },
+        "480p": {
+          "verified": 1.0,
+          "verify_ms": 4.2436245799641865,
+          "phash_mean_dist": 1.1866666666666668,
+          "tag": 1.0,
+          "bytes": 778091
+        },
+        "360p": {
+          "verified": 1.0,
+          "verify_ms": 2.7254407032523886,
+          "phash_mean_dist": 1.1133333333333333,
+          "tag": 0.99,
+          "bytes": 461782
+        },
+        "yt720": {
+          "verified": 1.0,
+          "verify_ms": 7.312942339934428,
+          "phash_mean_dist": 0.98,
+          "tag": 1.0,
+          "bytes": 1707764
+        },
+        "yt360": {
+          "verified": 1.0,
+          "verify_ms": 2.608744579968819,
+          "phash_mean_dist": 1.1333333333333333,
+          "tag": 0.9966666666666667,
+          "bytes": 570920
+        }
+      }
+    }
+  }
+}

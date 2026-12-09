@@ -1,0 +1,150 @@
+{
+  "video": "apollo11_one_small_step.mp4",
+  "frames": 300,
+  "machine": "arm64 arm 16 CPUs",
+  "python": "3.13.13",
+  "numpy": "2.5.5",
+  "opencv": "5.1.0",
+  "results": [
+    {
+      "height": 480,
+      "width": 854,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 17.1,
+        "pHash-256 (imagehash)": 7.68,
+        "tile hashes 4x4": 1.37,
+        "decode (OpenCV)": 0.59,
+        "BGR to RGB + badge": 0.37,
+        "frame to bytes": 0.03,
+        "manifest build + sign": 0.0
+      },
+      "python_stages_ms_per_frame": 27.14,
+      "encode_ms_per_frame": {
+        "libx264:medium": 3.4,
+        "libx264:veryfast": 1.39
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 1705996,
+          "manifest_sha256": "8634bb8deab567b9d3576484d6a86a104c10add0756420ad7133158521a24f92",
+          "wall_s": 2.88,
+          "ms_per_frame": 9.59,
+          "x_realtime": 3.48,
+          "sha256": "5936218e7c58f31d51c3242251d1fc271b5c1f037a12ed48174e922cc1956d91",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 720,
+      "width": 1282,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 98.5,
+        "decode (OpenCV)": 8.15,
+        "pHash-256 (imagehash)": 6.43,
+        "tile hashes 4x4": 5.67,
+        "BGR to RGB + badge": 2.02,
+        "frame to bytes": 0.12,
+        "manifest build + sign": 0.01
+      },
+      "python_stages_ms_per_frame": 120.89,
+      "encode_ms_per_frame": {
+        "libx264:medium": 18.12,
+        "libx264:veryfast": 5.33
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 3388335,
+          "manifest_sha256": "76b4b4e690ef0c4ff59f74d9e61801020b1f7b758a71ea5b610a88ef904271bf",
+          "wall_s": 4.86,
+          "ms_per_frame": 16.21,
+          "x_realtime": 2.06,
+          "sha256": "5902f1df077c782ee08e419f307ed6e29626bd21c1bc7aa56b5d2da926997971",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 1080,
+      "width": 1922,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 41.03,
+        "tile hashes 4x4": 3.75,
+        "pHash-256 (imagehash)": 3.48,
+        "decode (OpenCV)": 0.84,
+        "BGR to RGB + badge": 0.31,
+        "frame to bytes": 0.13,
+        "manifest build + sign": 0.0
+      },
+      "python_stages_ms_per_frame": 49.55,
+      "encode_ms_per_frame": {
+        "libx264:medium": 14.23,
+        "libx264:veryfast": 6.07
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 6856968,
+          "manifest_sha256": "5d777f37ef06fc024051856bf2b451c9dfe7a2d45767ab33f1b487dcc54098c8",
+          "wall_s": 8.59,
+          "ms_per_frame": 28.65,
+          "x_realtime": 1.16,
+          "sha256": "bbc910434dced48c0f053066b99b35e71c83c139de3deb8bdfeb8e6b4c2168d3",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    },
+    {
+      "height": 2160,
+      "width": 3844,
+      "fps": 30.0,
+      "frames": 300,
+      "stages_ms_per_frame": {
+        "dctmark embed": 173.75,
+        "tile hashes 4x4": 15.45,
+        "pHash-256 (imagehash)": 14.4,
+        "decode (OpenCV)": 4.32,
+        "BGR to RGB + badge": 1.03,
+        "frame to bytes": 0.68,
+        "manifest build + sign": 0.0
+      },
+      "python_stages_ms_per_frame": 209.62,
+      "encode_ms_per_frame": {
+        "libx264:medium": 57.89,
+        "libx264:veryfast": 27.99
+      },
+      "runs": [
+        {
+          "codec": "libx264:medium",
+          "workers": 8,
+          "bytes": 23157822,
+          "manifest_sha256": "b4ef27cf45558c9da9db653033a4c6861cdbb85671ae9c86269eb66dab3517f8",
+          "wall_s": 31.89,
+          "ms_per_frame": 106.29,
+          "x_realtime": 0.31,
+          "sha256": "d4f4f7856c0c555047a73629c40f22da6e9fd714523d73a4d47c5513af99f78b",
+          "verified": "300/300 intact",
+          "intact": true,
+          "identical": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "frames": 300,
+  "configs": {
+    "3x3/64": {
+      "ms_per_frame": 1.9954819434011977,
+      "drift": {
+        "crf28": {
+          "p99": 4.0,
+          "max": 6
+        },
+        "crf35": {
+          "p99": 4.0,
+          "max": 6
+        },
+        "crf40": {
+          "p99": 6.0,
+          "max": 8
+        },
+        "480p": {
+          "p99": 2.0,
+          "max": 6
+        },
+        "360p": {
+          "p99": 4.0,
+          "max": 6
+        },
+        "yt720": {
+          "p99": 2.0,
+          "max": 4
+        },
+        "yt360": {
+          "p99": 2.0,
+          "max": 4
+        }
+      },
+      "max_drift": 6,
+      "threshold": 7,
+      "far_best_share_median": 0.7777777777777778,
+      "far_best_share_p99": 1.0,
+      "far_rule_pass": 0.6466666666666666,
+      "near_share_median": 1.0,
+      "near_rule_pass": 0.8501694915254238,
+      "unrelated_best_share_median": 0.0,
+      "unrelated_rule_pass": 0.0,
+      "overlays": {
+        "caption": {
+          "full_fail": 1.0,
+          "share_median": 0.6666666666666666,
+          "share_min": 0.6666666666666666,
+          "partial": 1.0
+        },
+        "buttons": {
+          "full_fail": 1.0,
+          "share_median": 0.7777777777777778,
+          "share_min": 0.6666666666666666,
+          "partial": 1.0
+        },
+        "topbar": {
+          "full_fail": 1.0,
+          "share_median": 0.6666666666666666,
+          "share_min": 0.6666666666666666,
+          "partial": 1.0
+        },
+        "caption+buttons": {
+          "full_fail": 1.0,
+          "share_median": 0.5555555555555556,
+          "share_min": 0.4444444444444444,
+          "partial": 0.9266666666666666
+        },
+        "center_swap": {
+          "full_fail": 0.85,
+          "share_median": 0.7777777777777778,
+          "share_min": 0.6666666666666666,
+          "partial": 0.0
+        },
+        "center_swap_small": {
+          "full_fail": 0.07666666666666666,
+          "share_median": 0.8888888888888888,
+          "share_min": 0.8888888888888888,
+          "partial": 0.0
+        }
+      },
+      "bytes_per_frame": {
+        "v2": 14.44,
+        "v3": 36.10666666666667
+      }
+    },
+    "4x4/16": {
+      "ms_per_frame": 2.5013288900178545,
+      "drift": {
+        "crf28": {
+          "p99": 2.0,
+          "max": 2
+        },
+        "crf35": {
+          "p99": 2.0,
+          "max": 4
+        },
+        "crf40": {
+          "p99": 2.0,
+          "max": 8
+        },
+        "480p": {
+          "p99": 2.0,
+          "max": 4
+        },
+        "360p": {
+          "p99": 2.0,
+          "max": 4
+        },
+        "yt720": {
+          "p99": 2.0,
+          "max": 4
+        },
+        "yt360": {
+          "p99": 2.0,
+          "max": 4
+        }
+      },
+      "max_drift": 4,
+      "threshold": 5,
+      "far_best_share_median": 1.0,
+      "far_best_share_p99": 1.0,
+      "far_rule_pass": 0.9233333333333333,
+      "near_share_median": 1.0,
+      "near_rule_pass": 0.9681355932203389,
+      "unrelated_best_share_median": 0.25,
+      "unrelated_rule_pass": 0.0,
+      "overlays": {
+        "caption": {
+          "full_fail": 1.0,
+          "share_median": 0.875,
+          "share_min": 0.8125,
+          "partial": 1.0
+        },
+        "buttons": {
+          "full_fail": 1.0,
+          "share_median": 1.0,
+          "share_min": 0.875,
+          "partial": 1.0
+        },
+        "topbar": {
+          "full_fail": 1.0,
+          "share_median": 0.8125,
+          "share_min": 0.8125,
+          "partial": 1.0
+        },
+        "caption+buttons": {
+          "full_fail": 1.0,
+          "share_median": 0.875,
+          "share_min": 0.75,
+          "partial": 1.0
+        },
+        "center_swap": {
+          "full_fail": 0.85,
+          "share_median": 0.9375,
+          "share_min": 0.8125,
+          "partial": 0.29333333333333333
+        },
+        "center_swap_small": {
+          "full_fail": 0.07666666666666666,
+          "share_median": 1.0,
+          "share_min": 0.875,
+          "partial": 0.7166666666666667
+        }
+      },
+      "bytes_per_frame": {
+        "v2": 14.493333333333334,
+        "v3": 20.4
+      }
+    },
+    "4x4/64": {
+      "ms_per_frame": 2.719755696792466,
+      "drift": {
+        "crf28": {
+          "p99": 4.0,
+          "max": 8
+        },
+        "crf35": {
+          "p99": 8.0,
+          "max": 14
+        },
+        "crf40": {
+          "p99": 10.0,
+          "max": 32
+        },
+        "480p": {
+          "p99": 4.0,
+          "max": 10
+        },
+        "360p": {
+          "p99": 4.0,
+          "max": 10
+        },
+        "yt720": {
+          "p99": 4.0,
+          "max": 6
+        },
+        "yt360": {
+          "p99": 4.0,
+          "max": 8
+        }
+      },
+      "max_drift": 10,
+      "threshold": 11,
+      "far_best_share_median": 0.875,
+      "far_best_share_p99": 0.9381249999999994,
+      "far_rule_pass": 0.09666666666666666,
+      "near_share_median": 1.0,
+      "near_rule_pass": 0.5315254237288135,
+      "unrelated_best_share_median": 0.0,
+      "unrelated_rule_pass": 0.0,
+      "overlays": {
+        "caption": {
+          "full_fail": 1.0,
+          "share_median": 0.75,
+          "share_min": 0.75,
+          "partial": 1.0
+        },
+        "buttons": {
+          "full_fail": 1.0,
+          "share_median": 0.875,
+          "share_min": 0.8125,
+          "partial": 0.9966666666666667
+        },
+        "topbar": {
+          "full_fail": 1.0,
+          "share_median": 0.8125,
+          "share_min": 0.8125,
+          "partial": 1.0
+        },
+        "caption+buttons": {
+          "full_fail": 1.0,
+          "share_median": 0.625,
+          "share_min": 0.625,
+          "partial": 1.0
+        },
+        "center_swap": {
+          "full_fail": 0.85,
+          "share_median": 0.8125,
+          "share_min": 0.75,
+          "partial": 0.0
+        },
+        "center_swap_small": {
+          "full_fail": 0.07666666666666666,
+          "share_median": 0.875,
+          "share_min": 0.8125,
+          "partial": 0.0
+        }
+      },
+      "bytes_per_frame": {
+        "v2": 14.426666666666666,
+        "v3": 66.73333333333333
+      }
+    }
+  }
+}
