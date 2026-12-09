@@ -42,13 +42,14 @@ Check it: `ffmpeg -version`.
 `sudo apt install pipx`, or `py -m pip install --user pipx` on Windows):
 
 ```bash
-pipx install framemark
+pipx install git+https://github.com/Yca18/framemark.git
 framemark --help
 ```
 
 This installs `framemark`, `framemark-player`, `framemark-viewer` and `framemark-debugger`.
-`pipx upgrade framemark` updates them later. If pipx picks a Python older than 3.11, point it
-at a newer one: `pipx install --python python3.13 framemark`.
+Once the first PyPI release is out, `pipx install framemark` works too and `pipx upgrade
+framemark` updates it. If pipx picks a Python older than 3.11, point it at a newer one:
+`pipx install --python python3.13 git+https://github.com/Yca18/framemark.git`.
 
 **Or from source**, to read the code or run the tests:
 
@@ -403,7 +404,7 @@ End a delegation early with the `framemark revoke` command it prints.
 | `register` fails with `HTTP 422: dns: no TXT record …; well-known: could not fetch …` | The proof isn't visible yet. Check `dig +short TXT _framemark.<domain>` or `curl https://<domain>/.well-known/framemark.json`. DNS can take minutes; the file must be HTTPS with no cross-host redirect. |
 | `dns: … has a framemark record for a different key (…), but this key is …` | The record names another key: an older key, or one made by a second click on `/claim`. Set the record to this key's value. If you've just changed it, wait a few minutes for your DNS host's nameservers to update, then check again. |
 | `sign` says it signed "without anchoring or publishing" | The identity isn't registered at the registry yet (or the registry couldn't be reached). Register on `/claim`, then run `framemark anchor` on the `.segments.json`. |
-| `pipx install framemark` says no matching distribution, or `requires a different Python` | pipx is using a Python older than 3.11. Run `pipx install --python python3.13 framemark` (or any 3.11+). |
+| `pipx install` says `requires a different Python` | pipx is using a Python older than 3.11. Add `--python python3.13` (or any 3.11+) to the install command. |
 | `pip install -e .` says editable mode needs setuptools, or the install fails | Your Python is older than 3.11. Use `python3.13 -m venv .venv` (or any 3.11+). |
 | `sign` exits 1 after "Signed …" with an anchoring error | The signed files are kept. Register the key first, then run the `framemark anchor …` command it printed. |
 | `verify` says `UNVERIFIED` (exit 3) | Nothing checked who owns the key: the registry couldn't be reached, or `FRAMEMARK_REGISTRY_URL=off`. Check your connection, or pass `--key PUB.pem`. |

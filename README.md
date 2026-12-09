@@ -1,41 +1,105 @@
 # framemark
 
-**Prove a video really comes from the person it claims to, and that nobody has cut or reshuffled it since.**
+**Prove a video really comes from the person it claims to, and that nobody has cut, spliced or
+re-shuffled it since.**
 
-New here? [Getting started](https://github.com/Yca18/framemark/blob/main/docs/getting-started.md) walks you through making a key,
-registering your domain, signing a video and verifying one.
+[![tests](https://github.com/Yca18/framemark/actions/workflows/tests.yml/badge.svg)](https://github.com/Yca18/framemark/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Yca18/framemark/blob/main/LICENSE)
 
-## The problem
+| | |
+|---|---|
+| **Trust registry** | <https://registry.framemark.io> |
+| **Claim your identity** (in the browser) | <https://registry.framemark.io/claim> |
+| **Getting started** (step by step) | <https://registry.framemark.io/getting-started> |
+| **White paper** (what it can and can't do) | <https://registry.framemark.io/whitepaper> |
 
-Video is easy to fake and easier to take out of context. A clip can be
-re-uploaded under someone else's name, trimmed so that a sentence ends early,
-spliced with footage from somewhere else, or pinned to a news outlet that
-never published it. Viewers have no reliable way to tell. A watermark or a
-"verified" tick on one platform doesn't travel with the file.
+framemark is an open-source tool and Python library for **signing video frame by frame** and
+**checking those signatures wherever the video ends up**: after a re-upload to YouTube, a
+re-encode, a resize, or a copy passed around by hand. Creators sign with a key tied to an
+identity they proved (a domain they control), and anyone can check a copy with the CLI, the
+bundled players, or the SDK. Results say **"Signed by example.com"**, or show what changed.
 
-framemark puts the proof **inside the video itself**. Every frame carries an
-Ed25519 signature from the publisher's key, chained to the frame before it,
-and the video carries a signed seal that commits to its full length. Anyone
-holding the publisher's public key can check the file on its own, with no
-companion file and no trust in whoever is hosting it.
+> **Status: alpha.** The signing format and the public registry are live and in use. Expect
+> rough edges, and read the [Trust model](#trust-model) before relying on a result.
 
-## Who it's for
+## Contents
 
-| | What they do | How they use framemark |
-|---|---|---|
-| **Publishers** (newsrooms, studios, creators, agencies) | Sign their footage before it leaves their hands, so it's provably theirs | Generate a key pair once, publish the public key (for example at `https://<your-domain>/.well-known/framemark.json`), then run `framemark sign` on each video. |
-| **Viewers and platforms** (players, social apps, fact-checkers, archives) | Check, while it plays, that a video is intact and comes from the creator it names | Play it in `framemark-player` / `framemark-viewer`, run `framemark verify`, or call `VideoVerifier` / `StreamVerifier` from the SDK. A broken chain, a missing seal, or a key that doesn't match the publisher's domain shows up as a failure. |
+- [Why](#why)
+- [How it works](#how-it-works)
+- [Install](#install)
+- [Quickstart for creators](#quickstart-for-creators)
+- [Quickstart for viewers and platforms](#quickstart-for-viewers-and-platforms)
+- [Marker styles](#marker-styles)
+- [The trust registry](#the-trust-registry)
+- [Trust model](#trust-model)
+- [Try it locally](#try-it-locally)
+- [Documentation](#documentation)
+- [Development](#development)
 
-framemark tells you **which key signed a video and whether the frames are still
-the ones that key signed, in order and complete**. It does not, on its own,
-tell you who owns that key in the real world. Read the
-[Trust model](#trust-model) before relying on it.
+## Why
+
+Video is easy to fake and easier to take out of context. A clip can be re-uploaded under
+someone else's name, trimmed so that a sentence ends early, spliced with footage from
+somewhere else, or attributed to a news outlet that never published it. Viewers have no
+reliable way to tell, and a "verified" tick on one platform doesn't travel with the file.
+
+framemark ties every frame to a signature from the creator's key and keeps that link alive
+through the things platforms do to video. It answers two questions about any copy:
+
+1. **Who signed it?** The key is registered in a public, append-only trust registry against an
+   identity its owner proved. Viewers see "Signed by example.com", not a name the uploader typed.
+2. **Is it still what they signed?** Every frame is checked against what was signed: frames
+   that were changed, inserted, removed, reordered or trimmed off the end show up as failures.
+
+It does **not** prove a video is true, or that the signer filmed it. A signature says "this
+came from example.com"; whether to believe example.com is up to the viewer.
+
+## How it works
+
+```
+ CREATOR                                    REGISTRY                         VIEWER
+ ───────                                    ────────                         ──────
+ framemark register example.com  ──────►  identity + key logged
+   (prove the domain by DNS or HTTPS)      in an append-only log
+
+ framemark sign talk.mp4                                                  framemark verify copy.mp4
+   1. hash every frame (perceptual hash)                                  framemark-player copy.mp4
+   2. sign the hashes in segments (Ed25519)                               SDK: VideoVerifier
+   3. write a small tag into the picture   ──►  manifest published,        1. read the tag from the picture
+      (invisible by default)                    seal anchored in the log   2. fetch the manifest by tag
+   4. embed the signed manifest in the MP4                                 3. check signatures + key in the log
+                                                                           4. compare every frame's hash
+                                                                           5. "Signed by example.com" / red / grey
+```
+
+- **Identity.** `framemark register` (or the [/claim](https://registry.framemark.io/claim)
+  page) binds your Ed25519 public key to a domain you prove you control, with a DNS TXT record
+  or a file at `https://<domain>/.well-known/framemark.json`. The registry re-checks the
+  proof regularly. Keys can be rotated and revoked; videos anchored before a rotation or
+  revocation keep verifying.
+- **Signing.** `framemark sign` computes a perceptual hash of every frame, signs the hashes in
+  short segments with your key, and seals the whole sequence: its length, order and last
+  frame. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
+  metadata on upload, also published to the registry. A small **tag** in the picture itself
+  (invisible with the default `dctmark` style) lets a verifier find that manifest from any
+  copy, even a re-encoded one with no metadata left.
+- **Anchoring.** With a registered identity, `sign` also logs the manifest's seal in the
+  registry and writes a **proof bundle** (`signed.anchor.json`), so the video keeps
+  verifying, even offline, after the key is rotated, revoked or expires.
+- **Verifying.** The verifier reads the tag, fetches the manifest by it, checks every
+  signature and the key's status in the registry's log (against a log key built into the
+  client, so a tampered registry can't lie), then compares each frame's perceptual hash with
+  the signed one. Perceptual hashes survive re-encoding and resizing; edits don't.
+- **The registry is only a mirror.** It can withhold a manifest (the video is then
+  unverifiable), but it can't make a forgery pass: every answer is checked on the client.
+
+The details are in the [protocol design](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md)
+and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md).
 
 ## Install
 
-You need Python 3.11+, [pipx](https://pipx.pypa.io/), and `ffmpeg`/`ffprobe` on
-your `PATH`. ffmpeg isn't a Python package, so install it with your system's
-package manager:
+You need Python 3.11+, [pipx](https://pipx.pypa.io/), and `ffmpeg`/`ffprobe` on your `PATH`.
+ffmpeg isn't a Python package, so install it with your system's package manager:
 
 | OS | ffmpeg | pipx |
 |---|---|---|
@@ -43,466 +107,261 @@ package manager:
 | Debian / Ubuntu | `sudo apt install ffmpeg` | `sudo apt install pipx` |
 | Windows | `winget install Gyan.FFmpeg` | `py -m pip install --user pipx` |
 
-Then install the CLI and players:
+Then install the CLI and players from this repository:
 
 ```bash
-pipx install framemark
+pipx install git+https://github.com/Yca18/framemark.git
 framemark --help
 ```
 
-`pipx upgrade framemark` updates it later. To use framemark as a library in your
-own project, run `pip install framemark` in that project's virtualenv.
+The first PyPI release is on its way; after it, `pipx install framemark` works too, and
+`pipx upgrade framemark` updates it. To use framemark as a library, `pip install` it into
+your project's virtualenv the same way.
 
-### From source
+This installs `framemark` (the CLI), `framemark-player`, `framemark-viewer` and
+`framemark-debugger`. With the `c2pa` extra (`pipx install "framemark[c2pa] @ git+https://github.com/Yca18/framemark.git"`),
+signed videos also carry a C2PA Content Credentials record.
 
-```bash
-pip install -e .            # library, CLI, players
-pip install -e ".[dev]"     # + test dependencies
-```
+## Quickstart for creators
 
-Optional: build the C extension that speeds up decoding of (deprecated)
-chromawave videos in the player (pure-numpy fallback is used otherwise):
+The full walkthrough, with real output, is [Getting started](https://registry.framemark.io/getting-started).
 
-```bash
-python setup_ext.py build_ext --inplace
-```
-
-## Quickstart for publishers
-
-**0. Install framemark** (once): install ffmpeg, then run `pipx install framemark`
-(see [Install](#install)).
-
-**1. Create a key pair** (once):
+**1. Register your identity** (once). This makes a key if you don't have one and tells you
+what to publish to prove the domain:
 
 ```bash
-framemark keygen --output my-key.pem
-# Writes my-key.pem (private, keep secret) and my-key.pub.pem (public)
-# Prints the public key in base64 for sharing
+framemark register example.com --key my-key.pem
+#   DNS   TXT  _framemark.example.com  "framemark-v1 key=2f66…"
+#   HTTPS publish example.com.framemark.json at https://example.com/.well-known/framemark.json
+# Published? Submit registration now [Y/n]
 ```
 
-Add `--password` to encrypt the private key with a passphrase (then pass
-`--password` to `sign` as well).
+Publish one of the two, press Enter, and the registry checks it and logs your key. Prefer the
+browser? Use <https://registry.framemark.io/claim>: the key is made in your browser and never
+uploaded. Keep `my-key.pem` private and backed up.
 
-**2. Publish your public key** so viewers can tie it to you. If your
-`--creator-id` is a domain you control, generate the well-known file and host
-it at `https://<domain>/.well-known/framemark.json`:
+**2. Sign each video:**
 
 ```bash
-framemark well-known example.com --key my-key.pub.pem
-# Writes ./framemark.json
+framemark sign talk.mp4 --key my-key.pem --creator-id example.com --output talk.signed.mp4
 ```
 
-The bundled players fetch that file over TLS and show the publisher as
-verified only if the key matches.
+This writes:
 
-If you registered in a trust registry (for example on its `/claim` page, which
-also shows the exact command for step 3), use the key file it gave you.
+| File | What it is |
+|---|---|
+| `talk.signed.mp4` | The video, with an invisible tag in every frame and the signed manifest in its metadata |
+| `talk.signed.segments.json` | The same manifest as a file (also published to the registry) |
+| `talk.signed.anchor.json` | The proof bundle: the anchor and its log proofs, for offline checks |
 
-**3. Sign each video:**
+Upload `talk.signed.mp4` anywhere. Useful options: `--style edgestrip` for a visible strip
+viewers can spot ([styles](#marker-styles)); `--preset veryfast` or, on a Mac,
+`--encoder videotoolbox` to encode faster; `--no-publish` / `--no-anchor` to keep the
+registry out of it. If anchoring fails, the signed files are kept and `sign` prints the
+`framemark anchor` command to retry.
+
+**3. Look after your key:**
 
 ```bash
-framemark sign input.mp4 \
-  --key my-key.pem \
-  --creator-id example.com \
-  --style dctmark \
-  --registry https://registry.framemark.io \
-  --output signed.mp4
+framemark lookup example.com                       # your identity and keys, as verifiers see them
+framemark rotate example.com --key my-key.pem      # replace the key; anchored videos keep verifying
+framemark revoke example.com --key old.pem --reason compromised   # if a key leaks
 ```
-
-This writes `signed.mp4`, with an invisible frame tag in every frame and the
-signed segment manifest in its MP4 metadata, plus the same manifest as
-`signed.segments.json`. Platforms usually strip MP4 metadata on re-upload, so
-with a registry configured `sign` also **publishes** the manifest there
-(`--no-publish` skips it; `framemark publish signed.segments.json` does it later).
-`framemark verify --registry URL`, the player and the viewer then fetch it by the
-tag decoded from the picture when a copy has no manifest of its own, and verify it
-like any other: the registry is only a mirror.
-
-With the `framemark[c2pa]` extra installed, `sign` also embeds a C2PA (Content
-Credentials) record in the MP4, signed with your key. C2PA tools show it with an
-untrusted signer, because the certificate is not from the C2PA trust list; framemark's
-own checks decide trust. `--no-c2pa` skips it.
-Without `--output` the video defaults to `input_signed.mp4`. `--no-overlay`
-writes only the manifest. `dctmark` is the default `--style`, so the flag is
-optional. Frames are marked on all CPU cores (up to 8); `--workers N` (or
-`FRAMEMARK_SIGN_WORKERS`) changes that, and the signed video is the same whatever the number.
-`--preset veryfast` encodes the signed video faster (default `medium`), and on a Mac
-`--encoder videotoolbox` uses the hardware encoder (larger files). Both keep the mark as well
-as the default does ([Encoders](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md#encoders)).
-
-The CLI uses the framemark registry by default, with its log key built in (override with
-`--registry` / `FRAMEMARK_REGISTRY_URL`; `FRAMEMARK_REGISTRY_URL=off` for none). If your
-identity is registered there, `sign` also **anchors** the video: it logs the manifest's hash in
-the registry and writes a **proof bundle** to `signed.anchor.json` (the receipt
-plus the log proofs, so verifiers can check the anchor offline; publish it
-alongside the video). An anchored video
-keeps verifying after you rotate, revoke or lose the key, or after a
-short-lived key expires ([trust-registry.md §4.6](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md)).
-Pass `--no-anchor` to skip it. If anchoring fails (registry unreachable, key
-not registered yet), the signed files are kept, `sign` exits 1, and the error
-prints the command to retry, `framemark anchor signed.segments.json --key
-my-key.pem --registry URL`. Retry while the key is still active.
-
-Anchoring a segment-style video also adds a sample of its frame hashes to the registry's
-**first-signed index**. When `verify --registry`, the SDK, the player or the viewer see a
-video whose footage matches one anchored *earlier by a different creator*, they show
-"First signed by X on <date>" in amber. That is evidence of an earlier signature, not of who
-made the footage: someone may have anchored copied footage first. Lookups send only short
-prefixes of a few frame hashes ([trust-registry.md §4.15](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md)).
-`framemark bundle signed.mp4` creates or refreshes the proof bundle of a video
-that is already anchored.
-
-The per-frame styles (`qr`, `pixelcode`) instead embed a full signature in every
-frame plus a seal frame, so the file proves itself with no manifest, and write a
-companion `--manifest` JSON for fast checks.
-
-Choose the marker with `--style` (see [Signature markers](#signature-markers)):
-
-| `--style` | Looks like | Survives a platform re-encode / resize? | Use when |
-|---|---|---|---|
-| `qr` | QR code in the bottom-right corner | Up to about CRF 35; fails at CRF 40 and 360p | You need a full signature in every frame |
-| `chromawave` | 176 px coloured ring seal, bottom-right | **No.** Only the exact file `framemark sign` wrote | **Deprecated** for signing; existing videos still verify |
-| `pixelcode` | Nothing visible | **No.** Only the exact file `framemark sign` wrote | Kept for compatibility |
-| `dctmark` (CLI default) | Nothing visible | Yes, in every condition benchmarked | Recommended for new videos |
-| `edgestrip` | Thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
-| `phash` | No change to the picture | Yes, but relies on the published manifest | You can't modify the pixels at all |
-
-`dctmark`, `edgestrip` and `phash` keep their signatures in a segment manifest
-(`<output>.segments.json` and the MP4 metadata) instead of in every frame.
-Screenshots of all six are in
-[docs/verification-markers.md](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md#what-each-method-looks-like),
-and the benchmark numbers behind this table are there too.
 
 ## Quickstart for viewers and platforms
 
-**Check a file from the command line:**
+**Check a file:**
 
 ```bash
-framemark verify signed.mp4 --key my-key.pub.pem
-# Exit 0 = PASS, 1 = FAIL (tampered or not signed), 3 = UNVERIFIED (intact, signer not checked).
-# Add -v for per-frame results.
+framemark verify copy.mp4
 ```
 
-Pass the public key you got from the publisher (or from their
-`.well-known/framemark.json`), or check the key against the trust registry with
-`--registry URL`. If you give neither, framemark checks the file against the key
-embedded in the video itself. That proves only that the file is internally
-consistent, **not** that it comes from anyone in particular, so the result is
-`UNVERIFIED` (exit 3), never `PASS`; see the [Trust model](#trust-model).
+framemark reads the tag from the picture, fetches the manifest from the registry if the copy
+has none of its own, and checks every frame. The result:
 
-Fast path, if you also have the companion manifest (checks the manifest only;
-it does not read the video's pixels):
+| Colour | `verify` says (exit code) | Means |
+|---|---|---|
+| **Green** | `PASS` + `TRUSTED` (0) | Intact, and the registry ties the key to the creator it names |
+| **Amber** | `UNVERIFIED` (3) or a note | Intact, but the signer wasn't checked, the identity has lapsed since signing, something is drawn over the picture, or the name looks like another creator's |
+| **Red** | `FAIL` / `UNTRUSTED` (1) | Frames changed, missing, reordered or trimmed; or the key is revoked or not the creator's |
+| **Grey** | `FAIL` (1) | No framemark signature: never signed, or the tag was destroyed |
 
-```bash
-framemark verify signed.mp4 --key my-key.pub.pem --manifest signed.manifest.json
-```
-
-**Verify offline from the proof bundle** (`signed.anchor.json` next to the video is found
-automatically; the log key must be pinned):
-
-```bash
-framemark verify signed.mp4 --offline --log-key "$FRAMEMARK_LOG_PUBLIC_KEY"
-```
-
-This reports `TRUSTED (checked offline: revocations after <date> not checked)` in yellow:
-the anchor and the creator's key history are proven as of the bundle's tree head, but a
-revocation logged later can only be seen online. With `--registry` and the registry
-reachable, the bundle is used instead of looking the video up (so the registry doesn't
-learn which video you check) and the key's current status is still checked live.
+Add `-v` for per-frame results. `--key creator.pub.pem` checks against a key you already
+trust instead of the registry. `--offline --log-key KEY` checks from the proof bundle alone
+(revocations after the bundle's date can only be seen online).
 
 **Watch it with live verification:**
 
 ```bash
-framemark-player signed.mp4 --key my-key.pub.pem      # fast OpenCV player; add --debug for an overlay
-framemark-viewer signed.mp4 --key my-key.pub.pem      # end-user player: publisher badge + warning on failure
-framemark-debugger --video signed.mp4 --key my-key.pub.pem # per-frame status panel for debugging
-framemark-debugger --video signed.mp4 --key my-key.pub.pem --registry https://registry.example  # + trust-registry status
+framemark-viewer copy.mp4       # end-user player: "Signed by …" badge, warning on failure
+framemark-player copy.mp4       # fast OpenCV player; --debug for an overlay
+framemark-debugger --video copy.mp4   # per-frame status panel
 ```
-
-All three verify each frame as it plays. If the creator ID looks like a
-domain, they fetch its `.well-known/framemark.json` and flag mismatched or
-deceptive-looking (homograph, punycode, digit-substitution) domains. `--key`
-is optional for all three; without it they fall back to the key in the seal.
 
 **Integrate in Python:**
 
 ```python
 from framemark.sdk import KeyStore, VideoVerifier
 
-store = KeyStore.from_dict({
-    "example.com": "<base64-public-key>",
-})
-verifier = VideoVerifier(store)
-
-result = verifier.verify_video("signed.mp4")
+verifier = VideoVerifier(KeyStore.from_dict({"example.com": "<base64-public-key>"}))
+result = verifier.verify_segment_video("copy.mp4")   # dctmark / edgestrip / phash videos
+print(result.status, result.message)
 if not result.valid:
-    print(result.status, result.message, result.failures)
-
-print(result.seal_valid)   # True if a valid seal frame was found
-print(result.frame_count)  # content frames (excludes the seal frame)
+    print(result.failures)
 ```
 
-`verify_video()` uses a `signed.manifest.json` sitting next to the video if
-one exists. Pass `manifest_path=` to choose one explicitly, or call
-`verifier.verify_manifest(path)` directly. Keys are looked up by the creator
-ID found in the video. Plug in your own registry by implementing the
-`KeyResolver` protocol (any object with `resolve(creator_id) -> CreatorPublicKey | None`).
-A creator with no key in your store comes back as `VerifyStatus.UNVERIFIED`,
-not `INVALID`.
+`verify_segment_video` uses the `.segments.json` next to the video, else the copy embedded in
+the MP4. Keys are looked up by the creator ID in the manifest; implement the `KeyResolver`
+protocol (`resolve(creator_id) -> CreatorPublicKey | None`) to plug in your own key source. A
+creator with no key comes back `UNVERIFIED`, never `VALID`. Frames that match only outside an
+overlay (captions, a logo) come back `UNVERIFIED` with reason `partial_frames`, never a plain
+pass. `verify_video` and `stream_verifier()` handle the older per-frame styles.
 
-Frame-by-frame, for a player you already have:
+## Marker styles
 
-```python
-sv = verifier.stream_verifier()
-for pil_frame in frames:                 # PIL.Image frames from your decoder
-    fr = sv.verify_frame(pil_frame)
-    if not fr.valid:
-        show_warning(fr.reason)          # e.g. "broken_chain", "unreadable", "creator_mismatch"
-```
+Choose with `framemark sign --style`. Verifiers detect the style on their own.
 
-`StreamVerifier` checks signatures and chain links as frames arrive. If it
-reaches the seal frame (the first frame) it reports it as `reason="unreadable"`
-and moves on, so ignore a failure on that first frame. Call
-`sv.apply_seal(seal)` yourself if you decode the seal separately, or run
-`verify_video()` afterwards for the full seal check.
+| `--style` | In the picture | Survives a platform re-encode / resize? | Use when |
+|---|---|---|---|
+| `dctmark` (default) | Nothing visible | Yes, in every condition benchmarked | Recommended for new videos |
+| `edgestrip` | A thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
+| `phash` | No change at all | Yes, but needs the published manifest to be found | You can't modify the pixels |
+| `qr` | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
+| `pixelcode` | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
+| `chromawave` | A coloured ring seal in a corner | **No** | **Deprecated** for signing; old videos still verify |
 
-## Local testing
+`dctmark`, `edgestrip` and `phash` keep their signatures in the segment manifest. `qr`,
+`pixelcode` and `chromawave` carry a full Ed25519 signature in every frame, chained to the
+previous frame, plus a signed seal frame at the start that fixes the length, so the file
+proves itself with no manifest at all; [Per-frame styles](#per-frame-styles) has the format.
+Screenshots of all six and the benchmark numbers behind this table are in
+[docs/verification-markers.md](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md#what-each-method-looks-like).
 
-A 20-second public-domain NASA Apollo 11 clip
-(`samples/apollo11_one_small_step.mp4`, see [`samples/README.md`](https://github.com/Yca18/framemark/blob/main/samples/README.md))
-is checked in so a fresh clone has something to sign straight away:
+## The trust registry
 
-```bash
-scripts/setup_local_testing.sh   # creates local_testing/{input,keys,output}, a key pair, seeds input/ with the sample
-scripts/sign_local_test.sh       # signs with --style dctmark, verifies, writes local_testing/output/<name>.signed.mp4
-scripts/play_local_test.sh       # sets up + signs if needed, then opens framemark-player
-```
+The public registry at **<https://registry.framemark.io>** is what turns "signed by some key"
+into "signed by example.com". It:
 
-`play_local_test.sh` forwards extra flags to the player
-(`scripts/play_local_test.sh --debug`) and takes an optional filename from
-`local_testing/input/` (`scripts/play_local_test.sh myvideo.mp4 --debug`).
-To use your own footage, drop it into `local_testing/input/` and pass its
-filename when more than one file is there.
+- binds keys to identities proved by DNS or HTTPS, and re-checks them regularly;
+- keeps an **append-only, signed log** of every registration, rotation, revocation and anchor,
+  so its history can't be rewritten quietly. Clients check every answer against a log key
+  pinned in [`framemark/defaults.py`](https://github.com/Yca18/framemark/blob/main/framemark/defaults.py),
+  and independent **witnesses** (`framemark witness`) can cosign its checkpoints;
+- serves **manifests by tag**, so a stripped re-upload can still be checked;
+- can be **mirrored** as static files (`framemark mirror`), so verification doesn't depend on
+  one server staying up.
 
-**Tamper detection demo:**
-
-```bash
-scripts/make_invalid_test_videos.sh
-```
-
-This signs the sample (if needed), writes four deliberately broken copies to
-`local_testing/output/` and verifies each one:
-
-| Variant | What's wrong | How verification fails |
-|---|---|---|
-| `<name>.invalid_missing_start.mp4` | First frames dropped | Discontinuity: the first frame's index isn't 0 |
-| `<name>.invalid_missing_middle.mp4` | Frames dropped from the middle | Discontinuity where the gap is |
-| `<name>.invalid_missing_end.mp4` | Last frames dropped | Last signed frame never reached ("trimmed?") |
-| `<name>.invalid_wrong_key.mp4` | Re-signed with an unrelated key | Every segment signature invalid against the real key |
-
-The demo rewrites the variants with OpenCV, which strips the MP4 metadata, so
-the trimmed copies are checked against the baseline's
-`<name>.signed.segments.json`, as a verifier fetching the manifest from the
-creator would.
-
-`local_testing/` is gitignored; only `samples/` is tracked.
+The CLI uses it by default; nothing to configure. `--registry URL` or
+`FRAMEMARK_REGISTRY_URL` (with that registry's `FRAMEMARK_LOG_PUBLIC_KEY`) points at another
+one, and `FRAMEMARK_REGISTRY_URL=off` uses none. The protocol is specified in
+[docs/trust-registry.md](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md).
+The registry server is run by the framemark project and isn't part of this repository;
+everything a client needs to check its answers is.
 
 ## Trust model
 
-### What a PASS means
+**A green result means:** the frames you watched are the ones the key signed, in the signed
+order, with none inserted, removed or trimmed off the end; and the registry's log ties that key
+to the creator named, whose identity was proved and current when the video was anchored.
 
-When `framemark verify` (or the SDK) passes a video against a public key **you
-chose to trust**, it guarantees:
+**It does not mean:**
 
-- every frame marker that was read was signed by the matching private key;
-- the frames are in the order they were signed, with none inserted, removed
-  or reordered (each signature commits to the hash of the previous one);
-- the video has exactly as many content frames as the signed seal says, and
-  ends on the frame the seal commits to, so it wasn't trimmed;
-- the creator ID and video ID in every frame are the ones that were signed.
+- **That the video is true.** A registered creator can sign a misleading or synthetic video,
+  and framemark will correctly say who signed it. What it adds is accountability: the signer
+  can't later deny it.
+- **When or where it was filmed.** Timestamps in the signatures are positions in the video,
+  not recording times. framemark shows a clip is complete and unaltered, not that it's being
+  shown in its original context.
+- **More than the identity proof.** A domain identity is as strong as the domain's DNS and
+  HTTPS. Look-alike names are flagged in amber, not blocked.
+- **That a failure means a fake.** Heavy re-encoding, crops or overlays can make frames
+  unreadable or partial. Those show as amber or red, never as a false pass.
 
-### What it does not mean
+**Known limits:**
 
-- **It doesn't tell you who owns the key.** A valid signature proves *which
-  key* signed the video. `--creator-id` is a free-text label chosen by
-  whoever signs. Anyone can generate a key and sign a video as
-  `nytimes.com`.
-- **The key embedded in the seal proves nothing about identity.** Each seal
-  carries the signer's own public key so a video can be checked without
-  receiving a key separately. `framemark verify` without `--key` or
-  `--registry` reports such a video as `UNVERIFIED` (exit 3), and the players
-  show it amber ("? Signer not checked") until the registry or the domain check
-  below confirms the key. Identity comes only from a key you got through a
-  channel you trust, the registry, or the domain check.
-- **The domain check is only as strong as DNS, TLS and the domain itself.**
-  `.well-known/framemark.json` binds a key to a domain the way HTTPS binds a
-  site to a domain. It only applies when the creator ID is a domain name. Only
-  the players run it; `framemark verify` and the SDK do not. Look-alike domains
-  are flagged with simple heuristics, not blocked.
-- **It doesn't check that the pixels match the signature.** Each signature
-  covers a perceptual hash (pHash) of the original frame, but the overlay is
-  drawn after signing and shifts that hash, so the verifiers don't compare it
-  (`check_content=False`). Someone could copy valid markers onto different
-  footage and the signature checks would still pass.
-- **The manifest path checks the manifest, not the video.** `--manifest`, and
-  `VideoVerifier.verify_video()` when it finds a sibling `.manifest.json`, never
-  look at the video file. Use the visual path when the video is what you
-  received.
-- **A failure or "unreadable" doesn't mean fake.** Platforms that re-encode,
-  resize or crop can make markers unreadable (always for `pixelcode`). This
-  shows up as failures, never as a false pass.
-- **No time or place.** The timestamp in each signature is the frame's
-  position in the video, not when it was recorded or signed, and nothing
-  records where. framemark can show that a clip is complete and unaltered.
-  It can't show that it's being shown in its original context.
-- **No revocation.** If a private key leaks, there's no way to mark it, or
-  anything signed with it, as untrusted.
+- **Re-signing.** Anyone can sign a copy of someone else's video under their own name. The
+  signature then correctly names the re-signer. "First signed by X on <date>" (in amber) flags
+  footage anchored earlier by someone else, but crops and rescales defeat that match today.
+- **Unverified signers.** Without the registry or a `--key`, a video can only be checked
+  against the key it carries, which proves nothing about identity: the result is
+  `UNVERIFIED`, never `PASS`.
+- **Hosted signing** (`framemark delegate`) trusts the operator to sign only what you submit,
+  for the life of the delegation. Videos say "signed via <operator>"; signing locally avoids it.
 
-### Open problems
+The full analysis is in the [white paper](https://registry.framemark.io/whitepaper) and the
+[threat model](https://github.com/Yca18/framemark/blob/main/docs/threat-model-adoption.md).
 
-These are known gaps, not bugs. Work on the key registry and identity is
-underway.
+### Per-frame styles
 
-1. **Key distribution.** Verifiers need a trustworthy way to get a
-   publisher's key. The trust registry (`framemark register`, `/claim`) binds
-   keys to a proven domain or platform account in a public log, and
-   `--registry` checks against it. Without a registry you pass a PEM by hand or
-   fill a `KeyStore` yourself. The old `/v1/keys` endpoint took any key for any
-   creator ID with no proof; it no longer accepts keys (`410 Gone`) and
-   `/v1/verify` ignores what it stored.
-2. **Identity binding.** `.well-known/framemark.json` covers publishers with
-   a domain. There is nothing yet for individuals without one (social
-   handles, verified accounts), for organisations that publish under several
-   names, or for an auditable record of which key a creator used when (for
-   example a transparency log).
-3. **Key rotation and revocation.** No way to retire a key, publish a
-   successor, or say "videos signed after date X with this key are not mine".
-4. **Binding signatures to content.** Getting a content check that survives
-   the overlay and platform re-encoding, so lifted markers are caught.
-5. **Surviving distribution.** `pixelcode` and `chromawave` break under any
-   re-encode or resize. `dctmark` is invisible and survived every re-encode in
-   the benchmark, but it depends on a segment manifest that has to reach the
-   verifier, either inside the MP4 or from the creator's site or registry.
-6. **Trusting the hosted signer.** `POST /v1/jobs` no longer takes a private
-   key (uploads get `410 Gone`); it signs with a short-lived delegate key you
-   authorise with a public `delegate` record. The operator holds that delegate
-   key unencrypted, so for the life of the delegation you trust the operator to
-   sign only what you submit. Videos show "signed via <operator>", and signing
-   locally with `framemark sign` avoids it.
+`qr`, `pixelcode` and `chromawave` put a signed payload in every frame and a seal frame first:
 
-## How it works
+- **Content frame** (version `0x01`): an Ed25519 signature over `(creator_id, video_id,
+  frame_number, timestamp, perceptual_hash, prev_hash)`, where `prev_hash` is the first 16
+  bytes of SHA-256 of the previous frame's signature (16 zero bytes for frame 0).
+- **Seal** (version `0x02`, always a QR code): a signature over `(creator_id, video_id,
+  total_frames, final_chain_hash)` and the signer's public key. Without it, frames could be cut
+  off the end with every remaining signature still valid.
 
-### Signed video layout
+These verifiers don't compare the picture with the signed hash, because the marker drawn after
+signing shifts it: valid markers copied onto other footage would pass the signature checks.
+The segment styles do compare every frame, which is one reason they're the default.
 
-```
-┌────────────────────────────────────────────────────────────────┐
-│  Seal       Frame 0     Frame 1     Frame 2    …    Frame N-1  │
-│  [QR v2]   [marker]    [marker]    [marker]         [marker]   │
-└────────────────────────────────────────────────────────────────┘
+## Try it locally
+
+A 20-second public-domain NASA Apollo 11 clip
+([samples/README.md](https://github.com/Yca18/framemark/blob/main/samples/README.md)) is
+included, so a fresh clone has something to sign. To try it without writing anything to the
+public registry:
+
+```bash
+export FRAMEMARK_REGISTRY_URL=off
+framemark keygen --output /tmp/practice.pem
+framemark sign samples/apollo11_one_small_step.mp4 -k /tmp/practice.pem \
+  --creator-id example.test -o /tmp/practice.signed.mp4
+framemark verify /tmp/practice.signed.mp4 -k /tmp/practice.pub.pem
 ```
 
-The output is a standard MP4: H.264 with audio copied through from the CLI,
-MPEG-4 Part 2 with no audio from the API. The **seal
-frame comes first**: a dark frame labelled `FRAMEMARK SEAL · <creator> · <N>
-frames` with a QR code in the chosen corner. It is followed by the N original
-frames, each carrying its signature in the chosen marker style.
+Or use the scripts: `scripts/setup_local_testing.sh` sets up `local_testing/` with a key and the
+sample, `scripts/sign_local_test.sh` signs and verifies it, and `scripts/play_local_test.sh`
+opens it in the player.
 
-**Content frame payload** (version byte `0x01`):
+**Tamper demo:** `scripts/make_invalid_test_videos.sh` signs the sample, writes four broken
+copies (first, middle or last frames dropped; re-signed with another key) and verifies each:
 
-- Ed25519 signature over `(creator_id, video_id, frame_number, timestamp, perceptual_hash, prev_hash)`
-- `perceptual_hash`: 64-bit pHash of the frame *before* any overlay
-- `prev_hash`: first 16 bytes of SHA-256 of the previous frame's signature, forming a hash chain
-- Frame 0 uses a fixed genesis `prev_hash` of 16 zero bytes
-
-**Seal payload** (version byte `0x02`, always a QR code whatever the `--style`):
-
-- Ed25519 signature over `(creator_id, video_id, total_frames, final_chain_hash)`
-- `total_frames`: exact number of content frames
-- `final_chain_hash`: chain hash of the last content frame
-- `public_key`: the signer's 32-byte Ed25519 public key (not covered by the
-  signature; it's what the signature is checked against)
-
-Without the seal, someone could cut frames off the end and every remaining
-signature would still be valid. The seal is the one signed statement of how
-long the video is and what its last frame is.
-
-### Attack coverage
-
-Assuming the verifier uses the publisher's real public key:
-
-| Attack | Detected by |
-|---|---|
-| Re-attribute to another creator (re-sign with own key) | Every signature fails against the real key; with the domain check, key mismatch |
-| Insert frames | Needs the private key to sign them; otherwise invalid signature |
-| Reorder frames | `prev_hash` chain mismatch |
-| Remove frames from the middle | Chain break, and the seal's `total_frames` / `final_chain_hash` don't match |
-| Trim from the start | Seal is lost (missing seal), and chain break at the first remaining frame |
-| Trim from the end | Seal `total_frames` / `final_chain_hash` mismatch |
-| Forge or replace the seal | Ed25519 signature failure |
-| Mix frames from two videos by the same creator | `video_id` differs, so the chain breaks |
-| Splice in a different creator's frames mid-video | `creator_mismatch` in the stream verifier, and chain break |
-| Copy valid markers onto different footage | **Not detected cryptographically** (see Trust model) |
-
-### Why self-authenticating matters
-
-The manifest (`*.manifest.json`) holds every frame signature and the seal as
-JSON, so checking it is fast and needs no video decoding. But it's a separate
-file, and whoever hosts the video controls it: a malicious host could serve a
-trimmed video next to an untouched manifest. Because the seal and signatures
-are embedded in the video, a client that only receives the video file can
-still detect trimming, reordering and splicing on its own.
-
-### Signature markers
-
-All three styles carry the same `FrameSignature` bytes. Chromawave and
-pixelcode add a length prefix and a CRC-32, so a damaged marker reads as
-"unreadable" rather than as a wrong signature. Verifiers try QR, then
-chromawave, then pixelcode on every frame, so you never have to say which
-style a video uses.
-
-- **QR** (`framemark/qr.py`): a QR code with a white quiet zone in one
-  corner (`--position`, `--box-size`). Easy to decode, the most visible.
-- **Chromawave** (`framemark/chromawave.py`, **deprecated for signing**:
-  `framemark sign --style chromawave` warns, and it will be removed in a future
-  release; verifying existing videos stays supported): concentric rings of coloured
-  wedge cells in the bottom-right corner, 3 bits per cell, with a decorative
-  rotating sweep in the gaps. Each frame decodes on its own. A C decoder
-  (`framemark/src/chroma_decode.c`) makes it cheap enough for real-time
-  playback.
-- **Pixelcode** (`framemark/pixelcode.py`): an invisible luma watermark that
-  nudges pairs of neighbouring pixels in opposite directions, scattered across
-  the whole frame. It survives framemark's own encode (libx264 CRF 18) but
-  fails against any later re-encode or resize. See the module docstring and
-  `scripts/validate_pixelcode.py` for measurements.
-
-## Components
-
-| Component | Entry point | What it does |
+| Copy | What's wrong | How verification fails |
 |---|---|---|
-| Core library | `framemark` | Keys (`CreatorKey`, `CreatorPublicKey`), `FrameSigner`/`FrameVerifier`, `VideoSeal`, `VideoManifest`, QR / chromawave / pixelcode encoders, domain identity (`verify_domain_key`, `domain_suspicion`) |
-| CLI | `framemark` | `keygen`, `sign`, `verify`, `well-known` |
-| SDK | `framemark.sdk` | `VideoVerifier`, `StreamVerifier`, `KeyStore`, `KeyResolver` for platforms. `VideoVerifier.verify_segment_video` checks a segment-signed video's frames; `VerifyResult.partial_frames` / `tile_share` (and `partial`) mark an overlaid v3 match, which is UNVERIFIED, never VALID |
-| Player | `framemark-player` | Fast OpenCV player with live verification (`--debug` overlay) |
-| Viewer | `framemark-viewer` | Minimal end-user player: publisher badge, warning on failure |
-| Debugger | `framemark-debugger` | Tkinter monitor with detailed per-frame status |
+| `*.invalid_missing_start.mp4` | First frames dropped | Discontinuity: the first frame isn't frame 0 |
+| `*.invalid_missing_middle.mp4` | Frames dropped from the middle | Discontinuity where the gap is |
+| `*.invalid_missing_end.mp4` | Last frames dropped | Last signed frame never reached ("trimmed?") |
+| `*.invalid_wrong_key.mp4` | Re-signed with an unrelated key | Every segment signature invalid against the real key |
 
-## Trust registry
+## Documentation
 
-The CLI uses the public trust registry at <https://registry.framemark.io> by default: it holds
-creators' verified identities and keys, and an append-only log that clients check against a
-pinned key (`framemark/defaults.py`), so they don't have to trust the server. Set
-`FRAMEMARK_REGISTRY_URL` (or `--registry`) to use another one, or `off` to use none. The
-protocol is in [docs/trust-registry.md](docs/trust-registry.md). The registry server itself
-is not in this repository.
+| Document | What's in it |
+|---|---|
+| [Getting started](https://github.com/Yca18/framemark/blob/main/docs/getting-started.md) | Install, register, sign, verify, rotate and revoke, step by step |
+| [White paper](https://github.com/Yca18/framemark/blob/main/docs/whitepaper.md) | What framemark can and can't do today, with measurements |
+| [Trust registry](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md) | The protocol: identities, the log, anchoring, witnesses, mirrors |
+| [Verification markers](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md) | The six marker styles compared, with screenshots and benchmarks |
+| [Threat model](https://github.com/Yca18/framemark/blob/main/docs/threat-model-adoption.md) | Re-signing, lookalike names, abuse by valid registrants, platform crops |
 
 ## Development
 
 ```bash
-pip install -e ".[dev]"
-pytest
+git clone https://github.com/Yca18/framemark.git
+cd framemark
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest
 ```
 
-Tests cover keys, frame signing, the seal and manifest, the markers, QR, chromawave and
-pixelcode encoding (including compression), the SDK and the CLI. GitHub Actions runs them on
-every pull request and every push to `main`, on Python 3.11, 3.12 and 3.13 with ffmpeg
-installed (`.github/workflows/tests.yml`).
+The tests need ffmpeg. GitHub Actions runs them on every pull request and push to `main`, on
+Python 3.11, 3.12 and 3.13. The optional C decoder for old chromawave videos builds with
+`python setup_ext.py build_ext --inplace` (a pure-numpy fallback is used otherwise).
+
+Issues and pull requests are welcome. For a security problem, please don't open a public
+issue: report it privately through GitHub's
+[security advisories](https://github.com/Yca18/framemark/security/advisories/new).
+
+## License
+
+[MIT](https://github.com/Yca18/framemark/blob/main/LICENSE).
