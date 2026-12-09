@@ -1271,7 +1271,7 @@ a warning or a note is amber, and only a plainly trusted key is green:
 | `log_stale` | UNVERIFIED | The signed tree head behind the answer is older than `max_log_age` |
 | `key_retired_unanchored` | UNVERIFIED (warning) | Retired at or after the cut-over, and this seal wasn't anchored before the retirement. The signatures are still checked: amber "partly unverified" if they hold, INVALID if not. `framemark verify --registry` exits 3 |
 | `partial_frames` | UNVERIFIED (warning) | Segment format v3 video checked frame by frame (`VideoVerifier.verify_segment_video`, or `POST /v1/verify/manifest` with `video`): every frame matches, but some only except where something is drawn over their edges (captions, app UI), so the hidden parts weren't checked. `VerifyResult.partial_frames` / `tile_share` (median share of tiles matched) and the same fields in the API. Amber "PARTLY UNVERIFIED"; `framemark verify` exits 3. An untrusted key outranks it (red). Never a plain green pass |
-| `cropped_frames` | UNVERIFIED (warning) | Segment format v4 video (signed with `--crops`) checked frame by frame: every frame matches, but as a vertical or square crop of the signed picture, so what was cut away wasn't checked (docs/verification-markers.md, "Vertical and square crops"). `VerifyResult.cropped_frames`. Amber "CROPPED" (HUD state `cropped`); `framemark verify` exits 3. Takes precedence over `partial_frames`; an untrusted key outranks it (red). Never a plain green pass |
+| `cropped_frames` | UNVERIFIED (warning) | Segment format v4 video (crop hashes, the default from 720p) checked frame by frame: every frame matches, but as a vertical or square crop of the signed picture, so what was cut away wasn't checked (docs/verification-markers.md, "Vertical and square crops"). `VerifyResult.cropped_frames`. Amber "CROPPED" (HUD state `cropped`); `framemark verify` exits 3. Takes precedence over `partial_frames`; an untrusted key outranks it (red). Never a plain green pass |
 | *(notice)* `identity_not_current` | VALID | `key_status: anchored_identity_stale`: anchored while the identity was verified, not verified now. `VerifyResult.notice` / `notice` in the API; amber "identity verified at signing" in the GUIs (HUD state `noted`), yellow "TRUSTED (identity verified at signing, not currently verified)" from the CLI (exit 0). Never a plain green pass |
 | *(notice)* `checked_offline` | VALID | `key_status: anchored_offline`: checked offline from a proof bundle; `anchor.checked_through` is its tree head time, and revocations logged after it weren't checked. Amber in the GUIs (HUD state `noted`, identity "checked offline, revocations after …"), yellow "TRUSTED (checked offline: revocations after … not checked)" from the CLI (exit 0). Never a plain green pass |
 
@@ -1507,9 +1507,40 @@ signature, never of authorship*, and every display says so
 (`fingerprint.CAVEAT`: "evidence of an earlier signature, not of who made it: someone may
 have anchored copied footage first"). Disputes about authorship stay with people (§4.3).
 
-**Limits (phase 2, roadmap P7).** Samples sit at fixed shares of the video, and pHash is a
-full-frame hash: re-encodes and downscales match, crops, trims, overlays and mirrored copies
-don't. A crop-tolerant fingerprint is phase 2.
+**Limits of phase 1.** Samples sit at fixed shares of the video, and pHash is a full-frame
+hash: re-encodes and downscales match; crops, trims, overlays and mirrored copies don't.
+
+**Phase 2: the frame index (implemented for trims and centred crops; roadmap #24, P7).** For
+every manifest published to the manifest store (§4.14), the server also keeps one row per 6th
+frame: (kind, 16-bit bucket, seal hash, `video_tag`, frame), where kind is `full` (the frame's
+signed pHash) or `crop` (its signed crop-window pHash, format 4; `framemark.frame_index.index_rows`).
+`GET /v1/fingerprints/frames?kind=crop&prefix=abcd&…` (at most 32 buckets) returns the rows in
+those buckets (`{"format": "framemark-frames/1", "rows": [...]}`), never hashes.
+
+- **Finding a manifest without a tag** (`manifest_lookup.lookup_by_frames`; `framemark verify`
+  and the player/viewer use it when no tag decodes). The client sends 10 frames spread over
+  what it read: the full-frame pHash, or for a square or narrower frame the crop window at the
+  centre of its crop strip and 3 px either side. Any query frame may match any indexed frame,
+  so trimmed copies work. Candidates need at least 4 query frames hitting them in a plausible
+  order (`frame_index.rank`); the best few are fetched by tag from §4.14 and must verify,
+  match the frames with full hashes (80 %, as for a tag lookup) and pass the key check. The
+  registry can hide a manifest this way, never make one verify.
+- **"First signed by" for trimmed re-signs.** When phase 1 finds nothing, the client queries the
+  `full` rows with its own manifest's frames; a candidate by another creator is fetched, must
+  verify and contain this manifest's sampled frames (`fingerprint.matches`), and its anchor
+  goes through `find_anchor` as above.
+- **Measured** (`scripts/bench_frame_index.py`, [bench/frame-index.md](bench/frame-index.md),
+  4 clips): a centred crop's bucket matches the signed window's on 85-93 % of frames and the
+  nearest indexed frame's on 71-85 %; a lookup hits 8-10 of its 10 query frames for centred and
+  trimmed crops, and 5-10 at 0.5 % off centre. A bucket survives about 2 px of shift, so from
+  ~1 % off centre a crop may not be found from its pixels (0 hits on Apollo, 6-10 on the others);
+  it still verifies with a manifest found another way.
+- **Leaks:** as for phase 1, 16-bit buckets, at most 32 per lookup. Together they point at the
+  likeliest indexed video, as any content lookup must; fetching the candidates by tag then
+  tells the registry which ones were close. Only manifests their creators published are
+  indexed.
+
+Mirrored copies and arbitrary crops or zooms remain open.
 
 ### 4.16 Browser extension: what a viewer's lookups reveal *(proposal, pending adoption)*
 

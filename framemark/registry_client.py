@@ -446,6 +446,44 @@ class RegistryClient:
             if anchor is None or (own_index is not None and anchor.index >= own_index):
                 continue
             return fp.FirstSigned(anchor.creator_id, anchor.logged_at, anchor.index, anchor.seal_hash)
+        return self._first_signed_by_frames(manifest, own, own_seal, own_index)
+
+    def _first_signed_by_frames(self, manifest, own: str, own_seal: str,
+                                own_index: int | None) -> "FirstSigned | None":
+        """Phase 2 (roadmap #24, D6): the fingerprint sample sits at fixed shares of a video's
+        length, so a trimmed re-sign samples other frames and phase 1 misses it.  The frame
+        index has every 6th frame of published manifests, by position-free buckets: candidates
+        by another creator are fetched by tag, must verify, must contain this manifest's sampled
+        frames (``fingerprint.matches``), and their anchor must check out and come first.  A
+        registry without the index (404) just gives no notice."""
+        from . import fingerprint as fp
+        from . import frame_index as fi
+        from .manifest_lookup import fetch_candidates
+        from .segments import SegmentManifest
+
+        query = fi.full_query(manifest.all_phashes())
+        if not query.buckets:
+            return None
+        status, data = self._get_json("/v1/fingerprints/frames?" + urllib.parse.urlencode(
+            [("kind", "full")] + [("prefix", b) for b in query.buckets]))
+        if status == 404:
+            return None
+        if status != 200:
+            raise RegistryUnavailable(f"frame index lookup: HTTP {status}")
+        mine = fp.sample(manifest)
+        for cand in fi.rank(query, fi.parse_rows(data)):
+            if cand.seal_hash == own_seal:
+                continue
+            for other in fetch_candidates(self.base_url, cand.video_tag, http_get=self._http_get):
+                if not isinstance(other, SegmentManifest) or seal_hash(other).hex() != cand.seal_hash:
+                    continue
+                if normalize_creator_id(other.creator_id) == own or not other.verify().valid \
+                        or not fp.matches(other, mine, manifest.hash_bits):
+                    continue
+                anchor = self.find_anchor(other.creator_id, bytes.fromhex(cand.seal_hash), other.public_key_b64)
+                if anchor is None or (own_index is not None and anchor.index >= own_index):
+                    continue
+                return fp.FirstSigned(anchor.creator_id, anchor.logged_at, anchor.index, anchor.seal_hash)
         return None
 
     # -- proof bundles (offline anchored verification) -------------------------

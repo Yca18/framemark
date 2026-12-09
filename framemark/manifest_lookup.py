@@ -13,6 +13,10 @@ verification weaker.
 
 Privacy: the server sees which tag was looked up (one of 65536, shared by many videos), not
 which video.  A proof bundle or sidecar avoids the lookup; a mirror moves it off the registry.
+
+No tag (a vertical crop, or a copy whose tag didn't survive): :func:`lookup_by_frames` asks the
+registry's position-free frame index (:mod:`framemark.frame_index`) instead, then fetches the
+best candidates by tag and applies the same checks.
 """
 
 from __future__ import annotations
@@ -25,7 +29,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable
 
-from .segments import SegmentManifest, SegmentStreamVerifier, compute_phash
+from . import frame_index as fi
+from .segments import SegmentManifest, SegmentStreamVerifier, compute_phash, crop_strip
 
 LIST_FORMAT = "framemark-manifest-list/1"
 MAX_PAGES = 8
@@ -216,15 +221,115 @@ def save_cache(cache_dir: Path | None, tag: int, manifests: list[SegmentManifest
     _cache_file(cache_dir, tag).write_text(json.dumps([m.to_dict() for m in manifests]))
 
 
+# ---------------------------------------------------------------------------
+# No tag: the frame index (roadmap #24)
+# ---------------------------------------------------------------------------
+
+FRAMES_PATH = "/v1/fingerprints/frames"
+# A frame this much narrower than square, or more, is looked up as a crop.
+CROP_ASPECT_MAX = 1.05
+
+
+def sample_pixels(video: str | Path, max_frames: int = SAMPLE_FRAMES
+                  ) -> tuple[list[int], list | None]:
+    """The first ``max_frames`` frames' full-frame pHashes, and their crop strips when the
+    frames are square or narrower (else None)."""
+    import cv2
+    import numpy as np
+
+    from .frameio import read_bgr
+
+    phashes: list[int] = []
+    strips: list | None = None
+    cap = cv2.VideoCapture(str(video))
+    try:
+        while len(phashes) < max_frames:
+            bgr = read_bgr(cap)
+            if bgr is None:
+                break
+            rgb = np.ascontiguousarray(bgr[:, :, ::-1])
+            if strips is None and not phashes and rgb.shape[1] < CROP_ASPECT_MAX * rgb.shape[0]:
+                strips = []
+            phashes.append(compute_phash(rgb))
+            if strips is not None:
+                strips.append(crop_strip(rgb))
+    finally:
+        cap.release()
+    return phashes, strips
+
+
+def fetch_frame_rows(source: str, query: fi.Query, *, http_get: HttpGet = default_http_get) -> list[dict]:
+    """The frame index rows ``source`` (a registry URL) has for ``query``'s buckets.  A mirror
+    directory has no index: []."""
+    if "://" not in source or not query.buckets:
+        return []
+    from urllib.parse import urlencode
+    url = source.rstrip("/") + FRAMES_PATH + "?" + urlencode(
+        [("kind", query.kind)] + [("prefix", b) for b in query.buckets])
+    try:
+        status, body = http_get(url)
+    except OSError:
+        return []
+    if status != 200 or len(body) > MAX_RESPONSE_BYTES:
+        return []
+    try:
+        return fi.parse_rows(json.loads(body))
+    except ValueError:
+        return []
+
+
+def crop_score(manifest: SegmentManifest, strips: list) -> float:
+    """Share of crop strips that verify as CROPPED against ``manifest`` (format 4), in order."""
+    if not strips or not manifest.has_crops:
+        return 0.0
+    sv = SegmentStreamVerifier(manifest)
+    ok = 0
+    for st in strips:
+        r = sv.check_crop_strip(st)
+        ok += r is not None and r.cropped
+    return ok / len(strips)
+
+
+def lookup_by_frames(video: str | Path, sources: list[str], *, http_get: HttpGet = default_http_get,
+                     key_ok: Callable[[SegmentManifest], bool] | None = None,
+                     cache_dir: Path | None = None, pixels: tuple[list[int], list | None] | None = None,
+                     ) -> tuple[SegmentManifest | None, str | None]:
+    """(manifest, source) for a video with no readable tag, from the frame index: crop
+    lookup for square or narrower frames, full-frame otherwise.  Candidates are fetched by
+    their tag and must verify, match the frames (MATCH_RATIO) and pass ``key_ok``."""
+    from .registry import seal_hash
+
+    phashes, strips = pixels if pixels is not None else sample_pixels(video)
+    query = fi.crop_query(strips) if strips is not None else fi.full_query(phashes)
+    samples = [(p, None, False) for p in phashes]
+
+    def score(m: SegmentManifest) -> float:
+        return crop_score(m, strips) if strips is not None else content_score(m, samples)
+
+    for source in sources:
+        for cand in fi.rank(query, fetch_frame_rows(source, query, http_get=http_get)):
+            fetched = load_cache(cache_dir, cand.video_tag) + fetch_candidates(
+                source, cand.video_tag, http_get=http_get)
+            for m in fetched:
+                if seal_hash(m).hex() != cand.seal_hash or not m.verify().valid:
+                    continue
+                if score(m) >= MATCH_RATIO and (key_ok is None or key_ok(m)):
+                    save_cache(cache_dir, cand.video_tag, [m])
+                    return m, source
+    return None, None
+
+
 def lookup_manifest(video: str | Path, sources: list[str], *, http_get: HttpGet = default_http_get,
                     key_ok: Callable[[SegmentManifest], bool] | None = None,
                     cache_dir: Path | None = None,
                     samples: tuple[int | None, list[Sample]] | None = None,
                     ) -> tuple[SegmentManifest | None, str | None, int | None]:
-    """(manifest, where it came from, decoded tag).  Tries the cache, then each source."""
+    """(manifest, where it came from, decoded tag).  Tries the cache, then each source.  With
+    no tag decoded, the frame index (:func:`lookup_by_frames`); the tag returned is then None."""
     tag, frames = samples if samples is not None else sample_video(video)
     if tag is None:
-        return None, None, None
+        m, where = lookup_by_frames(video, sources, http_get=http_get, key_ok=key_ok, cache_dir=cache_dir)
+        return m, where, None
     cached = load_cache(cache_dir, tag)
     m = select_manifest(frames, cached, tag, key_ok=key_ok)
     if m is not None:

@@ -73,11 +73,10 @@ RENDITIONS: dict[str, tuple[tuple[int, int], float, str, str]] = {
     "9:16 off 10%":        ((9, 16), 0.10, "720:1280", "1200k"),
 }
 ASPECTS = [(9, 16), (1, 1)]
-# The shift-tolerant variant: sign the pHash and tiles of the middle INNER share of the 9:16
-# crop's width (full height), and let the verifier slide that window across the received frame,
-# scaled to the signed height (here at every pixel; a verifier would go coarse to fine). Measured on every SAMPLE-th frame.
-INNER = 0.70
-SEARCH_STEP = 4
+# The shift-tolerant variant as shipped (format 4, `sign --crops`): the signed crop window
+# (segments.crop_window) searched on the received frame's crop strip at every pixel, as
+# SegmentStreamVerifier.check_crop_strip does. Measured on every SAMPLE-th frame.
+INNER = sg.CROP_INNER_PERMILLE / 1000
 SAMPLE = 5
 
 
@@ -154,23 +153,27 @@ def centre_swap(rgb: np.ndarray, other: np.ndarray) -> np.ndarray:
     return out
 
 
-def inner_window(crop916: np.ndarray) -> np.ndarray:
-    cw = crop916.shape[1]
-    iw = int(cw * INNER) // 2 * 2
-    m = (cw - iw) // 2
-    return crop916[:, m:m + iw]
-
-
-def search_positions(frame: np.ndarray, h: int, cw: int, iw: int) -> tuple[np.ndarray, list]:
-    """Scale a received 9:16 frame to the signed crop size, then pHash every window of width
-    *iw* at SEARCH_STEP steps, plus every 1-px position within SEARCH_STEP of each coarse
-    position (pHash moves a lot for a 1-2 px shift). Returns (bits (k, 256), windows).
-
-    The verifier would refine only around the best coarse match per signed frame; hashing every
-    position here is the same search, done once for all candidates."""
-    img = cv2.resize(frame, (cw, h), interpolation=cv2.INTER_AREA)
-    wins = [img[:, x:x + iw] for x in range(0, cw - iw + 1)]
+def search_positions(frame: np.ndarray) -> tuple[np.ndarray, list]:
+    """The verifier's search (``SegmentStreamVerifier.check_crop_strip``): the received frame's
+    crop strip, and the pHash of the signed-window-wide cut at every 1-px position. Returns
+    (bits (k, 256), windows)."""
+    strip = sg.crop_strip(frame)
+    iw = sg.crop_window_width(sg.CROP_WORK_HEIGHT)
+    wins = [np.ascontiguousarray(strip[:, x:x + iw]) for x in range(strip.shape[1] - iw + 1)]
     return hashes(wins)[0], wins
+
+
+def crop_tile_pass(ref: np.ndarray, got: np.ndarray, overlay: bool = False) -> bool:
+    """The verifier's crop tile rule (``_crop_tiles_pass``, flat tiles not skipped): the worst
+    interior tile within CROP_INTERIOR_WORST, the others within CROP_INTERIOR_REST, and edge
+    tiles as in ``tile_verdict``."""
+    d = (ref != got).sum(axis=-1)
+    inner = sg.interior_tiles(sg.TILE_GRID)
+    di = sorted((int(d[i]) for i in inner), reverse=True)
+    if di[0] > sg.CROP_INTERIOR_WORST or any(x > sg.CROP_INTERIOR_REST for x in di[1:]):
+        return False
+    v = sg.tile_verdict([k in inner or d[k] <= T_TILE for k in range(len(d))])
+    return v.partial and not (overlay and v.share >= 1.0)    # the fallback needs an edge miss
 
 
 def run(args) -> dict:
@@ -208,11 +211,9 @@ def run(args) -> dict:
                 rec = bm.read_video(p)[:n]
                 got[rname] = hashes(rec)
                 if aspect == (9, 16):
-                    c0 = crop(signed[0], (9, 16))
-                    iw = inner_window(c0).shape[1]
                     searched.setdefault(name, {})[rname] = [
-                        (i, *search_positions(rec[i], c0.shape[0], c0.shape[1], iw)) for i in range(0, n, SAMPLE)]
-            inner[name] = hashes([inner_window(crop(f, (9, 16))) for f in signed])
+                        (i, *search_positions(rec[i])) for i in range(0, n, SAMPLE)]
+            inner[name] = hashes([sg.crop_window(f) for f in signed])     # what --crops signs
             # Edits on the 9:16 crop, then a 720x1280 platform encode.
             crops916 = [crop(f, (9, 16)) for f in signed]
             for ename, drawn in (("9:16 + caption", [caption(f) for f in crops916]),
@@ -225,7 +226,10 @@ def run(args) -> dict:
                                 "scale=720:1280:flags=bicubic", "-c:v", "libx264", "-preset", "fast",
                                 "-b:v", "1200k", "-maxrate", "1200k", "-bufsize", "2400k",
                                 "-pix_fmt", "yuv420p", str(p)], check=True)
-                got[ename] = hashes(bm.read_video(p)[:n])
+                rec = bm.read_video(p)[:n]
+                got[ename] = hashes(rec)
+                searched.setdefault(name, {})[ename] = [
+                    (i, *search_positions(rec[i])) for i in range(0, n, SAMPLE)]
             received[name] = got
 
             # Tags on the 9:16 crop: embed in the signed frames, crop, platform-encode, decode.
@@ -298,7 +302,7 @@ def run(args) -> dict:
                             for k, v in fm.items()}
 
     # The shift-tolerant variant: survival per offset, and false matches with the search.
-    sres: dict = {"inner": INNER, "step": SEARCH_STEP, "sample": SAMPLE, "renditions": {}}
+    sres: dict = {"inner": INNER, "sample": SAMPLE, "renditions": {}}
     for name, per in searched.items():
         iph, itl = inner[name]
         for rname, rows in per.items():
@@ -309,7 +313,12 @@ def run(args) -> dict:
                 if d[k] <= T_FULL:
                     ok_ph += 1
                     tl = hashes([wins[k]])[1][0]
-                    ok_both += tile_pass(itl[i], tl)
+                    ok_both += crop_tile_pass(itl[i], tl)
+                else:      # the verifier's tile fallback: the expected frame near the centre
+                    c = (len(wins) - 1) // 2
+                    near = [x for x in range(c - sg.CROP_LOCK_PX, c + sg.CROP_LOCK_PX + 1) if 0 <= x < len(wins)]
+                    tls = hashes([wins[x] for x in near])[1]
+                    ok_both += any(crop_tile_pass(itl[i], t, overlay=True) for t in tls)
             agg = sres["renditions"].setdefault(rname, {"frames": 0, "phash": 0, "phash_and_tiles": 0})
             agg["frames"] += len(rows)
             agg["phash"] += ok_ph
@@ -357,10 +366,11 @@ def to_markdown(res: dict) -> str:
         lines.append(f"| {k} | {v['hits']} | {v['pairs']} | {v['rate']:.2e} |")
     s = res.get("inner_search")
     if s:
-        lines += ["", f"## Shift-tolerant variant: sign the middle {s['inner']:.0%} of the 9:16 crop, "
-                  f"search every pixel", "",
+        lines += ["", f"## Format 4 as shipped: the middle {s['inner']:.0%} of the 9:16 crop, searched on "
+                  f"the crop strip at every pixel (pHash, then the verifier's crop tile rule; with no pHash "
+                  f"match, the tiles near the centre if an edge tile differs)", "",
                   f"Every {s['sample']}th frame of every clip.", "",
-                  "| Rendition | pHash passes | pHash and tiles pass |", "|---|---|---|"]
+                  "| Rendition | pHash passes | Verifier accepts |", "|---|---|---|"]
         for rname, v in s["renditions"].items():
             lines.append(f"| {rname} | {v['phash'] / v['frames']:.0%} | {v['phash_and_tiles'] / v['frames']:.0%} |")
         lines += ["", "| False matches with the search, against | Hits | Pairs | Rate |", "|---|---|---|---|"]

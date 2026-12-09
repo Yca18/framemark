@@ -49,11 +49,12 @@ uploads.
 A centre-cropped 9:16 copy of a landscape video used to fail every frame, and that's how most
 landscape video is re-posted.
 
-- **Crops at signing time** *(done in the Python package)*: `framemark sign --crops` writes
-  manifest format 4, which also signs a centre crop window per frame; verifiers slide it across
-  a narrower frame and report any 9:16 or 1:1 crop containing it as "CROPPED" in amber
-  (docs/verification-markers.md, "Vertical and square crops"). Next: the browser extension, and
-  finding a crop's manifest without its metadata (crop hashes in the fingerprint index, P7).
+- **Crops at signing time** *(done in the Python package)*: `framemark sign` writes manifest
+  format 4 by default for landscape and square sources from 720p, which also signs a centre crop
+  window per frame; verifiers slide it across a narrower frame and report any 9:16 or 1:1 crop
+  containing it as "CROPPED" in amber, and find a crop's manifest from its pixels through the
+  registry's frame index (docs/verification-markers.md, "Vertical and square crops"). Next: the
+  same in the browser extension.
 - **Signed "derived from":** a re-publisher signs their edit with a reference to the source's
   tag and seal, and verifiers show "Clip of X's video, published by Y".
 
@@ -116,8 +117,9 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
 - **P5. Provenance claim** *(format decision)*: an optional signed `source` field (IPTC
   `digitalSourceType`: captured, edited, generated), shown as "creator's claim" unless the
   device attests it.
-- **P7 phase 2. Crop-tolerant fingerprint**: "first signed by" lookups that survive crops,
-  trims, overlays and mirroring (phase 1 is done).
+- **P7 phase 2. Crop-tolerant fingerprint**: the position-free frame index (trust-registry
+  §4.15) finds trimmed copies and centred crops; open: overlays, mirrored copies, and crops far
+  off centre or zoomed.
 - **P8 (a) and (b). Device provenance**: read C2PA records from capture devices ("Captured on
   <device>"), and a `device:` identity whose key is proved by Android Key Attestation or Apple
   App Attest ("captured on an attested device, publisher anonymous").

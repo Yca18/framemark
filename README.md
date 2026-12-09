@@ -239,8 +239,8 @@ the MP4. Keys are looked up by the creator ID in the manifest; implement the `Ke
 protocol (`resolve(creator_id) -> CreatorPublicKey | None`) to plug in your own key source. A
 creator with no key comes back `UNVERIFIED`, never `VALID`. Frames that match only outside an
 overlay (captions, a logo) come back `UNVERIFIED` with reason `partial_frames`, never a plain
-pass, and a vertical or square crop of a video signed with `--crops` comes back `UNVERIFIED`
-with reason `cropped_frames`. `verify_video` and `stream_verifier()` handle the older per-frame styles.
+pass, and a vertical or square crop of a video signed with crop hashes (format 4, the default
+from 720p) comes back `UNVERIFIED` with reason `cropped_frames`. `verify_video` and `stream_verifier()` handle the older per-frame styles.
 
 ## Marker styles
 

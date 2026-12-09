@@ -178,7 +178,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
                        has_audio: bool, segment_frames: int = DEFAULT_SEGMENT_FRAMES,
                        progress: Callable[[int], None] | None = None,
                        workers: int | None = 1, encoder: str = "libx264",
-                       preset: str = "medium", crops: bool = False) -> SegmentManifest:
+                       preset: str = "medium", crops: bool | None = None) -> SegmentManifest:
     """Sign ``input_path``; write the marked video, with its manifest in the MP4 metadata, to
     ``output_path`` (None: hashes only, nothing written).  Returns the signed manifest.
 
@@ -189,8 +189,11 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     ``encoder`` / ``preset``: see :func:`encoder_args`; they change the encoded file, not the
     marked pixels or the signed hashes.
     ``crops``: also sign each frame's centre crop window (manifest format 4, roadmap #24), so a
-    vertical or square re-cut of the video verifies as "cropped" (amber).  Refused for a frame
-    too narrow to be re-cut (:func:`~framemark.segments.signs_crops`)."""
+    vertical or square re-cut of the video verifies as "cropped" (amber).  None (the default):
+    on whenever :func:`~framemark.segments.signs_crops` accepts the frame size (landscape or
+    square, at least 720 px tall), else format 3.  True for a frame it refuses is an error."""
+    if crops is None:
+        crops = signs_crops(width, height)
     if crops and not signs_crops(width, height):
         raise ValueError(f"--crops needs a landscape or square video at least 720 px tall, "
                          f"not {width}x{height}")

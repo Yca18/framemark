@@ -188,11 +188,11 @@ def well_known(domain: str, key: str, output: str | None) -> None:
                    "re-encode breaks them (scripts/bench_markers.py). See docs/verification-markers.md.")
 @click.option("--segment-frames", default=30, show_default=True,
               help="Frames per signed segment (segment styles only).")
-@click.option("--crops", is_flag=True, default=False,
+@click.option("--crops/--no-crops", default=None,
               help="Segment styles: also sign each frame's centre crop window (manifest format 4), so "
-                   "a vertical (9:16) or square re-cut of this landscape video verifies as CROPPED "
-                   "(amber) instead of failing. Adds about 5 ms and 100 bytes per frame. Needs a "
-                   "source at least 720 px tall. The browser extension can't read format 4 yet.")
+                   "a vertical (9:16) or square re-cut of this video verifies as CROPPED (amber) "
+                   "instead of failing, and can be found by its frames. On by default for landscape "
+                   "or square sources at least 720 px tall; adds about 5 ms and 100 bytes per frame.")
 @click.option("--workers", type=click.IntRange(min=1), default=None,
               help="Processes that mark frames in parallel (segment styles only). Default: "
                    "FRAMEMARK_SIGN_WORKERS, else one per CPU up to 8. The signed video is the "
@@ -233,7 +233,7 @@ def sign(
     no_overlay: bool,
     style: str,
     segment_frames: int,
-    crops: bool,
+    crops: bool | None,
     workers: int | None,
     preset: str,
     encoder: str,
@@ -538,7 +538,7 @@ FOREIGN_LINE = "! This video also carries another framemark signature ({n} frame
 def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_key: CreatorKey,
                    creator_id: str, video_id: str, style: str, segment_frames: int,
                    info: dict, no_overlay: bool, workers: int = 1, encoder: str = "libx264",
-                   preset: str = "medium", crops: bool = False) -> SegmentManifest:
+                   preset: str = "medium", crops: bool | None = None) -> SegmentManifest:
     """Sign in a segment style (``segment_sign.sign_segment_video``, shared with hosted signing)
     and write the sidecar next to the video."""
     from .segment_sign import sign_segment_video
@@ -857,11 +857,12 @@ def _lookup_by_tag(input_path: Path, public_key: CreatorPublicKey | None,
     mirror and the configured registry (docs/trust-registry.md §4.14).  Only with a key to check
     against (--key or a registry): a fetched manifest must be signed by a key the verifier
     already trusts, so fetching never makes a verdict weaker.  Exits 1 if a tag decoded but no
-    candidate verifies; returns None if there is no tag (not a tagged video)."""
+    candidate verifies.  With no tag (a vertical crop, say) the registry's frame index is asked
+    instead (``manifest_lookup.lookup_by_frames``); None if that finds nothing."""
     if public_key is None and _TRUST_REGISTRY is None:
         return None
     from . import cli_registry as cr
-    from .manifest_lookup import lookup_manifest, sample_video, tag_hex
+    from .manifest_lookup import lookup_by_frames, lookup_manifest, sample_video, tag_hex
 
     sources = [s for s in (manifest_mirror, _TRUST_REGISTRY[0] if _TRUST_REGISTRY else None)
                if s and not s.startswith("offline:")]
@@ -879,7 +880,13 @@ def _lookup_by_tag(input_path: Path, public_key: CreatorPublicKey | None,
     _require_ffmpeg()
     tag, frames = sample_video(input_path)
     if tag is None:
-        return None
+        # No tag (a vertical crop, or the tag didn't survive): the registry's frame index.
+        m, source = lookup_by_frames(input_path, sources, http_get=cr._http_get, key_ok=key_ok,
+                                     cache_dir=cr.manifest_cache_dir())
+        if m is not None:
+            click.echo(f"Manifest       : found by its frames in the frame index of {source} "
+                       f"({m.creator_id} / {m.video_id}); verified locally like any other")
+        return m
     m, source, _ = lookup_manifest(input_path, sources, http_get=cr._http_get, key_ok=key_ok,
                                    cache_dir=cr.manifest_cache_dir(), samples=(tag, frames))
     if m is None:
