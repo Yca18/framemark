@@ -198,13 +198,13 @@ Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROAD
 | Built (in the repository and production) | Planned or open |
 |---|---|
 | Frame-by-frame Ed25519 signing; six marker styles; `dctmark` default | Browser extension in the Chrome Web Store (#20); mobile share-sheet verifier (P9) |
-| Manifest format 3: tile hashes, overlay PARTIAL, interior-tile check (#16) | Report PARTIAL matches in the SDK and `/v1/verify` (#18) |
+| Manifest format 3: tile hashes, overlay PARTIAL in the CLI, SDK and `/v1/verify`, interior-tile check (#16, #18) | Flag unsigned uploads from creators who always sign (#23, proposed) |
 | Trust registry: Merkle log, signed heads, witness cosigning, mirrors, Postgres | Recruit outside witnesses and mirrors (#14) |
 | Domain and platform sign-in identities, freshness reminders, revocation, disputes, 72-hour takeover time-lock | Abuse policy: flag records, probation, rate limits (P4, proposed) |
 | Lookalike warnings (UTS #39), "Signed by" wording, foreign-mark detection | Provenance claims captured / edited / generated (P5, proposed) |
 | Anchoring by default, hosted-signing anchoring, offline proof bundles in the MP4 | Read device C2PA; device-attested keys (P8) |
 | Manifest store by video tag; "First signed by" index (phase 1) | Crop-tolerant fingerprint (P7 phase 2, research) |
-| Letterbox and pillarbox removal; C2PA record on signing | Close manifest store gaps; more trust-path tests (#17, #19) |
+| Letterbox and pillarbox removal; C2PA record on signing; manifests in mirrors, abuse-case tests for every audited trust path (#17, #19) | Vertical crops and derivative works (#24, proposed) |
 | Ed25519 signatures throughout (section 6) | Post-quantum ML-DSA signatures alongside Ed25519, planned for 2027, before NIST deprecates EdDSA after 2030 (#28) |
 
 ## References
