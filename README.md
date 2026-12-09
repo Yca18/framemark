@@ -371,6 +371,7 @@ copies (first, middle or last frames dropped; re-signed with another key) and ve
 | [Trust registry](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md) | The protocol: identities, the log, anchoring, witnesses, mirrors |
 | [Verification markers](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md) | The six marker styles compared, with screenshots and benchmarks |
 | [Threat model](https://github.com/Yca18/framemark/blob/main/docs/threat-model-adoption.md) | Re-signing, lookalike names, abuse by valid registrants, platform crops |
+| [Roadmap](ROADMAP.md) | What's planned, proposed and done; the "roadmap #N" numbers in the code and docs |
 
 ## Development
 
