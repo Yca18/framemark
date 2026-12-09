@@ -243,16 +243,19 @@ pass. `verify_video` and `stream_verifier()` handle the older per-frame styles.
 
 ## Marker styles
 
-Choose with `framemark sign --style`. Verifiers detect the style on their own.
+Choose with `framemark sign --style`. Verifiers detect the style on their own, and videos
+signed in any of the six still verify. **For new videos, use `dctmark` or `edgestrip`**: they
+are the two that survive platform re-encodes *and* carry a tag that leads a verifier (or the
+browser extension) from a stripped re-upload back to the signed manifest.
 
-| `--style` | In the picture | Survives a platform re-encode / resize? | Use when |
-|---|---|---|---|
-| `dctmark` (default) | Nothing visible | Yes, in every condition benchmarked | Recommended for new videos |
-| `edgestrip` | A thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
-| `phash` | No change at all | Yes, but needs the published manifest to be found | You can't modify the pixels |
-| `qr` | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
-| `pixelcode` | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
-| `chromawave` | A coloured ring seal in a corner | **No** | **Deprecated** for signing; old videos still verify |
+| `--style` | Recommended | In the picture | Survives a platform re-encode / resize? | Use when |
+|---|:---:|---|---|---|
+| `dctmark` (default) | ✅ | Nothing visible | Yes, in every condition benchmarked | Most videos |
+| `edgestrip` | ✅ | A thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
+| `phash` | | No change at all | Yes, but there's no tag to find the manifest by | You can't modify the pixels at all |
+| `qr` | | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
+| `pixelcode` | | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
+| `chromawave` | | A coloured ring seal in a corner | **No** | **Deprecated** for signing |
 
 `dctmark`, `edgestrip` and `phash` keep their signatures in the segment manifest. `qr`,
 `pixelcode` and `chromawave` carry a full Ed25519 signature in every frame, chained to the
