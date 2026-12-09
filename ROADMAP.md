@@ -36,13 +36,6 @@ A coverage audit listed code that decides trust but runs in no test. In this pac
 Each gets an abuse-case test that fails if the guard is removed. The registry server's own
 paths are tested in its repository.
 
-### 18. Report partial (overlay) matches in the SDK *(planned)*
-
-The CLI, player and viewer show amber `PARTIAL` ("matches except where something is drawn over
-it"), but `sdk.VideoVerifier` only returns frame counts, so an integration can't tell a partly
-hidden match from a full one. `VerifyResult` gets a partial-frame count and share, and a video
-with partial frames is never reported as a plain pass. The registry's `/v1/verify` follows.
-
 ### 19. Manifests survive the registry *(planned)*
 
 - `framemark mirror sync` copies the manifest store (`v1/manifests/<tag>`), and mirror clients
@@ -167,6 +160,9 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   otherwise the result is a warning, `retired_unanchored`.
 - **#8** `framemark-viewer` reads segment manifests.
 - **#16** Face-sized central edits fail on format-3 manifests (interior tile hashes).
+- **#18** Partial (overlay) matches are reported everywhere: `VideoVerifier.verify_segment_video`
+  and the registry's `/v1/verify/manifest` return `UNVERIFIED` with reason `partial_frames`, the
+  number of partial frames and the median share of tiles matched, never a plain pass.
 - **#21** Faster signing: matrix DCT, frame-parallel signing (`--workers`), a leaner embed,
   and `--preset` / `--encoder`. 1080p30 signs in about real time on an M3 Max. Still open:
   faster pHash and tile hashes, as exact reimplementations.
