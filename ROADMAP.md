@@ -19,32 +19,6 @@ welcome as issues.
 ([docs/releasing.md](docs/releasing.md)); the first tag is `v0.1.0`. After that,
 `pipx install framemark` works and the docs switch to it.
 
-### 17. Test the trust paths that no test runs *(planned)*
-
-A coverage audit listed code that decides trust but runs in no test. In this package:
-
-- the domain proof checker's real network path: the redirect refusal (an SSRF and
-  proof-spoofing guard), an unknown method, and malformed `.well-known` JSON;
-- `registry._apply_resolution` validation (a bad dispute id, action or revoke list), which
-  decides who owns a contested identity;
-- `CreatorState.settled`, where a time-locked takeover meets keys already revoked or retired;
-- `RegistryResolver` fallbacks: wherever a registry error is swallowed, the result must be
-  untrusted, never a stale pass;
-- stream-verifier alignment and `extract_from_mp4` error branches in `segments.py`;
-- the refusal paths in `mirror.py` and `witness.py` (rollback and fork handling).
-
-Each gets an abuse-case test that fails if the guard is removed. The registry server's own
-paths are tested in its repository.
-
-### 19. Manifests survive the registry *(planned)*
-
-- `framemark mirror sync` copies the manifest store (`v1/manifests/<tag>`), and mirror clients
-  verify those manifests like any other. Today, looking up a stripped re-upload by its tag
-  needs the registry itself, which undercuts the longevity commitments
-  ([trust-registry.md](docs/trust-registry.md) §4.13).
-- Videos signed by the registry's hosted signing publish their manifests too, so a re-encoded
-  copy can be looked up.
-
 ## Next
 
 ### 14. Outside witnesses and mirrors *(planned)*
@@ -160,9 +134,15 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   otherwise the result is a warning, `retired_unanchored`.
 - **#8** `framemark-viewer` reads segment manifests.
 - **#16** Face-sized central edits fail on format-3 manifests (interior tile hashes).
+- **#17** Every trust path the coverage audit found untested has an abuse-case test: the domain
+  proof checker's network path, dispute rulings and takeovers, resolver fallbacks, stream
+  alignment, and the mirror and witness refusal paths (plus the registry server's own paths,
+  tested in its repository).
 - **#18** Partial (overlay) matches are reported everywhere: `VideoVerifier.verify_segment_video`
   and the registry's `/v1/verify/manifest` return `UNVERIFIED` with reason `partial_frames`, the
   number of partial frames and the median share of tiles matched, never a plain pass.
+- **#19** `framemark mirror sync` copies the manifest store, so lookups by tag survive the
+  registry, and videos from hosted signing publish their manifests.
 - **#21** Faster signing: matrix DCT, frame-parallel signing (`--workers`), a leaner embed,
   and `--preset` / `--encoder`. 1080p30 signs in about real time on an M3 Max. Still open:
   faster pHash and tile hashes, as exact reimplementations.
