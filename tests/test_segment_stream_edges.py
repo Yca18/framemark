@@ -1,4 +1,4 @@
-"""SegmentStreamVerifier alignment and ``extract_from_mp4`` error branches (TODO #17 item 9).
+"""SegmentStreamVerifier alignment and ``extract_from_mp4`` error branches (roadmap #17 item 9).
 
 Alignment decides which signed frame a played frame is compared with; if it were too loose, an
 unrelated or reordered frame could come back OK. These drive the verifier with precomputed

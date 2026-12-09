@@ -2,7 +2,7 @@
 
 Why: platforms that pad a landscape video into 1080x1920 (TikTok, Reels) change every
 frame's pHash, so a genuine re-upload failed on 100 % of frames (docs/threat-model-adoption.md
-§4, docs/TODO.md P6). With the bars cropped off it passes.
+§4, roadmap P6). With the bars cropped off it passes.
 
 Cropping never weakens verification. It only removes uniform padding, which anyone could
 strip themselves before submitting, and the cropped picture must still match the signed

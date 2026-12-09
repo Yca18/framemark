@@ -36,7 +36,7 @@ tested re-encode; at threshold 12 its collision rate is ~19 %.  It also beat
 Meta's PDQ (more drift under downscaling, 7x slower).  v1 manifests (64-bit,
 threshold 10) still load and verify.
 
-Format v3 (docs/verification-markers.md "Tile hashes", docs/TODO.md P8b(b)) also signs a 4x4
+Format v3 (docs/verification-markers.md "Tile hashes", roadmap P8b(b)) also signs a 4x4
 grid of 64-bit tile pHashes per frame, so a frame with captions or app UI drawn over its edges can
 be reported as ``PARTIAL`` ("matches except where something is drawn over it", amber) instead of
 failing outright; an edit in the middle still fails.
@@ -637,7 +637,7 @@ class SegmentStreamVerifier:
         self.checked = 0
         self.failures = 0
         self.partials = 0
-        # Letterbox/pillarbox bars are cropped before hashing (docs/TODO.md P6, framemark.bars),
+        # Letterbox/pillarbox bars are cropped before hashing (roadmap P6, framemark.bars),
         # unless they were in the signed picture (crop()).
         self.cropper: BarCropper | None = BarCropper() if autocrop else None
         self._bars_settled = False

@@ -15,7 +15,7 @@ The result is *evidence of an earlier signature*, never of authorship: anyone ca
 footage before its author does.  ``FirstSigned.label`` says so, and every display uses it.
 
 Phase 1 survives re-encodes and downscales, not crops or trims that shift the sampled frames
-(phase 2, docs/TODO.md P7).  This module is core: no web dependencies.
+(phase 2, roadmap P7).  This module is core: no web dependencies.
 """
 
 from __future__ import annotations

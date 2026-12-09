@@ -1,4 +1,4 @@
-"""P6: letterbox / pillarbox bars are cropped off before hashing (docs/TODO.md P6, threat-model §4).
+"""P6: letterbox / pillarbox bars are cropped off before hashing (roadmap P6, threat-model §4).
 
 A landscape video padded into 1080x1920 (TikTok, Reels) changed every pHash and failed on
 every frame. ``framemark.bars`` finds stable uniform bars on the first frames and crops them;

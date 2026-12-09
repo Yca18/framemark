@@ -147,7 +147,7 @@ class SegmentVideoCheck:
 
     The one frame loop behind ``framemark verify`` and ``sdk.VideoVerifier.verify_segment_video``
     (and so ``/v1/verify/manifest``), so all three count frames, partials and the median tile
-    share the same way (docs/TODO.md #18)."""
+    share the same way (roadmap #18)."""
     checked: int = 0
     counts: dict[str, int] = field(default_factory=dict)
     methods: dict[str, int] = field(default_factory=dict)

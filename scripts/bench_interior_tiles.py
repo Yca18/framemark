@@ -3,7 +3,7 @@
 scripts/bench_interior_tiles.py — does requiring the interior tiles catch face-sized swaps?
 
 The full-frame 256-bit pHash reports OK for most frames with a 20 % x 20 % central swap
-(scripts/bench_tile_hashes.py, docs/TODO.md #16).  Format v3 also signs a 4x4 grid of 64-bit
+(scripts/bench_tile_hashes.py, roadmap #16).  Format v3 also signs a 4x4 grid of 64-bit
 tile pHashes, so a frame whose full pHash passes can be held to its interior tiles too.  This
 runs ``SegmentStreamVerifier`` end to end (letterbox crop, alignment, tile fallback) over:
 

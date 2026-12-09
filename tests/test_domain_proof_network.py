@@ -1,4 +1,4 @@
-"""DomainProofChecker's real network path (TODO #17), against a local HTTP server rather than
+"""DomainProofChecker's real network path (roadmap #17), against a local HTTP server rather than
 the fakes, so ``_NoRedirect``, ``default_http_get`` and ``default_txt_lookup`` actually run.
 
 The redirect refusal is an SSRF and proof-spoofing guard: a domain's ``.well-known`` must not be

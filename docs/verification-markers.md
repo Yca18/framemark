@@ -98,7 +98,7 @@ Notes on reading the table:
   embedding the marker. "verify" is the per-frame decode + check, averaged over
   conditions. dctmark's embed is ~20 ms/frame at 720p and runs once at signing
   time; its decode is ~5.5 ms/frame. (Embed was 178 ms and decode 15 ms before the
-  speed-ups in docs/TODO.md #21. The block DCT as matmuls left the marked pixels
+  speed-ups in roadmap #21. The block DCT as matmuls left the marked pixels
   unchanged; the leaner full-resolution passes move a few pixels in a million by one
   level, and every survival figure stayed at 100 %. Tag-only shares at CRF 35/40 and 360p
   move by a few frames either way between such runs: x264 makes slightly different
@@ -194,7 +194,7 @@ Limits that apply to the segment schemes:
 * **Letterboxing and pillarboxing** (a platform padding the picture to its canvas) are
   undone before hashing: `framemark.bars.BarCropper` finds uniform bars that are stable over
   the first frames and crops them in every segment verifier (CLI, player, viewer, SDK). The
-  tags and the pHash then see the signed picture again (TODO P6). The cost is about 15 ms for
+  tags and the pHash then see the signed picture again (roadmap P6). The cost is about 15 ms for
   each of the first 8 frames at 1080×1920, then a slice per frame.
 
   <a id="bars"></a>**Bars that were signed.** Black above and below the subject can be part of
@@ -324,10 +324,10 @@ crf23. "Partial" is the share of frames that pass the rule.
 confuses far frames of the same shot. 4×4/64 tells far frames apart best, passes every overlay
 and no swap, and adds ~67 bytes/frame compact (~2 KB/s at 30 fps, ~120 KB a minute), so no
 sampling is needed for MP4 metadata. The registry stores only the anchor hash. Nearby frames
-passing is expected (the index comes from continuity, as with the full hash). Since TODO #16,
+passing is expected (the index comes from continuity, as with the full hash). Since roadmap #16,
 frames whose full pHash matches also hash their tiles for the interior check below.
 
-### Interior tiles on frames whose full hash passes (docs/TODO.md #16)
+### Interior tiles on frames whose full hash passes (roadmap #16)
 
 The 256-bit full-frame pHash reports `OK` for most frames with a face-sized central swap
 (20 %×20 %, another frame's pixels pasted in the middle): 84–89 % below. So for a **v3**
@@ -512,7 +512,7 @@ in the output MP4 (`framemark/c2pa_export.py`), next to the `udta` manifest. It 
 - the creator id as author (`stds.schema-org.CreativeWork`);
 - `c2pa.opened` (the unsigned input, as a `parentOf` ingredient) then `c2pa.edited` (framemark
   embedded its marker). C2PA requires a `digitalSourceType` on `c2pa.created`, and framemark
-  makes no provenance claim until TODO P5, so it uses opened/edited and makes none;
+  makes no provenance claim until roadmap P5, so it uses opened/edited and makes none;
 - `org.framemark.manifest`: `{format: "framemark-c2pa/1", seal_hash, video_tag, creator_id,
   key_id, registry, manifest_format}`, pointing at the framemark manifest.
 
@@ -541,7 +541,7 @@ which `verify` reports.
 ## Signing speed
 
 `framemark sign` (dctmark, the default) on 300 frames of the Apollo sample scaled to each
-height, on an M3 Max (`scripts/bench_sign.py`, docs/TODO.md #21). The first table is end to
+height, on an M3 Max (`scripts/bench_sign.py`, roadmap #21). The first table is end to
 end: decode, badge, mark, hash, encode, manifest. Every output verifies with the stock
 verifier and is byte-identical whatever the worker count. The second table times each stage
 in one process. The encoder runs in its own process, in parallel with the rest.

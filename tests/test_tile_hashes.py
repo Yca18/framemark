@@ -1,4 +1,4 @@
-"""Tile hashes (segment manifest format v3, docs/TODO.md P8b(b)): overlays drawn over the edges of
+"""Tile hashes (segment manifest format v3, roadmap P8b(b)): overlays drawn over the edges of
 a signed frame read as an amber partial match; an edit in the middle still fails; v1/v2 manifests
 behave exactly as before."""
 
@@ -157,7 +157,7 @@ def test_edge_overlay_is_amber_partial(v3, frames, draw):
 
 
 def test_central_edit_fails(key, frames270):
-    """Tiles never upgrade a central edit, and since TODO #16 a v3 frame whose full pHash passes
+    """Tiles never upgrade a central edit, and since roadmap #16 a v3 frame whose full pHash passes
     must also match its interior tiles: no edited frame is OK.  A v2 manifest is unchanged."""
     frames = frames270
     edited = [center_swap(f, frames[(i + 30) % 60][::-1, ::-1]) for i, f in enumerate(frames)]
@@ -172,7 +172,7 @@ def test_central_edit_fails(key, frames270):
 
 
 def small_swap(rgb: np.ndarray, other: np.ndarray) -> np.ndarray:
-    """A face-sized edit: the centre 20 % x 20 % replaced (docs/TODO.md #16)."""
+    """A face-sized edit: the centre 20 % x 20 % replaced (roadmap #16)."""
     out = rgb.copy()
     h, w = out.shape[:2]
     y0, y1, x0, x1 = int(h * .4), int(h * .6), int(w * .4), int(w * .6)
@@ -189,7 +189,7 @@ def apollo():
 
 @pytest.mark.parametrize("tiles", [True, False], ids=["v3", "v2"])
 def test_face_sized_central_swap(key, apollo, tiles):
-    """docs/TODO.md #16: the full pHash alone passes nearly every 20 % central swap on real
+    """roadmap #16: the full pHash alone passes nearly every 20 % central swap on real
     footage.  v3 must fail them as a content mismatch (red), never OK or amber; v2 has no tiles
     and is unchanged (the full-pHash result)."""
     edited = [small_swap(f, apollo[(i + 30) % 60][::-1, ::-1]) for i, f in enumerate(apollo)]

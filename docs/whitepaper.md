@@ -1,7 +1,7 @@
 # framemark: video provenance that survives distribution
 
 <!-- repo-only -->
-> This file is the source of the white paper, published at https://registry.framemark.io/whitepaper (rendered from this file; the note you're reading isn't shown there). When a figure in `docs/verification-markers.md` or a status in `docs/TODO.md` changes, update this file in the same PR. Export a PDF to send it elsewhere.
+> This file is the source of the white paper, published at https://registry.framemark.io/whitepaper (rendered from this file; the note you're reading isn't shown there). When a figure in `docs/verification-markers.md` or a status in roadmap changes, update this file in the same PR. Export a PDF to send it elsewhere.
 <!-- /repo-only -->
 
 White paper · November 2026, updated December 2026 · Sources checked 2026-11-29/30 and 2026-12-08. framemark's own figures come from its repository (`Yca18/framemark`); each one names the doc or script it comes from.
@@ -12,7 +12,7 @@ White paper · November 2026, updated December 2026 · Sources checked 2026-11-2
 > - **NIST has set an end date.** NIST IR 8547 (final, October 2026) deprecates quantum-vulnerable signatures, EdDSA (which includes Ed25519) as well as ECDSA and RSA, after 2030, and disallows them after 2035. The replacements are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) [R21, R19].
 > - **AI-assisted cryptanalysis is producing results, and rumours.** The Cryptography Incident Review Group reported on 30 November 2026 that a new quantum algorithm reported by Anthropic, the AI company, attacks certain module-lattice problems. It "falls far short of compromising the current NIST standards", found no classical improvement, and does not concern RSA or elliptic curves [R22]. Separately, there are unpublished, unconfirmed reports of a classical algorithm that would weaken elliptic-curve keys; one widely shared version would cut a 256-bit key from about 128 to about 85 bits of security [R23]. Nothing has been published that we can evaluate, and nothing has changed for RSA.
 >
-> **What this means for framemark.** Nothing known today lets anyone forge an Ed25519 signature. If a large quantum computer is built, or a classical attack on elliptic curves is confirmed, Ed25519 signatures, including those on already-published videos and on registry records, could be forged from that point on. The hash-based parts (the SHA-256 Merkle log and anchors) are not threatened in the same way, so a manifest anchored and witnessed earlier would still show that it existed before then. framemark's signed formats carry version numbers, so a post-quantum signature can be added next to Ed25519 without making existing videos unverifiable. That work is planned for 2027, well ahead of NIST's 2030 deprecation date (section 11, `docs/TODO.md` #28). It is not built yet, and we will update this note as it progresses or if any of the reports above is confirmed.
+> **What this means for framemark.** Nothing known today lets anyone forge an Ed25519 signature. If a large quantum computer is built, or a classical attack on elliptic curves is confirmed, Ed25519 signatures, including those on already-published videos and on registry records, could be forged from that point on. The hash-based parts (the SHA-256 Merkle log and anchors) are not threatened in the same way, so a manifest anchored and witnessed earlier would still show that it existed before then. framemark's signed formats carry version numbers, so a post-quantum signature can be added next to Ed25519 without making existing videos unverifiable. That work is planned for 2027, well ahead of NIST's 2030 deprecation date (section 11, roadmap #28). It is not built yet, and we will update this note as it progresses or if any of the reports above is confirmed.
 
 ## 1. Executive summary
 
@@ -79,13 +79,13 @@ flowchart LR
 - The verifier reports a second, foreign framemark mark in the picture, and each signer's badge follows a key-dependent path, so two badges never sit on top of each other.
 - A "First signed by" index of anchored manifests flags a re-encoded re-sign of an earlier video. It is queried with k-anonymous prefixes for privacy.
 
-The open limit: crops and rescales defeat the "first signed by" match. A 24-pixel crop moved the median hash distance from 2 bits to 52, against a threshold of 12. A crop-tolerant fingerprint is planned research (`docs/TODO.md` P7 phase 2).
+The open limit: crops and rescales defeat the "first signed by" match. A 24-pixel crop moved the median hash distance from 2 bits to 52, against a threshold of 12. A crop-tolerant fingerprint is planned research (roadmap P7 phase 2).
 
-**Bad actors with valid identities.** A registered creator can sign a deepfake, and framemark will correctly report who signed it. What cryptography adds is accountability: the signer cannot later deny it. Proposed, not yet built: signed provenance claims (captured, edited or generated, using IPTC terms that map to C2PA), public `flag` records with due process, rate limits, and a 30-day probation label for new identities (`docs/TODO.md` P4, P5). These are policy decisions still open to the owner.
+**Bad actors with valid identities.** A registered creator can sign a deepfake, and framemark will correctly report who signed it. What cryptography adds is accountability: the signer cannot later deny it. Proposed, not yet built: signed provenance claims (captured, edited or generated, using IPTC terms that map to C2PA), public `flag` records with due process, rate limits, and a 30-day probation label for new identities (roadmap P4, P5). These are policy decisions still open to the owner.
 
 **Edits inside the frame.** Format-3 manifests require the central tiles to match even when the whole-frame hash passes. That catches face-sized swaps (section 7). Below 240 rows, frames get the whole-frame check only.
 
-**Adoption by ordinary people.** The person filming a protest on a phone is the least likely to register a domain and run a CLI. framemark's answers are a hosted signing service (built), platform sign-in identities (built), and, planned, pseudonymous and device-attested `device:` identities plus reading C2PA from capture devices (`docs/TODO.md` P8). Unsigned video will be the normal case for years, so the interface treats it as neutral.
+**Adoption by ordinary people.** The person filming a protest on a phone is the least likely to register a domain and run a CLI. framemark's answers are a hosted signing service (built), platform sign-in identities (built), and, planned, pseudonymous and device-attested `device:` identities plus reading C2PA from capture devices (roadmap P8). Unsigned video will be the normal case for years, so the interface treats it as neutral.
 
 ### What framemark can and cannot do today
 
@@ -96,7 +96,7 @@ The open limit: crops and rescales defeat the "first signed by" match. A 24-pixe
 - Keep a video verifiable after its signing key expires, is rotated or is revoked, when the video was anchored while the key was valid.
 - Report honestly: "Signed by X", amber for partial matches, red for edits, never "authentic".
 
-**It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (`docs/TODO.md`).
+**It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (on the project roadmap).
 
 1. **An unsigned video proves nothing.** An impersonation or deepfake of a creator is simply not signed, and an unsigned video is shown as neutral. framemark protects a creator only when viewers expect that creator's videos to be signed and notice when one isn't. Proposed: a signed "this channel signs all its uploads" policy, so a verifier can flag an unsigned upload on that channel, or a copy signed by someone other than the channel's owner (#23).
 2. **Most edited video no longer verifies.** Trims and overlays are handled, but a vertical centre crop of a landscape video, the usual way video is re-posted to TikTok or Reels, fails on every frame. Split screens, picture-in-picture, reaction videos and compilations fail or show amber. Proposed: signing hashes of the standard vertical and square crops, a signed "derived from" link for clips and edits, and a crop-tolerant fingerprint (#24, P7).
@@ -173,8 +173,8 @@ Every signed output verified on all frames and was byte-identical across runs. T
 framemark complements C2PA. It does not compete with it.
 
 - **Built:** with the `framemark[c2pa]` extra, `framemark sign` also embeds a C2PA manifest. The manifest names the creator as author, records `c2pa.opened` and `c2pa.edited`, and adds an `org.framemark.manifest` assertion that carries the seal hash, video tag and registry. It is signed with the creator's key, and `verify` reports it. C2PA tools show the signer as untrusted until a certificate from the C2PA trust list is used [R4].
-- **Same idea as soft bindings:** C2PA's answer to stripped metadata is a watermark or fingerprint that points back to a stored manifest, retrieved through the Soft Binding Resolution API [R2, R3]. framemark's in-picture tag plus its manifest store is a working instance of that pattern. Registering `dctmark` as a soft-binding algorithm, and serving the Soft Binding API, are natural next steps (not yet planned in `docs/TODO.md`).
-- **Planned:** reading C2PA Content Credentials from capture devices such as Pixel and Sony, and showing them alongside framemark signatures (`docs/TODO.md` P8a).
+- **Same idea as soft bindings:** C2PA's answer to stripped metadata is a watermark or fingerprint that points back to a stored manifest, retrieved through the Soft Binding Resolution API [R2, R3]. framemark's in-picture tag plus its manifest store is a working instance of that pattern. Registering `dctmark` as a soft-binding algorithm, and serving the Soft Binding API, are natural next steps (not yet on the roadmap).
+- **Planned:** reading C2PA Content Credentials from capture devices such as Pixel and Sony, and showing them alongside framemark signatures (roadmap P8a).
 
 ## 9. Use cases
 
@@ -187,9 +187,9 @@ framemark complements C2PA. It does not compete with it.
 ## 10. Adoption path
 
 1. **Publishers first.** Newsrooms and professional creators have domains, reputations and a reason to be verifiable. The CLI, SDK and hosted signing serve them today.
-2. **Verification where people watch.** A share-sheet "verify this video" app and a browser extension, both verifying locally (planned, `docs/TODO.md` P9).
+2. **Verification where people watch.** A share-sheet "verify this video" app and a browser extension, both verifying locally (planned, roadmap P9).
 3. **Capture by default.** Read device Content Credentials, and add device-attested keys for anonymous capture (planned, P8).
-4. **An independent registry.** Recruit outside witnesses and mirrors so that no single operator can rewrite history (`docs/TODO.md` #14; the software is built).
+4. **An independent registry.** Recruit outside witnesses and mirrors so that no single operator can rewrite history (roadmap #14; the software is built).
 
 ## 11. Roadmap: built vs. planned
 
@@ -230,4 +230,4 @@ framemark complements C2PA. It does not compete with it.
 - [R21] D. Moody et al., NIST, *Transition to Post-Quantum Cryptography Standards*, NIST IR 8547 (final), October 2026, Table 2. https://csrc.nist.gov/pubs/ir/8547/final
 - [R22] Cryptography Incident Review Group, "Initial Assessment of Anthropic's Findings on Lattice Cryptography", 30 November 2026. https://cirg.org/statements/1/
 - [R23] J. D. Cook, "Cryptography rumors are getting more specific", 5 December 2026 (reports the rumour; not a published result). https://www.johndcook.com/blog/2026/12/05/dlp-attack/
-- framemark repository: `docs/trust-registry.md`, `docs/threat-model-adoption.md`, `docs/verification-markers.md`, `docs/TODO.md`, and the scripts each figure names.
+- framemark repository: `docs/trust-registry.md`, `docs/threat-model-adoption.md`, `docs/verification-markers.md`, and the scripts each figure names.

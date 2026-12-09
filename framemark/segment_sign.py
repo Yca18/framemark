@@ -6,7 +6,7 @@ video whose manifest can be found by its in-picture ``video_tag`` after a re-enc
 the container metadata (docs/trust-registry.md §4.14).  One pass: mark each frame, pHash the
 *published* pixels, then sign one segment per ``segment_frames`` frames.
 
-Frames are marked in parallel (docs/TODO.md #21, step 2).  A frame's marked pixels and hashes
+Frames are marked in parallel (roadmap #21, step 2).  A frame's marked pixels and hashes
 depend only on (frame, index, ``video_tag``), so worker processes mark frames in
 any order and the parent writes them to the one ffmpeg encoder in frame order.  Frames travel
 through a shared-memory ring, not pickles: a 1080p frame is 6 MB, and pickling it cost more
@@ -68,7 +68,7 @@ def sign_workers(workers: int | None = None, *, env: Mapping[str, str] | None = 
     return max(1, int(workers))
 
 
-# Encoders a signed video may be written with (docs/TODO.md #21, step 4). The default is
+# Encoders a signed video may be written with (roadmap #21, step 4). The default is
 # libx264 -preset medium -crf 18, unchanged. The others are opt-in and listed only once
 # scripts/bench_markers.py showed the mark surviving them as it survives the default
 # (docs/verification-markers.md, "Encoders"). The marked pixels and the signed hashes are the
