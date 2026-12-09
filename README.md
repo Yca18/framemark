@@ -26,6 +26,7 @@ bundled players, or the SDK. Results say **"Signed by example.com"**, or show wh
 
 - [Why](#why)
 - [How it works](#how-it-works)
+- [Examples on YouTube](#examples-on-youtube)
 - [Install](#install)
 - [Quickstart for creators](#quickstart-for-creators)
 - [Quickstart for viewers and platforms](#quickstart-for-viewers-and-platforms)
@@ -95,6 +96,29 @@ came from example.com"; whether to believe example.com is up to the viewer.
 
 The details are in the [protocol design](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md)
 and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md).
+
+## Examples on YouTube
+
+Ten public videos, signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
+Each clip is signed in two [marker styles](#marker-styles):
+
+| Video | dctmark | edgestrip |
+|---|---|---|
+| Earth A | [youtu.be/dF-NYPY5GVs](https://youtu.be/dF-NYPY5GVs) | [youtu.be/cUksHkKDNTU](https://youtu.be/cUksHkKDNTU) |
+| Earth B | [youtu.be/oDKiTH0qAnU](https://youtu.be/oDKiTH0qAnU) | [youtu.be/AQSH4AuhYAg](https://youtu.be/AQSH4AuhYAg) |
+| Earth C | [youtu.be/E2FTcwzaFrM](https://youtu.be/E2FTcwzaFrM) | [youtu.be/47AN7KxQIhQ](https://youtu.be/47AN7KxQIhQ) |
+| Apollo 11 | [youtu.be/t248wAkYvJg](https://youtu.be/t248wAkYvJg) | [youtu.be/bfQvTIR8hkA](https://youtu.be/bfQvTIR8hkA) |
+
+Two tampered copies of Earth A, which should fail:
+
+- 2 seconds cut out: [youtu.be/pQWY48R2A5E](https://youtu.be/pQWY48R2A5E)
+- A region blacked out: [youtu.be/iqCrR0xvx84](https://youtu.be/iqCrR0xvx84)
+
+Each one carries its framemark tag through YouTube's re-encode, so a verifier can find the
+signed manifest in the registry and check the frames: the eight signed videos should read
+"Signed by identity.framemark.io", and the two tampered copies "Changed since signing".
+A browser extension that checks videos like these as they play is on its way to the Chrome
+Web Store.
 
 ## Install
 

@@ -310,6 +310,23 @@ Other ways to check:
 - `framemark-viewer VIDEO` (or `framemark-player VIDEO`) plays the video with a status bar. Like `framemark verify`, both check the framemark registry by default (override with `--registry` / `FRAMEMARK_REGISTRY_URL`; `FRAMEMARK_REGISTRY_URL=off` for none).
   `framemark-player` is the faster player; `framemark-debugger` shows per-frame detail.
 
+### Try it on real uploads
+
+These videos were signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
+Each clip is signed in two marker styles (see [Choosing a style](#choosing-a-style)):
+
+| Video | dctmark | edgestrip |
+|---|---|---|
+| Earth A | [youtu.be/dF-NYPY5GVs](https://youtu.be/dF-NYPY5GVs) | [youtu.be/cUksHkKDNTU](https://youtu.be/cUksHkKDNTU) |
+| Earth B | [youtu.be/oDKiTH0qAnU](https://youtu.be/oDKiTH0qAnU) | [youtu.be/AQSH4AuhYAg](https://youtu.be/AQSH4AuhYAg) |
+| Earth C | [youtu.be/E2FTcwzaFrM](https://youtu.be/E2FTcwzaFrM) | [youtu.be/47AN7KxQIhQ](https://youtu.be/47AN7KxQIhQ) |
+| Apollo 11 | [youtu.be/t248wAkYvJg](https://youtu.be/t248wAkYvJg) | [youtu.be/bfQvTIR8hkA](https://youtu.be/bfQvTIR8hkA) |
+
+Two tampered copies of Earth A, which should fail:
+
+- 2 seconds cut out: [youtu.be/pQWY48R2A5E](https://youtu.be/pQWY48R2A5E)
+- A region blacked out: [youtu.be/iqCrR0xvx84](https://youtu.be/iqCrR0xvx84)
+
 ### Reading the result
 
 The players show one coloured status bar; `verify` prints the same verdict as text and an
