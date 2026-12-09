@@ -1662,10 +1662,10 @@ Key checks still use the local log copy.
 
 ## 6. Known limitations of phase 1
 
-Planned fixes for keeping videos valid after their key expires or is revoked are tracked on the project's roadmap.
+Planned fixes for keeping videos valid after their key expires or is revoked are tracked on the project's [roadmap](../ROADMAP.md).
 Re-signing, lookalike names at verify time, abuse by valid registrants and platform
 cropping are covered in [threat-model-adoption.md](threat-model-adoption.md), with proposed
-fixes on the roadmap.
+fixes on the [roadmap](../ROADMAP.md).
 
 - Domain proof evidence is attested by the log operator, not independently re-checkable
   after the fact.

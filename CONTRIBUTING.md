@@ -156,6 +156,8 @@ extension) maps the same statuses to the same level:
   body says why. Area prefixes are fine for non-code changes (`README: …`, `CI: …`).
 - PR description: what changed and why, in short bullets with backticked paths; a **Tests**
   section with what you ran and the counts; and anything left for the maintainer to decide.
+- Planned work is in `ROADMAP.md`, cited elsewhere as "roadmap #N"; numbers never change.
+  Move an item to Done when it ships.
 - Design decisions go in `docs/trust-registry.md` (numbered sections; mark proposals as pending
   until adopted). Update `README.md` and `docs/getting-started.md` if user-facing behaviour
   changes.

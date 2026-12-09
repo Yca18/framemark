@@ -15,7 +15,7 @@ with the real CLI, and the commands are below.
 
 Design background: [trust-registry.md](trust-registry.md) (identities, the log, anchoring)
 and [verification-markers.md](verification-markers.md) (the six marker styles). Proposed
-follow-ups are tracked on the project's roadmap. They are
+follow-ups are tracked on the project's [roadmap](../ROADMAP.md). They are
 **proposals**: none is decided, and the policy questions (especially penalties in §2) are
 the owner's call.
 

@@ -12,4 +12,5 @@
   production registry (`registry.framemark.io`); use the injectable fakes.
 - The registry server and the browser extension live in a separate private repo that installs
   this package at a pinned commit. Don't reference private paths or plans here. Planned work is
-  cited as "roadmap #N".
+  in `ROADMAP.md` and cited as "roadmap #N"; keep its numbers, and never publish an
+  unfixed weakness of the live registry there.

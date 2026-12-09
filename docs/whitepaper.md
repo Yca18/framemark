@@ -96,7 +96,7 @@ The open limit: crops and rescales defeat the "first signed by" match. A 24-pixe
 - Keep a video verifiable after its signing key expires, is rotated or is revoked, when the video was anchored while the key was valid.
 - Report honestly: "Signed by X", amber for partial matches, red for edits, never "authentic".
 
-**It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (on the project roadmap).
+**It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (on the project [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md)).
 
 1. **An unsigned video proves nothing.** An impersonation or deepfake of a creator is simply not signed, and an unsigned video is shown as neutral. framemark protects a creator only when viewers expect that creator's videos to be signed and notice when one isn't. Proposed: a signed "this channel signs all its uploads" policy, so a verifier can flag an unsigned upload on that channel, or a copy signed by someone other than the channel's owner (#23).
 2. **Most edited video no longer verifies.** Trims and overlays are handled, but a vertical centre crop of a landscape video, the usual way video is re-posted to TikTok or Reels, fails on every frame. Split screens, picture-in-picture, reaction videos and compilations fail or show amber. Proposed: signing hashes of the standard vertical and square crops, a signed "derived from" link for clips and edits, and a crop-tolerant fingerprint (#24, P7).
@@ -193,9 +193,11 @@ framemark complements C2PA. It does not compete with it.
 
 ## 11. Roadmap: built vs. planned
 
+Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md).
+
 | Built (in the repository and production) | Planned or open |
 |---|---|
-| Frame-by-frame Ed25519 signing; six marker styles; `dctmark` default | Mobile share-sheet verifier and browser extension (P9) |
+| Frame-by-frame Ed25519 signing; six marker styles; `dctmark` default | Browser extension in the Chrome Web Store (#20); mobile share-sheet verifier (P9) |
 | Manifest format 3: tile hashes, overlay PARTIAL, interior-tile check (#16) | Report PARTIAL matches in the SDK and `/v1/verify` (#18) |
 | Trust registry: Merkle log, signed heads, witness cosigning, mirrors, Postgres | Recruit outside witnesses and mirrors (#14) |
 | Domain and platform sign-in identities, freshness reminders, revocation, disputes, 72-hour takeover time-lock | Abuse policy: flag records, probation, rate limits (P4, proposed) |
