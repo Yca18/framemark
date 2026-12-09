@@ -385,7 +385,8 @@ The tests need ffmpeg. GitHub Actions runs them on every pull request and push t
 Python 3.11, 3.12 and 3.13. The optional C decoder for old chromawave videos builds with
 `python setup_ext.py build_ext --inplace` (a pure-numpy fallback is used otherwise).
 
-Issues and pull requests are welcome. For a security problem, please don't open a public
+Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the rules that
+keep old videos verifying and verdicts consistent. For a security problem, please don't open a public
 issue: report it privately through GitHub's
 [security advisories](https://github.com/Yca18/framemark/security/advisories/new).
 
