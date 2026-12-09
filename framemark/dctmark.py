@@ -112,7 +112,7 @@ def _to_canon(luma: np.ndarray) -> np.ndarray:
 
 # The 8x8 block DCT as two broadcast matmuls (D B D^T).  It was a three-operand
 # ``np.einsum``, which numpy runs as one unoptimised loop: ~20x slower and most of the
-# signing time (docs/TODO.md #21).  The results differ by ~1e-13, and the marked pixels
+# signing time (roadmap #21).  The results differ by ~1e-13, and the marked pixels
 # are byte-identical (tests/test_signing_speed.py pins them).
 def _block_dct(canon: np.ndarray) -> np.ndarray:
     blocks = canon.reshape(_BH, BLOCK, _BW, BLOCK).transpose(0, 2, 1, 3)
@@ -165,7 +165,7 @@ def _apply_delta(rgb: np.ndarray, canon_delta: np.ndarray) -> np.ndarray:
     The delta is rounded once at one channel and added with OpenCV's saturating uint8 add and
     subtract, instead of float32 on all three channels (half the embed's time at 1080p).
     rgb + round(up) equals round(rgb + up) except at exact .5 ties and float32 rounding, a
-    few pixels in a million, by one level (docs/TODO.md #21, step 3)."""
+    few pixels in a million, by one level (roadmap #21, step 3)."""
     h, w = rgb.shape[:2]
     up = cv2.resize(canon_delta.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     pos = cv2.convertScaleAbs(cv2.max(up, 0.0))      # saturate_cast: round half to even, clip

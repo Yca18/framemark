@@ -85,7 +85,7 @@ UNTRUSTED_END_REASONS = ("compromised", "lost", "transferred")
 REVERIFY_RESULTS = ("ok", "failed")
 
 
-# When anchoring became the default (TODO #1, merge eb00af1): the default
+# When anchoring became the default (roadmap #1, merge eb00af1): the default
 # ``TrustPolicy.retired_cutover``.
 RETIRED_CUTOVER = datetime(2026, 11, 28, tzinfo=timezone.utc)
 

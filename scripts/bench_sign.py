@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark segment signing: per-stage and end-to-end time at several resolutions (docs/TODO.md #21).
+"""Benchmark segment signing: per-stage and end-to-end time at several resolutions (roadmap #21).
 
 For each ``--heights`` value the sample is scaled to that height (a short CRF 16 master), then:
 

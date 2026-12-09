@@ -4,7 +4,7 @@ scripts/bench_tile_hashes.py — can per-tile pHashes tolerate UI overlays witho
 
 docs/threat-model-adoption.md §4 found that captions and buttons drawn over the picture make
 every frame fail the full-frame pHash while most 4x4 tile hashes still match.  Before signing
-tile hashes (manifest format v3, docs/TODO.md P8b(b)) this measures, per grid and tile-hash
+tile hashes (manifest format v3, roadmap P8b(b)) this measures, per grid and tile-hash
 size, on the same encodes as scripts/bench_hashes.py:
 
 * **drift**: worst per-tile Hamming distance between the CRF 18 master and each rendition

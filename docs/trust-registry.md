@@ -613,7 +613,7 @@ Key states: `active` → `retired` (normal rotation or retirement) or `revoked` 
 lost, transferred, or removed by a dispute ruling); short-lived keys also become `expired`.
 See §4.11 for the full trust rules.
 
-- **Retired keys verify what was anchored before the retirement** (TODO #5, decided
+- **Retired keys verify what was anchored before the retirement** (roadmap #5, decided
   2026-11-28). A seal anchored before the key was retired verifies as `retired`, a trusted
   status: "signed before the key was retired". Normal rotation therefore never breaks
   anchored videos. An un-anchored video from a retired key (or one anchored after the
@@ -631,7 +631,7 @@ See §4.11 for the full trust rules.
   batch Merkle root of many seals). A video whose seal was logged *before*
   `compromised_since` (or before the revocation, or before `expires_at`) stays valid after
   revocation or expiry. Un-anchored videos signed by a revoked or expired key fail.
-- **A lapsed identity doesn't override an anchor** (TODO #4, decided 2026-11-28). An anchor
+- **A lapsed identity doesn't override an anchor** (roadmap #4, decided 2026-11-28). An anchor
   also shows the creator's identity was fresh when the video was signed: the log proves it,
   since `verified_at` (and any failed re-check) at the anchor's index is in the creator's
   chain, and `check_anchor` refuses anchors logged while the identity was already stale or
@@ -1393,7 +1393,7 @@ witnesses, and requiring them would make every verification fail.
 
 **Problem.** Platform re-encodes strip MP4 metadata. A re-uploaded `dctmark` or `edgestrip`
 copy keeps its in-picture tag, but the signed `SegmentManifest` is gone, so nothing could
-verify it (docs/threat-model-adoption.md §4, TODO P8b).
+verify it (docs/threat-model-adoption.md §4, roadmap P8b).
 
 **Design.**
 
@@ -1506,13 +1506,13 @@ signature, never of authorship*, and every display says so
 (`fingerprint.CAVEAT`: "evidence of an earlier signature, not of who made it: someone may
 have anchored copied footage first"). Disputes about authorship stay with people (§4.3).
 
-**Limits (phase 2, TODO P7).** Samples sit at fixed shares of the video, and pHash is a
+**Limits (phase 2, roadmap P7).** Samples sit at fixed shares of the video, and pHash is a
 full-frame hash: re-encodes and downscales match, crops, trims, overlays and mirrored copies
 don't. A crop-tolerant fingerprint is phase 2.
 
 ### 4.16 Browser extension: what a viewer's lookups reveal *(proposal, pending adoption)*
 
-**Problem.** The Chrome extension (docs/TODO.md #20, docs/extension.md) verifies the videos
+**Problem.** The Chrome extension (roadmap #20, docs/extension.md) verifies the videos
 people watch. Every network request it makes on their behalf can tell someone what they are
 watching. The CLI asks the registry about one creator at a time (`RegistryClient.lookup`), and
 that request names the creator of the video on screen.

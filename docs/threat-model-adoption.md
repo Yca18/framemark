@@ -557,7 +557,7 @@ What it shows:
 | **Player / SDK in publishers' own apps** | News apps embed `framemark.sdk` | On the device | Trust the publisher's app, which is the signer anyway | Already possible (SDK) |
 
 **Recommendation:** a share-sheet app plus a browser extension, both verifying locally.
-Both need the same two building blocks from TODO.md: letterbox removal (P6) and manifests served by
+Both need the same two building blocks on the roadmap: letterbox removal (P6) and manifests served by
 `video_tag` from the registry or mirrors (P8b). A background screen verifier isn't needed to
 prove the concept, and on iOS it isn't possible as a background feature.
 

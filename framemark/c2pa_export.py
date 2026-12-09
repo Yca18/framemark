@@ -10,7 +10,7 @@ What it says, and how strongly:
 * ``c2pa.opened`` (the unsigned source, as a ``parentOf`` ingredient) then ``c2pa.edited``
   (framemark embedded its marker).  C2PA requires the first action to be created or opened,
   and ``c2pa.created`` requires a ``digitalSourceType``; framemark has no provenance claim yet
-  (docs/TODO.md P5), so it makes none.
+  (roadmap P5), so it makes none.
 * ``stds.schema-org.CreativeWork`` with the creator id as author.
 * ``org.framemark.manifest`` (``ASSERTION_LABEL``): the framemark manifest's seal hash
   (``registry.seal_hash``), ``video_tag``, key id and registry URL.
