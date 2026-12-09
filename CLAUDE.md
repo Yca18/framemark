@@ -1,0 +1,15 @@
+# framemark (public package)
+
+@CONTRIBUTING.md
+
+## For Claude
+
+- Follow CONTRIBUTING.md above: test first, formats are forever, no web dependencies, the trust
+  table.
+- Branch, then open a PR against `main`. **The user reviews and merges: never merge, enable
+  auto-merge, push to `main`, push tags or publish to PyPI.**
+- Never print secrets (keys, tokens) in output, tests, PRs or chat. No test may reach the
+  production registry (`registry.framemark.io`); use the injectable fakes.
+- The registry server and the browser extension live in a separate private repo that installs
+  this package at a pinned commit. Don't reference private paths or plans here. Planned work is
+  cited as "roadmap #N".
