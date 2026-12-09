@@ -439,6 +439,69 @@ Known limits: an edit smaller than a face (a few % of the frame), one on the out
 one that paints a whole interior tile flat, or any edit in a copy under 240 rows can still pass
 the interior check. Edits on the outer ring read as amber at best.
 
+## Vertical and square crops (format v4)
+
+Most landscape video is re-posted as a centre-cropped 9:16 (Shorts, Reels, TikTok) or 1:1 copy,
+and every frame of such a copy fails the full-frame hash and the tiles (roadmap #24). With
+`framemark sign --crops`, manifest format `framemark-segments/4` also signs, per frame, the
+pHash and 4×4 tile hashes of a **crop window**: the middle 70 % of the centre 9:16 crop, full
+height (`segments.compute_crop_hashes`; 0.39 × the frame height wide, about 22 % of a 16:9
+frame). The window geometry and the signed frame size are part of the signed payload (domain
+tags `FMSEG4`, `FMSEAL4`); v1-v3 manifests load and verify exactly as before. `--crops` is
+opt-in: it costs ~5 ms and ~60-130 gzip bytes per frame, and needs a landscape or square source
+at least 720 px tall (`segments.signs_crops`).
+
+**Verifier.** A frame clearly narrower than the signed one (`CROP_NARROWER`) is resized to 720
+rows and the window is slid across it a pixel at a time, nearest the last position found
+first, so after the first frame only a few positions are tried. A position counts when its
+pHash is within 12 bits of a signed window near the expected frame (that frame is tried first:
+in a pan, the next frame's window sits a few pixels away), and its tiles pass: the worst
+interior tile within 24 bits, the others within 18 (`CROP_INTERIOR_WORST`, `CROP_INTERIOR_REST`),
+and edge tiles as in `tile_verdict`, so a caption over the crop still passes. The frame is then
+**CROPPED**: amber, never green, because what was cut away wasn't checked. Any full-height crop
+that contains the window qualifies: 9:16 up to ~3 % of the width off centre, 1:1 much further.
+A frame the same shape as the signed one never takes this path, so a full-width copy with its
+sides replaced still fails.
+
+Results (`scripts/bench_crops.py`, 4 clips × 300 frames at 720p; [docs/bench/crops.md](bench/crops.md)):
+
+| Copy | Full-frame hashes | Crop window + search (pHash / and tiles) |
+|---|---|---|
+| 9:16 1080×1920 3 Mb/s, 720×1280 1.2 Mb/s | 0 % | 100 % / 100 % |
+| 9:16 360×640 400 kb/s | 0 % | 100 % / 97 % |
+| 9:16 0.5-3 % off centre | 0 % | 100 % / 100 % |
+| 9:16 5 % / 10 % off centre | 0 % | 8 % / 4 %, 0 % |
+| 9:16 with a caption | 0 % | tiles 99-100 % |
+| Unrelated clips (2.16 M pairs) | | 0 false matches |
+
+Same clip more than 2 s away: 1.4 % of pairs within the pHash threshold (low-detail footage), so
+the search only looks near the expected frame, as the full-frame alignment does.
+
+The interior rule (`scripts/bench_crop_interior.py`, 150 frames of the Apollo sample; a whole
+video fails on one bad frame, so honest copies must pass every frame and swaps only need to
+fail on most):
+
+| Copy | CRF | pHash passes | Worst interior tile p95 / max | 2nd worst p95 / max | Frames passing |
+|---|---|---|---|---|---|
+| honest | 26 | 100 % | 16 / 20 | 12 / 16 | 100 % |
+| honest | 32 | 99 % | 20 / 22 | 16 / 18 | 99 % |
+| swap 30 % × 20 % of the crop | 26 | 3 % | 38 / 40 | 33 / 34 | 0 % |
+| swap 20 % × 15 % | 26 | 13 % | 36 / 38 | 28 / 34 | 3 % |
+| swap 15 % × 10 % | 26 | 32 % | 36 / 40 | 28 / 32 | 4 % |
+
+The window's tiles are narrow (70 × 180 px at 720 rows), so they drift more than full-frame
+tiles; at 360 rows honest copies drifted 16-22 bits, as far as a swap, which is why crops are
+only signed from 720p sources.
+
+Known limits: neither in-picture tag survives a 9:16 crop (dctmark and edgestrip both read 0 %),
+so a crop needs the manifest from the sidecar, the MP4 metadata (often stripped by platforms) or
+a lookup by the creator's video; finding a crop's manifest from its pixels alone needs a
+fingerprint index of crop hashes (roadmap P7). A crop further off centre than the window allows,
+a crop that also zooms, and a letterboxed 9:16 copy that keeps the full width fail as before.
+The search costs up to ~120 pHashes on a frame that matches nothing. The browser extension
+can't read format 4 manifests yet, so a video signed with `--crops` doesn't verify there at all
+until it does; that is why `--crops` is opt-in.
+
 ## Choosing a method
 
 | If you… | Use | Why |

@@ -38,7 +38,6 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import cv2
-import numpy as np
 from PIL import Image
 
 from . import chromawave, pixelcode
@@ -258,6 +257,11 @@ FOREIGN_MARKS_NOTICE = "also carries another framemark signature"
 # over them (format v3 tiles: captions, app UI).  The hidden parts weren't checked, so it is
 # UNVERIFIED at the "warning" level (amber, "PARTLY UNVERIFIED", CLI exit 3), never VALID.
 PARTIAL_FRAMES_REASON = "partial_frames"
+# Reason for an intact segment video whose frames are a vertical or square crop of the signed
+# ones (format v4 crop hashes, roadmap #24).  What was cut away wasn't checked: UNVERIFIED at the
+# "warning" level (amber, "CROPPED", CLI exit 3), never VALID.  Takes precedence over
+# partial_frames when both occur.
+CROPPED_FRAMES_REASON = "cropped_frames"
 
 
 class VerifyStatus(enum.Enum):
@@ -319,11 +323,19 @@ class VerifyResult:
     # reason PARTIAL_FRAMES_REASON (unless something worse already decided it).
     partial_frames: int = 0
     tile_share: float | None = None
+    # Frames found as a crop of the signed picture (format v4).  Any makes the result UNVERIFIED
+    # with reason CROPPED_FRAMES_REASON (unless something worse already decided it).
+    cropped_frames: int = 0
 
     @property
     def partial(self) -> bool:
         """Amber "PARTLY UNVERIFIED": intact, but parts of some frames are hidden by an overlay."""
         return self.reason == PARTIAL_FRAMES_REASON
+
+    @property
+    def cropped(self) -> bool:
+        """Amber "CROPPED": intact, but a vertical or square cut of the signed picture."""
+        return self.reason == CROPPED_FRAMES_REASON
 
     @property
     def foreign_marks(self) -> bool:
@@ -784,7 +796,9 @@ class VideoVerifier:
         the registry doesn't trust decides the result before any frame is read.  Frames that
         don't match, or a trimmed end, are INVALID.  Frames that match except under an overlay
         (format v3) give UNVERIFIED with reason ``partial_frames``, ``partial_frames`` and the
-        median ``tile_share``: never a plain pass.  *max_frames* bounds the decode (servers)."""
+        median ``tile_share``: never a plain pass.  Frames that are a vertical or square crop of
+        the signed ones (format v4) give UNVERIFIED with reason ``cropped_frames`` and
+        ``cropped_frames`` set.  *max_frames* bounds the decode (servers)."""
         from .segment_playback import check_segment_video
         from .segments import extract_from_mp4, find_manifest
 
@@ -815,7 +829,14 @@ class VideoVerifier:
                 key_status=result.key_status, delegation=result.delegation, foreign_frames=res.foreign)
         result.frame_count = res.checked
         result.partial_frames, result.tile_share = res.partial_frames, res.tile_share
-        if res.partial_frames and result.valid:
+        result.cropped_frames = res.cropped_frames
+        if res.cropped_frames and result.valid:
+            result.status, result.reason, result.notice = (VerifyStatus.UNVERIFIED,
+                                                           CROPPED_FRAMES_REASON, None)
+            result.message = (f"CROPPED: {res.cropped_frames} of {res.checked} frame(s) are a crop of "
+                              f"the signed picture (a vertical or square cut); what was cut away "
+                              f"wasn't checked. " + result.message)
+        elif res.partial_frames and result.valid:
             result.status, result.reason, result.notice = (VerifyStatus.UNVERIFIED,
                                                            PARTIAL_FRAMES_REASON, None)
             result.message = (f"PARTLY UNVERIFIED: {res.partial_frames} of {res.checked} frame(s) match "

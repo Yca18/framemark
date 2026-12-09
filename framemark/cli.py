@@ -188,6 +188,11 @@ def well_known(domain: str, key: str, output: str | None) -> None:
                    "re-encode breaks them (scripts/bench_markers.py). See docs/verification-markers.md.")
 @click.option("--segment-frames", default=30, show_default=True,
               help="Frames per signed segment (segment styles only).")
+@click.option("--crops", is_flag=True, default=False,
+              help="Segment styles: also sign each frame's centre crop window (manifest format 4), so "
+                   "a vertical (9:16) or square re-cut of this landscape video verifies as CROPPED "
+                   "(amber) instead of failing. Adds about 5 ms and 100 bytes per frame. Needs a "
+                   "source at least 720 px tall. The browser extension can't read format 4 yet.")
 @click.option("--workers", type=click.IntRange(min=1), default=None,
               help="Processes that mark frames in parallel (segment styles only). Default: "
                    "FRAMEMARK_SIGN_WORKERS, else one per CPU up to 8. The signed video is the "
@@ -228,6 +233,7 @@ def sign(
     no_overlay: bool,
     style: str,
     segment_frames: int,
+    crops: bool,
     workers: int | None,
     preset: str,
     encoder: str,
@@ -315,7 +321,7 @@ def sign(
     if style in SEGMENT_STYLES:
         seg_manifest = _sign_segments(input_path, output_path, manifest_path, creator_key, creator_id,
                                       video_id, style, segment_frames, info, no_overlay, workers,
-                                      encoder, preset)
+                                      encoder, preset, crops)
         if anchor:
             _anchor_seal(registry, creator_id, creator_key, seg_manifest,  # type: ignore[arg-type]
                          manifest_path, key, password,
@@ -532,7 +538,7 @@ FOREIGN_LINE = "! This video also carries another framemark signature ({n} frame
 def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_key: CreatorKey,
                    creator_id: str, video_id: str, style: str, segment_frames: int,
                    info: dict, no_overlay: bool, workers: int = 1, encoder: str = "libx264",
-                   preset: str = "medium") -> SegmentManifest:
+                   preset: str = "medium", crops: bool = False) -> SegmentManifest:
     """Sign in a segment style (``segment_sign.sign_segment_video``, shared with hosted signing)
     and write the sidecar next to the video."""
     from .segment_sign import sign_segment_video
@@ -542,7 +548,7 @@ def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_k
             input_path, None if no_overlay else output_path, creator_key, creator_id, video_id, style,
             width=info["width"], height=info["height"], fps=info["fps"], has_audio=info["has_audio"],
             segment_frames=segment_frames, progress=bar.update, workers=workers,
-            encoder=encoder, preset=preset)
+            encoder=encoder, preset=preset, crops=crops)
     manifest.save(sidecar)
     if not no_overlay:
         click.echo(f"\nSigned {manifest.total_frames} frames in {len(manifest.segments)} segments.")
@@ -580,6 +586,14 @@ def _verify_segments(input_path: Path, manifest: SegmentManifest,
     click.echo(f"Reached end    : {'yes' if complete else 'NO — trimmed?'}")
     if res.foreign_marks:
         click.secho(FOREIGN_LINE.format(n=res.foreign), fg="yellow", bold=True)
+    if res.intact and res.cropped_frames:
+        _trust_gate(manifest.creator_id,
+                    public_key or CreatorPublicKey.from_base64(manifest.public_key_b64), manifest)
+        # Never green: what was cut away was not checked.
+        click.secho(f"\nCROPPED — {res.cropped_frames} frame(s) are a vertical or square crop of "
+                    f"{manifest.creator_id}'s signed video; the visible part matches, what was cut "
+                    "away was not checked.", fg="yellow", bold=True)
+        sys.exit(EXIT_UNVERIFIED)
     if res.intact and res.partial_frames:
         # An untrusted key outranks the overlay: red, exit 1 (the SDK and /v1/verify agree).
         _trust_gate(manifest.creator_id,

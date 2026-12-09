@@ -1,0 +1,525 @@
+{
+  "frames_per_clip": 300,
+  "height": 720,
+  "threshold": 12,
+  "tile_threshold": 11,
+  "clips": {
+    "apollo11_one_small_step": {
+      "frames": 300,
+      "size": "1280x720",
+      "tags": {
+        "dctmark": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        },
+        "edgestrip": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        }
+      },
+      "ms_per_frame": {
+        "full_frame_hashes": 4.321388193347957,
+        "both_crops_extra": 5.14920930659476
+      },
+      "raw_bytes_per_frame": {
+        "full_frame": 160,
+        "both_crops_extra": 320
+      },
+      "gzip_bytes_per_frame_extra": 133.51333333333332,
+      "renditions": {
+        "9:16 1080x1920 3M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 8
+        },
+        "9:16 720x1280 1.2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 360x640 400k": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 0.96,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 8
+        },
+        "1:1 1080x1080 2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 0.9966666666666667,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
+        },
+        "9:16 off 0.5%": {
+          "crop_phash_pass": 0.0033333333333333335,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 24.0,
+          "crop_dist_max": 42
+        },
+        "9:16 off 1%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 56.0,
+          "crop_dist_max": 70
+        },
+        "9:16 off 2%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 118.0,
+          "crop_dist_max": 134
+        },
+        "9:16 off 3%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 126.0,
+          "crop_dist_max": 142
+        },
+        "9:16 off 5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 104.0,
+          "crop_dist_max": 140
+        },
+        "9:16 off 10%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 124.0,
+          "crop_dist_max": 138
+        },
+        "9:16 + caption": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.99,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 66.0,
+          "crop_dist_max": 78
+        },
+        "9:16 + face-sized swap": {
+          "crop_phash_pass": 0.38666666666666666,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 14.0,
+          "crop_dist_max": 42
+        }
+      }
+    },
+    "earth-spin-a.signed": {
+      "frames": 300,
+      "size": "1280x720",
+      "tags": {
+        "dctmark": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        },
+        "edgestrip": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        }
+      },
+      "ms_per_frame": {
+        "full_frame_hashes": 3.8033537499723025,
+        "both_crops_extra": 5.190719860062624
+      },
+      "raw_bytes_per_frame": {
+        "full_frame": 160,
+        "both_crops_extra": 320
+      },
+      "gzip_bytes_per_frame_extra": 61.46333333333333,
+      "renditions": {
+        "9:16 1080x1920 3M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 720x1280 1.2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 6
+        },
+        "9:16 360x640 400k": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
+        },
+        "1:1 1080x1080 2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 off 0.5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 30.0,
+          "crop_dist_max": 42
+        },
+        "9:16 off 1%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 58.0,
+          "crop_dist_max": 74
+        },
+        "9:16 off 2%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 122.0,
+          "crop_dist_max": 130
+        },
+        "9:16 off 3%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 140.0,
+          "crop_dist_max": 158
+        },
+        "9:16 off 5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 112.0,
+          "crop_dist_max": 126
+        },
+        "9:16 off 10%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 128.0,
+          "crop_dist_max": 144
+        },
+        "9:16 + caption": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 38.0,
+          "crop_dist_max": 48
+        },
+        "9:16 + face-sized swap": {
+          "crop_phash_pass": 0.016666666666666666,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 26.0,
+          "crop_dist_max": 46
+        }
+      }
+    },
+    "earth-spin-b.signed": {
+      "frames": 300,
+      "size": "1280x720",
+      "tags": {
+        "dctmark": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        },
+        "edgestrip": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        }
+      },
+      "ms_per_frame": {
+        "full_frame_hashes": 3.5014206932586,
+        "both_crops_extra": 4.977240416725787
+      },
+      "raw_bytes_per_frame": {
+        "full_frame": 160,
+        "both_crops_extra": 320
+      },
+      "gzip_bytes_per_frame_extra": 60.57666666666667,
+      "renditions": {
+        "9:16 1080x1920 3M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
+        },
+        "9:16 720x1280 1.2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 6
+        },
+        "9:16 360x640 400k": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
+        },
+        "1:1 1080x1080 2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 6
+        },
+        "9:16 off 0.5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 28.0,
+          "crop_dist_max": 40
+        },
+        "9:16 off 1%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 54.0,
+          "crop_dist_max": 66
+        },
+        "9:16 off 2%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 116.0,
+          "crop_dist_max": 126
+        },
+        "9:16 off 3%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 136.0,
+          "crop_dist_max": 146
+        },
+        "9:16 off 5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 116.0,
+          "crop_dist_max": 130
+        },
+        "9:16 off 10%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 125.0,
+          "crop_dist_max": 136
+        },
+        "9:16 + caption": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 38.0,
+          "crop_dist_max": 50
+        },
+        "9:16 + face-sized swap": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 38.0,
+          "crop_dist_max": 54
+        }
+      }
+    },
+    "earth-spin-c.signed": {
+      "frames": 300,
+      "size": "1280x720",
+      "tags": {
+        "dctmark": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        },
+        "edgestrip": {
+          "uncropped": 1.0,
+          "9:16 crop": 0.0
+        }
+      },
+      "ms_per_frame": {
+        "full_frame_hashes": 3.6083130566597297,
+        "both_crops_extra": 4.942175280011725
+      },
+      "raw_bytes_per_frame": {
+        "full_frame": 160,
+        "both_crops_extra": 320
+      },
+      "gzip_bytes_per_frame_extra": 58.85666666666667,
+      "renditions": {
+        "9:16 1080x1920 3M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 720x1280 1.2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 360x640 400k": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 2.0,
+          "crop_dist_max": 6
+        },
+        "1:1 1080x1080 2M": {
+          "crop_phash_pass": 1.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 0.0,
+          "crop_dist_max": 4
+        },
+        "9:16 off 0.5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 28.0,
+          "crop_dist_max": 38
+        },
+        "9:16 off 1%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 56.0,
+          "crop_dist_max": 64
+        },
+        "9:16 off 2%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 120.0,
+          "crop_dist_max": 130
+        },
+        "9:16 off 3%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 138.0,
+          "crop_dist_max": 150
+        },
+        "9:16 off 5%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 116.0,
+          "crop_dist_max": 128
+        },
+        "9:16 off 10%": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 122.0,
+          "crop_dist_max": 140
+        },
+        "9:16 + caption": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 1.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 42.0,
+          "crop_dist_max": 56
+        },
+        "9:16 + face-sized swap": {
+          "crop_phash_pass": 0.0,
+          "crop_tiles_pass": 0.0,
+          "full_frame_pass": 0.0,
+          "crop_dist_p50": 38.0,
+          "crop_dist_max": 50
+        }
+      }
+    }
+  },
+  "false_matches": {
+    "same_clip_far": {
+      "hits": 126,
+      "pairs": 1200,
+      "rate": 0.105
+    },
+    "other_clips": {
+      "hits": 0,
+      "pairs": 2160000,
+      "rate": 0.0
+    },
+    "tiles_other_clips": {
+      "hits": 0,
+      "pairs": 21600,
+      "rate": 0.0
+    }
+  },
+  "inner_search": {
+    "inner": 0.7,
+    "step": 4,
+    "sample": 5,
+    "renditions": {
+      "9:16 1080x1920 3M": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 240
+      },
+      "9:16 720x1280 1.2M": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 240
+      },
+      "9:16 360x640 400k": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 233
+      },
+      "9:16 off 0.5%": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 240
+      },
+      "9:16 off 1%": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 239
+      },
+      "9:16 off 2%": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 240
+      },
+      "9:16 off 3%": {
+        "frames": 240,
+        "phash": 240,
+        "phash_and_tiles": 240
+      },
+      "9:16 off 5%": {
+        "frames": 240,
+        "phash": 19,
+        "phash_and_tiles": 9
+      },
+      "9:16 off 10%": {
+        "frames": 240,
+        "phash": 0,
+        "phash_and_tiles": 0
+      }
+    },
+    "false_matches": {
+      "same_clip_far": {
+        "hits": 631,
+        "pairs": 45888,
+        "rate": 0.013750871687587169
+      },
+      "other_clips": {
+        "hits": 0,
+        "pairs": 216000,
+        "rate": 0.0
+      }
+    }
+  }
+}

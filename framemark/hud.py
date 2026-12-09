@@ -32,6 +32,7 @@ _COLORS = {
     "lookalike":  (8, 179, 234),     # amber: trusted, but the name looks like another creator's
     "unchecked":  (8, 179, 234),     # amber: intact, but nothing checked who owns the signing key
     "overlaid":   (8, 179, 234),     # amber: matches except where something is drawn over it (v3 tiles)
+    "cropped":    (8, 179, 234),     # amber: a vertical or square crop of the signed video (v4)
     "foreign":    (8, 179, 234),     # amber: signed, but also carries another framemark signature
     "invalid":    (68, 68, 239),
     "unsigned":   (130, 130, 130),
@@ -51,7 +52,7 @@ class Status:
     def from_counts(cls, *, checked: int, invalid: int, unread: int, creator: str | None,
                     seal_valid: bool | None = None, identity: str | None = None,
                     detail: str = "", identity_severity: str | None = None,
-                    partial: int = 0, foreign: bool = False) -> "Status":
+                    partial: int = 0, foreign: bool = False, cropped: int = 0) -> "Status":
         """Summarise running counters into one state.
 
         * any invalid frame or a failed seal → invalid (sticky)
@@ -68,7 +69,10 @@ class Status:
         * nothing decoded yet → pending (or unsigned once >2 s of frames had nothing)
         * some unreadable frames → warning, unless they are rare (< 5 %)
         * any *partial* frame (segment format v3: matches except where something is drawn over
-          its edges) caps an otherwise verified video at overlaid, amber; never green
+          its edges) caps an otherwise verified video at overlaid, amber; never green; an
+          identity warning still wins
+        * any *cropped* frame (segment format v4: a vertical or square crop of the signed
+          picture) caps it at cropped, amber, ahead of overlaid; an identity warning still wins
         """
         if invalid or seal_valid is False or identity_severity == "invalid":
             state = "invalid"
@@ -78,8 +82,6 @@ class Status:
             state = "warning"
         else:
             state = "verified"
-        if state == "verified" and partial:
-            state = "overlaid"
         if state == "verified" and identity_severity == "warning":
             state = "warning"
         elif state == "verified" and identity_severity == "noted":
@@ -88,6 +90,12 @@ class Status:
             state = "lookalike"
         elif state == "verified" and identity_severity == "unchecked":
             state = "unchecked"
+        # After the identity checks: an unchecked or lookalike signer is never shown as "Signed by"
+        # (overlaid used to come first and showed "~ Signed by X" for an unchecked signer).
+        if state == "verified" and cropped:
+            state = "cropped"
+        elif state == "verified" and partial:
+            state = "overlaid"
         if state == "verified" and foreign:
             state = "foreign"
         return cls(state, creator, detail, identity, foreign)
@@ -104,13 +112,15 @@ class Status:
             "foreign":   f"! {signed}",
             "unchecked": "? Signer not checked",
             "overlaid":  f"~ {signed}, except where something is drawn over it",
+            "cropped":   f"~ {signed}, cropped: only the part shown was checked",
             "pending":   "… Checking",
             "warning":   "! Partly unverified",
             "invalid":   "✗ Changed since signing / not from creator",
             "unsigned":  "No framemark signature",
         }[self.state]
         parts = [head]
-        if self.creator and self.state not in ("verified", "noted", "lookalike", "foreign", "overlaid"):
+        if self.creator and self.state not in ("verified", "noted", "lookalike", "foreign", "overlaid",
+                                                    "cropped"):
             parts.append(self.creator)
         if self.foreign:
             parts.append("also carries another framemark signature")

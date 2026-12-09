@@ -112,7 +112,7 @@ extension) maps the same statuses to the same level:
 |---|---|---|---|
 | trusted | `active`, `retired`, `anchored`, `delegated` | green | 0 |
 | noted | `NOTED_STATUSES`: `anchored_identity_stale`, `anchored_offline` | amber, with the note; never plain green | 0 |
-| warning | `WARNING_STATUSES`: `retired_unanchored`; also overlaid v3 frames (reason `partial_frames`) | amber, "PARTLY UNVERIFIED" | 3 |
+| warning | `WARNING_STATUSES`: `retired_unanchored`; also overlaid v3 frames (reason `partial_frames`) and cropped v4 frames (`cropped_frames`) | amber, "PARTLY UNVERIFIED" / "CROPPED" | 3 |
 | untrusted | anything else (`revoked`, `expired`, `unregistered_creator`, …) | red | 1 |
 
 - A new status goes into the right tuple in `registry.py` (`TRUSTED_STATUSES`,

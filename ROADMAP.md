@@ -44,14 +44,16 @@ signs its uploads; this one isn't signed", or "Re-upload: signed by X, posted by
 to prove the channel link, and wording that doesn't accuse a creator over their own late
 uploads.
 
-### 24. Derivative works and vertical crops *(proposed)*
+### 24. Derivative works and vertical crops *(in progress)*
 
-A centre-cropped 9:16 copy of a landscape video fails every frame today, and that's how most
-landscape video is re-posted. Proposed:
+A centre-cropped 9:16 copy of a landscape video used to fail every frame, and that's how most
+landscape video is re-posted.
 
-- **Standard crops at signing time:** also sign hashes of the centre 9:16 and 1:1 crops (a
-  format addition), reported as "vertical crop of <creator>'s video" in amber. Measure the cost
-  and the false-match rate first.
+- **Crops at signing time** *(done in the Python package)*: `framemark sign --crops` writes
+  manifest format 4, which also signs a centre crop window per frame; verifiers slide it across
+  a narrower frame and report any 9:16 or 1:1 crop containing it as "CROPPED" in amber
+  (docs/verification-markers.md, "Vertical and square crops"). Next: the browser extension, and
+  finding a crop's manifest without its metadata (crop hashes in the fingerprint index, P7).
 - **Signed "derived from":** a re-publisher signs their edit with a reference to the source's
   tag and seal, and verifiers show "Clip of X's video, published by Y".
 

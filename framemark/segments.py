@@ -40,6 +40,13 @@ Format v3 (docs/verification-markers.md "Tile hashes", roadmap P8b(b)) also sign
 grid of 64-bit tile pHashes per frame, so a frame with captions or app UI drawn over its edges can
 be reported as ``PARTIAL`` ("matches except where something is drawn over it", amber) instead of
 failing outright; an edit in the middle still fails.
+
+Format v4 (roadmap #24, ``scripts/bench_crops.py``) also signs, per frame, the pHash and tile
+hashes of a narrow window: the middle ``CROP_INNER`` of the centre 9:16 crop, full height. A
+landscape video re-posted as a vertical or square crop fails every frame against the full-frame
+hashes; a verifier slides that window across a frame *narrower than the signed one* and reports
+the frame ``CROPPED`` ("a crop of the signed video", amber) when it matches. Any full-height crop
+containing the window qualifies: 9:16 up to about 4.7 % of the width off centre, 1:1 much more.
 """
 
 from __future__ import annotations
@@ -65,8 +72,9 @@ from .keys import CreatorKey, CreatorPublicKey
 
 FORMAT_V1 = "framemark-segments/1"     # 64-bit pHash
 FORMAT = "framemark-segments/2"        # 256-bit pHash
-FORMAT_V3 = "framemark-segments/3"     # 256-bit pHash + per-frame tile hashes (current)
-SEGMENT_FORMATS = (FORMAT_V3, FORMAT, FORMAT_V1)   # every format SegmentManifest.from_dict reads
+FORMAT_V3 = "framemark-segments/3"     # 256-bit pHash + per-frame tile hashes (current default)
+FORMAT_V4 = "framemark-segments/4"     # v3 + per-frame hashes of a centre crop window (opt-in)
+SEGMENT_FORMATS = (FORMAT_V4, FORMAT_V3, FORMAT, FORMAT_V1)   # every format from_dict reads
 HASH_BITS = 256
 SEGMENT_FRAMES = 30
 GENESIS = bytes(16)
@@ -119,6 +127,36 @@ INTERIOR_MIN_HEIGHT = 240    # tile resized to this square before the DCT (image
 # this far away whose pHash also matches are tried (tests/test_interior_resync.py). Kept small:
 # a wider reach would let frames be reordered inside a still shot (a talking head) unnoticed.
 RESYNC_FRAMES = 2
+
+# -- crop windows (format v4, roadmap #24) ------------------------------------------------------
+# The signed window: full height, CROP_INNER of the width of a CROP_ASPECT crop, centred. Its
+# width is CROP_INNER * 9/16 of the frame height (0.39 h); scripts/bench_crops.py measured it
+# surviving 9:16 crops up to 3 % of a 16:9 frame's width off centre (fails from 5 %), and 0 false
+# matches against unrelated footage.
+CROP_ASPECT = (9, 16)
+CROP_INNER_PERMILLE = 700
+# Crops are signed only when the frame is wide enough that a 9:16 crop is a real re-cut: the
+# 9:16 crop is at most this share of the width (a 4:5 frame qualifies, a 9:16 one doesn't).
+CROP_MAX_SHARE = 0.8
+# Crops are signed only from frames at least this tall: the window is 0.39 x the height, and its
+# 4x4 tiles need ~70 px of width to hash stably (at 360 rows honest re-encodes drifted interior
+# tiles 16-22 bits, as far as a face swap; at 720 they pass, scripts/bench_crops.py).
+CROP_MIN_HEIGHT = 720
+# The verifier searches at this frame height (a received crop is resized to it first, up or
+# down): 123 window positions across a 9:16 crop, ~7 once the position is locked.
+CROP_WORK_HEIGHT = 720
+# A received frame takes the crop path only if it is narrower than the signed one by this factor.
+# A same-shape copy whose sides were changed must fail, not pass as a crop.
+CROP_NARROWER = 0.97
+# Once a window position is found, later frames try it (and this many px either side) first.
+CROP_LOCK_PX = 3
+# The window's interior tiles (64-bit): the worst one may drift up to CROP_INTERIOR_WORST bits, the
+# others CROP_INTERIOR_REST.  Window tiles are narrow (70 x 180 px at 720 rows) and drift more
+# than full-frame ones: on Apollo, honest 9:16 crops at CRF 26-32 reached 22 on the worst tile and
+# 18 on the next; face-sized swaps put two tiles at 28+ and got through on 0-4 % of frames (a
+# swap lasts many frames, and one bad frame fails the video).  Numbers: docs/bench/crops.md.
+CROP_INTERIOR_WORST = 24
+CROP_INTERIOR_REST = 18
 
 
 def _dct_matrix(n: int) -> np.ndarray:
@@ -206,6 +244,33 @@ def tile_verdict(matches: list[bool], grid: int = TILE_GRID) -> TileVerdict:
     return TileVerdict(False, share, "differences on more than two sides")
 
 
+def crop_window_width(height: int) -> int:
+    """Width in pixels of the signed crop window for a frame *height* rows tall."""
+    aw, ah = CROP_ASPECT
+    return max(2, int(round(height * aw / ah * CROP_INNER_PERMILLE / 1000)))
+
+
+def signs_crops(width: int, height: int) -> bool:
+    """True when a *width* x *height* frame is wide enough to be re-cut to 9:16 (CROP_MAX_SHARE)
+    and tall enough for stable window tiles (CROP_MIN_HEIGHT)."""
+    aw, ah = CROP_ASPECT
+    return height >= CROP_MIN_HEIGHT and height * aw / ah <= CROP_MAX_SHARE * width
+
+
+def crop_window(rgb: np.ndarray) -> np.ndarray:
+    """The signed window of a frame: centred, full height, ``crop_window_width(h)`` wide."""
+    h, w = rgb.shape[:2]
+    iw = min(w, crop_window_width(h))
+    x = (w - iw) // 2
+    return np.ascontiguousarray(rgb[:, x:x + iw])
+
+
+def compute_crop_hashes(rgb: np.ndarray) -> tuple[int, list[int]]:
+    """(256-bit pHash, 4x4 tile hashes) of :func:`crop_window`: what format v4 signs per frame."""
+    win = crop_window(rgb)
+    return compute_phash(win), compute_tile_hashes(win)
+
+
 def hamming(a: int, b: int) -> int:
     return bin(a ^ b).count("1")
 
@@ -217,10 +282,25 @@ def _chain(sig: bytes) -> bytes:
 def _segment_payload(creator_id: str, video_id: str, index: int, first_frame: int,
                      phashes: list[int], prev_hash: bytes, hash_bits: int = HASH_BITS,
                      tiles: list[list[int]] | None = None, tile_grid: int = 0,
-                     tile_bits: int = 0) -> bytes:
+                     tile_bits: int = 0, crops: "CropHashes | None" = None) -> bytes:
     # v1 and v2 payloads are unchanged; each version has its own domain tag so a signature
     # can never be replayed as another version's.  v3 appends the grid shape and every
-    # frame's tile hashes, so they are signed with the rest.
+    # frame's tile hashes, so they are signed with the rest.  v4 appends the crop geometry
+    # (window aspect, inner share, signed frame size) and every frame's crop pHash and tiles.
+    if crops is not None:
+        tb = tile_bits // 8
+        return (
+            b"FMSEG4\x00" + creator_id.encode() + b"\x00" + video_id.encode() + b"\x00"
+            + struct.pack(">IIH", index, first_frame, len(phashes))
+            + b"".join(p.to_bytes(hash_bits // 8, "big") for p in phashes)
+            + struct.pack(">BB", tile_grid, tile_bits)
+            + b"".join(t.to_bytes(tb, "big") for frame in tiles for t in frame)    # type: ignore[union-attr]
+            + struct.pack(">BBHII", crops.aspect[0], crops.aspect[1], crops.inner_permille,
+                          crops.source_width, crops.source_height)
+            + b"".join(p.to_bytes(hash_bits // 8, "big") for p in crops.phashes)
+            + b"".join(t.to_bytes(tb, "big") for frame in crops.tiles for t in frame)
+            + prev_hash
+        )
     if tiles is not None:
         tb = tile_bits // 8
         return (
@@ -242,12 +322,25 @@ def _segment_payload(creator_id: str, video_id: str, index: int, first_frame: in
 
 
 def _seal_payload(creator_id: str, video_id: str, total_frames: int, n_segments: int,
-                  final_chain_hash: bytes, hash_bits: int = HASH_BITS, tiled: bool = False) -> bytes:
-    tag = b"FMSEAL3\x00" if tiled else b"FMSEAL1\x00" if hash_bits == 64 else b"FMSEAL2\x00"
+                  final_chain_hash: bytes, hash_bits: int = HASH_BITS, tiled: bool = False,
+                  cropped: bool = False) -> bytes:
+    tag = (b"FMSEAL4\x00" if cropped else b"FMSEAL3\x00" if tiled
+           else b"FMSEAL1\x00" if hash_bits == 64 else b"FMSEAL2\x00")
     return (
         tag + creator_id.encode() + b"\x00" + video_id.encode() + b"\x00"
         + struct.pack(">II", total_frames, n_segments) + final_chain_hash
     )
+
+
+@dataclass
+class CropHashes:
+    """One segment's v4 crop data, as signed: the window geometry and per-frame hashes."""
+    aspect: tuple[int, int]
+    inner_permille: int
+    source_width: int
+    source_height: int
+    phashes: list[int]
+    tiles: list[list[int]]
 
 
 @dataclass
@@ -258,6 +351,8 @@ class Segment:
     prev_hash: bytes
     signature: bytes
     tiles: list[list[int]] | None = None     # v3: per frame, grid*grid tile hashes
+    crop_phashes: list[int] | None = None    # v4: per frame, the crop window's pHash
+    crop_tiles: list[list[int]] | None = None  # v4: per frame, the crop window's tile hashes
 
     def chain_hash(self) -> bytes:
         return _chain(self.signature)
@@ -274,20 +369,31 @@ class Segment:
         if self.tiles is not None:
             tw = tile_bits // 4      # one hex string per frame: its tiles concatenated
             d["tiles"] = ["".join(f"{t:0{tw}x}" for t in frame) for frame in self.tiles]
+        if self.crop_phashes is not None:
+            tw = tile_bits // 4
+            d["crop_phashes"] = [f"{p:0{width}x}" for p in self.crop_phashes]
+            d["crop_tiles"] = ["".join(f"{t:0{tw}x}" for t in frame) for frame in self.crop_tiles or []]
         return d
 
+    @staticmethod
+    def _tile_rows(rows: list[str], tile_grid: int, tile_bits: int) -> list[list[int]]:
+        tw, n = tile_bits // 4, tile_grid * tile_grid
+        out = []
+        for row in rows:
+            if len(row) != tw * n:
+                raise ValueError("tile hashes have the wrong length")
+            out.append([int(row[k * tw:(k + 1) * tw], 16) for k in range(n)])
+        return out
+
     @classmethod
-    def from_dict(cls, d: dict, tile_grid: int = 0, tile_bits: int = 0) -> "Segment":
-        tiles = None
-        if tile_grid:
-            tw, n = tile_bits // 4, tile_grid * tile_grid
-            tiles = []
-            for row in d["tiles"]:
-                if len(row) != tw * n:
-                    raise ValueError("tile hashes have the wrong length")
-                tiles.append([int(row[k * tw:(k + 1) * tw], 16) for k in range(n)])
+    def from_dict(cls, d: dict, tile_grid: int = 0, tile_bits: int = 0, crops: bool = False) -> "Segment":
+        tiles = cls._tile_rows(d["tiles"], tile_grid, tile_bits) if tile_grid else None
+        crop_ph = crop_tl = None
+        if crops:
+            crop_ph = [int(p, 16) for p in d["crop_phashes"]]
+            crop_tl = cls._tile_rows(d["crop_tiles"], tile_grid, tile_bits)
         return cls(d["index"], d["first_frame"], [int(p, 16) for p in d["phashes"]],
-                   bytes.fromhex(d["prev_hash"]), bytes.fromhex(d["signature"]), tiles)
+                   bytes.fromhex(d["prev_hash"]), bytes.fromhex(d["signature"]), tiles, crop_ph, crop_tl)
 
 
 @dataclass
@@ -316,9 +422,16 @@ class SegmentManifest:
     hash_bits: int = HASH_BITS
     tile_grid: int = 0           # v3 only: tiles per side (0 = no tile hashes, v1/v2)
     tile_bits: int = 0
+    # v4 only: the signed frame size (0 = no crop hashes) and the crop window's geometry.
+    source_width: int = 0
+    source_height: int = 0
+    crop_aspect: tuple[int, int] = CROP_ASPECT
+    crop_inner_permille: int = CROP_INNER_PERMILLE
 
     @property
     def format(self) -> str:
+        if self.source_width:
+            return FORMAT_V4
         if self.tile_grid:
             return FORMAT_V3
         return FORMAT_V1 if self.hash_bits == 64 else FORMAT
@@ -328,18 +441,30 @@ class SegmentManifest:
         return self.tile_grid > 0
 
     @property
+    def has_crops(self) -> bool:
+        return self.source_width > 0
+
+    @property
     def tile_threshold(self) -> int:
         return TILE_THRESHOLDS[self.tile_bits]
+
+    def _crops(self, seg: Segment) -> CropHashes | None:
+        if not self.source_width:
+            return None
+        return CropHashes(self.crop_aspect, self.crop_inner_permille, self.source_width,
+                          self.source_height, seg.crop_phashes or [], seg.crop_tiles or [])
 
     def _payload(self, seg: Segment) -> bytes:
         return _segment_payload(self.creator_id, self.video_id, seg.index, seg.first_frame,
                                 seg.phashes, seg.prev_hash, self.hash_bits,
-                                seg.tiles if self.tile_grid else None, self.tile_grid, self.tile_bits)
+                                seg.tiles if self.tile_grid else None, self.tile_grid, self.tile_bits,
+                                self._crops(seg))
 
     def _seal_bytes(self) -> bytes:
         s = self.seal
         return _seal_payload(self.creator_id, self.video_id, s.total_frames, s.n_segments,
-                             s.final_chain_hash, self.hash_bits, bool(self.tile_grid))
+                             s.final_chain_hash, self.hash_bits, bool(self.tile_grid),
+                             bool(self.source_width))
 
     @property
     def threshold(self) -> int:
@@ -351,9 +476,13 @@ class SegmentManifest:
     def build(cls, key: CreatorKey, creator_id: str, video_id: str, phashes: list[int],
               fps: float = 30.0, segment_frames: int = SEGMENT_FRAMES,
               hash_bits: int = HASH_BITS, tile_hashes: list[list[int]] | None = None,
-              tile_grid: int = TILE_GRID, tile_bits: int = TILE_BITS) -> "SegmentManifest":
+              tile_grid: int = TILE_GRID, tile_bits: int = TILE_BITS,
+              crop_hashes: list[tuple[int, list[int]]] | None = None,
+              source_size: tuple[int, int] | None = None) -> "SegmentManifest":
         """*phashes* must come from ``compute_phash(frame, hash_bits)``.  With *tile_hashes*
-        (``compute_tile_hashes(frame, tile_grid, tile_bits)`` per frame) it is a v3 manifest."""
+        (``compute_tile_hashes(frame, tile_grid, tile_bits)`` per frame) it is a v3 manifest.
+        With *crop_hashes* too (:func:`compute_crop_hashes` per frame) and *source_size* (the
+        signed frame's width and height, which :func:`signs_crops` must accept) it is v4."""
         if hash_bits not in THRESHOLDS:
             raise ValueError(f"hash_bits must be one of {sorted(THRESHOLDS)}")
         if any(p >> hash_bits for p in phashes):
@@ -368,13 +497,28 @@ class SegmentManifest:
                 raise ValueError("need one full set of tile hashes per frame")
         else:
             tile_grid = tile_bits = 0
+        sw = sh = 0
+        if crop_hashes is not None:
+            if tile_hashes is None or source_size is None:
+                raise ValueError("crop hashes need tile hashes and the source frame size")
+            sw, sh = source_size
+            if not signs_crops(sw, sh):
+                raise ValueError(f"crop hashes need a landscape or square frame at least "
+                                 f"{CROP_MIN_HEIGHT} px tall, not {sw}x{sh}")
+            if len(crop_hashes) != len(phashes) or any(
+                    p >> HASH_BITS or len(t) != tile_grid * tile_grid or any(x >> tile_bits for x in t)
+                    for p, t in crop_hashes):
+                raise ValueError("need one crop pHash and one full set of crop tiles per frame")
         m = cls(creator_id, video_id, key.public_key.to_base64(), fps, segment_frames, [],
-                SegmentSeal(0, 0, b"", b""), hash_bits, tile_grid, tile_bits)
+                SegmentSeal(0, 0, b"", b""), hash_bits, tile_grid, tile_bits, sw, sh)
         prev = GENESIS
         for idx, start in enumerate(range(0, len(phashes), segment_frames)):
             chunk = list(phashes[start:start + segment_frames])
             tiles = None if tile_hashes is None else [list(f) for f in tile_hashes[start:start + segment_frames]]
             seg = Segment(idx, start, chunk, prev, b"", tiles)
+            if crop_hashes is not None:
+                part = crop_hashes[start:start + segment_frames]
+                seg.crop_phashes, seg.crop_tiles = [p for p, _ in part], [list(t) for _, t in part]
             seg.signature = key.sign(m._payload(seg))
             m.segments.append(seg)
             prev = seg.chain_hash()
@@ -401,6 +545,14 @@ class SegmentManifest:
     def all_tiles(self) -> list[list[int]]:
         """Every frame's tile hashes (v3), or [] for a manifest without them."""
         return [t for s in self.segments for t in (s.tiles or [])] if self.tile_grid else []
+
+    def all_crop_phashes(self) -> list[int]:
+        """Every frame's crop-window pHash (v4), or []."""
+        return [p for s in self.segments for p in (s.crop_phashes or [])] if self.source_width else []
+
+    def all_crop_tiles(self) -> list[list[int]]:
+        """Every frame's crop-window tile hashes (v4), or []."""
+        return [t for s in self.segments for t in (s.crop_tiles or [])] if self.source_width else []
 
     def anchor_bytes(self) -> bytes:
         """Canonical pre-image of this manifest's seal hash (``registry.seal_hash``).
@@ -436,7 +588,10 @@ class SegmentManifest:
                 errors.append(f"segment {i}: out of order / gap")
             if seg.prev_hash != prev:
                 errors.append(f"segment {i}: chain broken")
-            if self.tile_grid and (seg.tiles is None or len(seg.tiles) != len(seg.phashes)):
+            if (self.tile_grid and (seg.tiles is None or len(seg.tiles) != len(seg.phashes))) or (
+                    self.source_width and (seg.crop_phashes is None or seg.crop_tiles is None
+                                           or len(seg.crop_phashes) != len(seg.phashes)
+                                           or len(seg.crop_tiles) != len(seg.phashes))):
                 errors.append(f"segment {i}: tile hashes missing")
                 prev = seg.chain_hash()
                 expected_first += len(seg.phashes)
@@ -477,25 +632,39 @@ class SegmentManifest:
         }
         if self.tile_grid:
             d["tile_grid"], d["tile_bits"] = self.tile_grid, self.tile_bits
+        if self.source_width:
+            d["crop"] = {"aspect": list(self.crop_aspect), "inner_permille": self.crop_inner_permille,
+                         "source": [self.source_width, self.source_height]}
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "SegmentManifest":
         fmt = d.get("format")
         if fmt not in SEGMENT_FORMATS:
-            raise ValueError(f"not a {FORMAT_V3} (or {FORMAT}, {FORMAT_V1}) manifest")
+            raise ValueError(f"not a {FORMAT_V4} (or {FORMAT_V3}, {FORMAT}, {FORMAT_V1}) manifest")
         hash_bits = 64 if fmt == FORMAT_V1 else HASH_BITS
         grid = bits = 0
-        if fmt == FORMAT_V3:
+        if fmt in (FORMAT_V3, FORMAT_V4):
             grid, bits = int(d["tile_grid"]), int(d["tile_bits"])
             if bits not in TILE_THRESHOLDS or not 2 <= grid <= 8:
                 raise ValueError("unsupported tile grid")
+        sw = sh = 0
+        aspect, inner = CROP_ASPECT, CROP_INNER_PERMILLE
+        if fmt == FORMAT_V4:
+            c = d["crop"]
+            aspect, inner = (int(c["aspect"][0]), int(c["aspect"][1])), int(c["inner_permille"])
+            sw, sh = int(c["source"][0]), int(c["source"][1])
+            # Only the window this code searches for; the values are signed, so a manifest that
+            # claims another window can't verify as this one anyway.
+            if (aspect, inner) != (CROP_ASPECT, CROP_INNER_PERMILLE) or not signs_crops(sw, sh):
+                raise ValueError("unsupported crop window")
         s = d["seal"]
         return cls(d["creator_id"], d["video_id"], d["public_key_b64"], d["fps"],
-                   d["segment_frames"], [Segment.from_dict(x, grid, bits) for x in d["segments"]],
+                   d["segment_frames"],
+                   [Segment.from_dict(x, grid, bits, crops=bool(sw)) for x in d["segments"]],
                    SegmentSeal(s["total_frames"], s["n_segments"],
                                bytes.fromhex(s["final_chain_hash"]), bytes.fromhex(s["signature"])),
-                   hash_bits, grid, bits)
+                   hash_bits, grid, bits, sw, sh, aspect, inner)
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(self.to_dict()))
@@ -570,6 +739,9 @@ FOREIGN_TAG = "foreign_tag"            # tag belongs to another video
 # v3 only: full-frame pHash fails, but the tiles match except along the edges (captions, app UI
 # drawn over the picture).  Amber, never green: it is not OK and never counts as valid.
 PARTIAL = "partial"
+# v4 only: the frame is narrower than the signed one (a vertical or square re-cut) and the signed
+# crop window was found inside it.  Amber, never green: what was cut away was not checked.
+CROPPED = "cropped"
 
 # A tag passes its CRC by chance about once in 2**24 reads of noise (version byte + CRC-16), so
 # one foreign read is not reported: a re-signed copy carries the other tag on every frame.
@@ -591,6 +763,10 @@ class FrameCheck:
     @property
     def partial(self) -> bool:
         return self.status == PARTIAL
+
+    @property
+    def cropped(self) -> bool:
+        return self.status == CROPPED
 
 
 # Frames with bars compared both ways (cropped and full) before the crop is kept anyway.
@@ -632,6 +808,12 @@ class SegmentStreamVerifier:
         self._window = window if window is not None else max(15, int(round(manifest.fps * 2)))
         self._vtag = manifest.video_tag
         self._tiles = manifest.all_tiles()
+        self._crop_ints = manifest.all_crop_phashes()
+        self._crop_ph = np.frombuffer(b"".join(p.to_bytes(nbytes, "big") for p in self._crop_ints),
+                                      dtype=np.uint8).reshape(len(self._crop_ints), nbytes)
+        self._crop_tiles = manifest.all_crop_tiles()
+        self._crop_x: int | None = None      # window position found in the last cropped frame
+        self.cropped = 0
         self.last_index: int | None = None
         self.max_index: int = -1
         self.checked = 0
@@ -679,14 +861,18 @@ class SegmentStreamVerifier:
         """"cropped N px bars (…)" once bars are found, else ""."""
         return self.cropper.describe() if self.cropper is not None else ""
 
-    def _distances(self, ph: int, lo: int, hi: int) -> np.ndarray:
-        q = np.frombuffer(ph.to_bytes(self._ph.shape[1], "big"), dtype=np.uint8)
-        return np.unpackbits(np.bitwise_xor(self._ph[lo:hi], q), axis=1).sum(axis=1)
+    def _distances(self, ph: int, lo: int, hi: int, table: np.ndarray | None = None) -> np.ndarray:
+        table = self._ph if table is None else table
+        q = np.frombuffer(ph.to_bytes(table.shape[1], "big"), dtype=np.uint8)
+        return np.unpackbits(np.bitwise_xor(table[lo:hi], q), axis=1).sum(axis=1)
 
-    def _align(self, ph: int, bounds: tuple[int, int] | None = None) -> tuple[int | None, int | None]:
+    def _align(self, ph: int, bounds: tuple[int, int] | None = None,
+               table: np.ndarray | None = None) -> tuple[int | None, int | None]:
         """Best pHash match near the expected index; *bounds* restricts the search
-        (a segment tag pins the frame to one segment's range)."""
-        n = len(self._ph)
+        (a segment tag pins the frame to one segment's range).  *table*: the signed hashes to
+        search (default the full-frame ones; the crop path passes the crop-window ones)."""
+        table = self._ph if table is None else table
+        n = len(table)
         expected = 0 if self.last_index is None else self.last_index + 1
         lo, hi = max(0, expected - self._window), min(n, expected + self._window + 1)
         searches = ((lo, hi), (0, n))
@@ -696,7 +882,7 @@ class SegmentStreamVerifier:
         for a, b in searches:                    # local window first, then wider
             if a >= b:
                 continue
-            d = self._distances(ph, a, b)
+            d = self._distances(ph, a, b, table)
             best = int(d.min())
             if best <= self._threshold:
                 cands = np.nonzero(d == best)[0] + a
@@ -704,7 +890,7 @@ class SegmentStreamVerifier:
                 # Prefer the expected index whenever it is also within threshold
                 # (static scenes: many frames share a pHash).
                 if lo <= expected < hi and expected < n:
-                    de = int(self._distances(ph, expected, expected + 1)[0])
+                    de = int(self._distances(ph, expected, expected + 1, table)[0])
                     if de <= self._threshold:
                         idx, best = expected, de
                 return idx, best
@@ -729,6 +915,10 @@ class SegmentStreamVerifier:
         """
         if not cropped and phash is None:
             rgb = self.crop(rgb)
+        if phash is None and rgb is not None and self._narrower(rgb):
+            fc = self._check_crop(rgb)
+            if fc is not None:
+                return fc
         before = (self.last_index, self.max_index)
         fc = self._check_full(rgb, tag, phash, segment_tag)
         # Tiles need pixels: a caller with only a precomputed pHash (manifest_lookup choosing
@@ -743,6 +933,107 @@ class SegmentStreamVerifier:
         elif fc.status == OK and rgb.shape[0] >= INTERIOR_MIN_HEIGHT:
             return self._interior_check(rgb, fc, before)
         return fc
+
+    def _narrower(self, rgb: np.ndarray) -> bool:
+        """v4: True when *rgb* is clearly narrower (relative to its height) than the signed frame."""
+        m = self.manifest
+        h, w = rgb.shape[:2]
+        return m.has_crops and h > 0 and w * m.source_height < CROP_NARROWER * m.source_width * h
+
+    def _check_crop(self, rgb: np.ndarray) -> FrameCheck | None:
+        """v4: slide the signed crop window across a narrower frame and report it CROPPED when a
+        position matches a signed crop window (pHash within threshold, tiles passing
+        :func:`tile_verdict`).  None when nothing matches: the caller then checks the frame as
+        usual (it will fail).
+
+        The expected next frame is tried first, at the position found last time (±CROP_LOCK_PX)
+        and then at every position: in a pan the window of frame N+1 sits a few pixels from
+        frame N's, so "first position that matches anything" would jump between frames.  Only
+        if the expected frame matches nowhere is the best match near it accepted (it may be a
+        discontinuity, as in :meth:`_align`).
+
+        The frame is resized to CROP_WORK_HEIGHT (or the signed height, if lower) first, up or
+        down; a crop keeps the full height, so the window is ``crop_window_width`` of that
+        height wide."""
+        h, w = rgb.shape[:2]
+        wh = min(self.manifest.source_height, CROP_WORK_HEIGHT)
+        ww = max(1, int(round(w * wh / h)))
+        small = rgb if wh == h else np.asarray(
+            Image.fromarray(np.ascontiguousarray(rgb)).resize((ww, wh), Image.Resampling.LANCZOS))
+        iw = crop_window_width(wh)
+        if iw > ww:
+            return None
+        xs = range(ww - iw + 1)
+        expected = 0 if self.last_index is None else self.last_index + 1
+        n = len(self._crop_ints)
+        hashes: dict[int, int] = {}
+
+        def ph_at(x: int) -> int:
+            if x not in hashes:
+                hashes[x] = compute_phash(np.ascontiguousarray(small[:, x:x + iw]), self._bits)
+            return hashes[x]
+
+        def accept(x: int, idx: int) -> FrameCheck | None:
+            v = self._crop_tiles_pass(np.ascontiguousarray(small[:, x:x + iw]), idx)
+            if v is None:
+                return None
+            dist = hamming(ph_at(x), self._crop_ints[idx])
+            self.checked += 1
+            self._crop_x = x
+            self.last_index, self.max_index = idx, max(self.max_index, idx)
+            if idx != expected and not self._same_content(idx, expected):
+                self.failures += 1
+                return FrameCheck(DISCONTINUITY, idx, dist, "crop", v.share)
+            self.cropped += 1
+            return FrameCheck(CROPPED, idx, dist, "crop", v.share)
+
+        def try_expected(cands) -> FrameCheck | None:
+            if expected >= n:
+                return None
+            ranked = sorted((hamming(ph_at(x), self._crop_ints[expected]), x) for x in cands)
+            for d, x in ranked:
+                if d > self._threshold:
+                    break
+                fc = accept(x, expected)
+                if fc is not None:
+                    return fc
+            return None
+
+        if self._crop_x is not None:
+            lock = [x for x in xs if abs(x - self._crop_x) <= CROP_LOCK_PX]
+            if (fc := try_expected(lock)) is not None:
+                return fc
+        if (fc := try_expected(xs)) is not None:
+            return fc
+        best: list[tuple[int, int, int]] = []          # (distance, x, signed index)
+        for x in xs:
+            idx, dist = self._align(ph_at(x), table=self._crop_ph)
+            if idx is not None:
+                best.append((dist, abs(idx - expected), x, idx))   # type: ignore[arg-type]
+        for _, _, x, idx in sorted(best):
+            if (fc := accept(x, idx)) is not None:
+                return fc
+        return None
+
+    def _crop_tiles_pass(self, win: np.ndarray, idx: int) -> TileVerdict | None:
+        """The tile verdict of crop window *win* against signed frame *idx*'s, if it passes.
+
+        Interior tiles (not flat, INTERIOR_FLAT_STD) must pass CROP_INTERIOR_WORST /
+        CROP_INTERIOR_REST: this decides failure, so an honest re-encode must clear it.  Edge
+        tiles keep the tile threshold, and :func:`tile_verdict` allows misses on two sides
+        (captions)."""
+        grid, bits = self.manifest.tile_grid, self.manifest.tile_bits
+        t = TILE_THRESHOLDS[bits]
+        got, contrast = tile_hashes_and_contrast(win, grid, bits)
+        ref = self._crop_tiles[idx]
+        inner = [i for i in interior_tiles(grid) if contrast[i] >= INTERIOR_FLAT_STD]
+        dists = sorted((hamming(got[i], ref[i]) for i in inner), reverse=True)
+        if dists and (dists[0] > CROP_INTERIOR_WORST or any(x > CROP_INTERIOR_REST for x in dists[1:])):
+            return None
+        interior = set(interior_tiles(grid))
+        v = tile_verdict([k in interior or hamming(a, b) <= t
+                          for k, (a, b) in enumerate(zip(got, ref))], grid)
+        return v if v.partial else None
 
     def _interior_check(self, rgb: np.ndarray, fc: FrameCheck,
                         before: tuple[int | None, int]) -> FrameCheck:

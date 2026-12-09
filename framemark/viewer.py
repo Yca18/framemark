@@ -74,6 +74,7 @@ class ViewerSession:
         self.invalid_count  = 0
         self.unread_count   = 0
         self.partial_count  = 0
+        self.cropped_count  = 0
         self.creator_id: str | None       = None
         self.seal:       VideoSeal | None = None
         self.seal_valid: bool | None      = None
@@ -106,6 +107,7 @@ class ViewerSession:
             self.unread_count += sf.unread
             self.invalid_count += sf.invalid
             self.partial_count += sf.partial
+            self.cropped_count += sf.cropped
             self.content_frames += not sf.unread
             self.foreign = self.segments.foreign_marks
             if self.creator_id:
@@ -195,7 +197,7 @@ class ViewerSession:
             unread=self.unread_count, creator=self.creator_id,
             seal_valid=self.seal_valid, identity=identity,
             detail=detail, identity_severity=severity, partial=self.partial_count,
-            foreign=self.foreign,
+            foreign=self.foreign, cropped=self.cropped_count,
         )
 
     # -- domain / registry check -----------------------------------------------
@@ -398,7 +400,7 @@ class Viewer:
         if self._session is None:
             return
         st = self._session.status(self._show_marker)
-        colors = {"verified": "#22c55e", "noted": "#eab308", "foreign": "#eab308", "overlaid": "#eab308", "lookalike": "#eab308", "unchecked": "#eab308", "pending": "#94a3b8", "warning": "#eab308",
+        colors = {"verified": "#22c55e", "noted": "#eab308", "foreign": "#eab308", "overlaid": "#eab308", "cropped": "#eab308", "lookalike": "#eab308", "unchecked": "#eab308", "pending": "#94a3b8", "warning": "#eab308",
                   "invalid": "#ef4444", "unsigned": "#9ca3af"}
         self._status.configure(text=st.text(), fg=colors[st.state])
 
