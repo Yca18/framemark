@@ -143,8 +143,15 @@ def lookup_for_playback(video_path, *, sources: list[str], public_key: CreatorPu
             return False
         return r.status in accepted
 
+    chars = 4
+    ask = getattr(getattr(identity_check, "client", None), "lookup_chars", None)
+    if public_key is None and callable(ask):
+        try:     # k-anonymous buckets sized from the resolver's local log copy (#26)
+            chars = ask()
+        except Exception:
+            chars = 4
     m, _, _ = lookup_manifest(video_path, sources, http_get=http_get or default_http_get,
-                              key_ok=key_ok, cache_dir=cache_dir)
+                              key_ok=key_ok, cache_dir=cache_dir, chars=chars)
     return m
 
 

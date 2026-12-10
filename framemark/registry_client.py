@@ -258,6 +258,9 @@ class RegistryClient:
     def lookup(self, creator_id: str, *, force: bool = False) -> LookupResult:
         cid = normalize_creator_id(creator_id)
         now = self._clock()
+        refresh = getattr(self._http_get, "sync", None)
+        if force and callable(refresh):
+            refresh(force=True)     # a local log copy (#26): bring it up to date, naming no one
         cached = self._cache.get(cid)
         if cached is not None:
             cached.trusted_attesters, cached.policy, cached.clock = self.trusted_attesters, self.policy, self._clock
@@ -420,11 +423,14 @@ class RegistryClient:
 
         if not isinstance(manifest, SegmentManifest):
             return None
+        from .buckets import fetch_paged, shorten
+
         prefixes = fp.query_prefixes(manifest)
         if not prefixes:
             return None
-        status, data = self._get_json("/v1/fingerprints?" + urllib.parse.urlencode(
-            [("prefix", p) for p in prefixes]))
+        chars = self.lookup_chars()
+        status, data = fetch_paged(self._get_json, "/v1/fingerprints",
+                                   [("prefix", p) for p in shorten(prefixes, chars)], "candidates")
         if status != 200:
             raise RegistryUnavailable(f"fingerprint lookup: HTTP {status}")
         own = normalize_creator_id(manifest.creator_id)
@@ -464,17 +470,19 @@ class RegistryClient:
         query = fi.full_query(manifest.all_phashes())
         if not query.buckets:
             return None
-        status, data = self._get_json("/v1/fingerprints/frames?" + urllib.parse.urlencode(
-            [("kind", "full")] + [("prefix", b) for b in query.buckets]))
+        from .buckets import fetch_paged
+
+        chars = self.lookup_chars()
+        status, data = fetch_paged(self._get_json, "/v1/fingerprints/frames", fi.lookup_params(query, chars), "rows")
         if status == 404:
             return None
         if status != 200:
             raise RegistryUnavailable(f"frame index lookup: HTTP {status}")
         mine = fp.sample(manifest)
-        for cand in fi.rank(query, fi.parse_rows(data)):
+        for cand in fi.rank(query, fi.parse_rows(data, buckets=set(query.buckets))):
             if cand.seal_hash == own_seal:
                 continue
-            for other in fetch_candidates(self.base_url, cand.video_tag, http_get=self._http_get):
+            for other in fetch_candidates(self.base_url, cand.video_tag, http_get=self._http_get, chars=chars):
                 if not isinstance(other, SegmentManifest) or seal_hash(other).hex() != cand.seal_hash:
                     continue
                 if normalize_creator_id(other.creator_id) == own or not other.verify().valid \
@@ -549,7 +557,33 @@ class RegistryClient:
         ``video_tag`` (docs §4.14).  Untrusted: pass them to ``manifest_lookup.select_manifest``
         with a key check, which re-verifies each one.  [] if none or unreachable."""
         from .manifest_lookup import fetch_candidates
-        return fetch_candidates(self.base_url, video_tag, http_get=self._http_get)
+        return fetch_candidates(self.base_url, video_tag, http_get=self._http_get, chars=self.lookup_chars())
+
+    def lookup_chars(self) -> int:
+        """Hex digits of a 16-bit bucket that content lookups send (``framemark.buckets``):
+        set by the anchor count of this client's verified local copy of the log
+        (``framemark.local_log``), or the full bucket without one."""
+        from .buckets import lookup_chars
+
+        count = getattr(self._http_get, "anchored_seals", None)
+        try:
+            n = count() if callable(count) else None
+        except Exception:          # no copy, or it can't be read: as before, the full bucket
+            n = None
+        return lookup_chars(n)
+
+    @classmethod
+    def with_local_log(cls, registry_url: str, log_public_key_b64: str, cache_dir: str | Path, *,
+                       http_get: HttpGet | None = None, max_age: float = 3600.0, **kwargs) -> "RegistryClient":
+        """A client whose key checks come from a verified copy of the log in ``cache_dir``
+        (``framemark.local_log``), synced at most every ``max_age`` seconds, so verifying a
+        video doesn't tell the registry whose it is.  Content lookups go to the registry, in
+        k-anonymous buckets sized from that copy."""
+        from .local_log import LocalLogTransport
+
+        transport = LocalLogTransport(registry_url, cache_dir, log_public_key_b64, http_get=http_get,
+                                      max_age=max_age, clock=kwargs.get("clock", time.time))
+        return cls(registry_url, log_public_key_b64, http_get=transport, **kwargs)
 
     # -- full audit (monitors, mirrors) ---------------------------------------
 
@@ -808,9 +842,11 @@ class RegistryResolver:
         if result is None:
             return None
         status = result.trust_status(public_key_b64, self._now())
-        if status in ("identity_stale", "identity_failed", "log_stale", "unregistered") and result.from_cache:
-            # Don't let a cached answer condemn a key: the owner may have re-verified, or added
-            # (rotated to, delegated) this key, since.
+        local_copy = callable(getattr(self.client._http_get, "sync", None))
+        if status in ("identity_stale", "identity_failed", "log_stale", "unregistered") \
+                and (result.from_cache or local_copy):
+            # Don't let a cached answer (or a local log copy up to an hour old, #26) condemn a
+            # key: the owner may have re-verified, or added (rotated to, delegated) this key, since.
             fresh = self._lookup(creator_id, force=True)
             if fresh is not None:
                 status = fresh.trust_status(public_key_b64, self._now())

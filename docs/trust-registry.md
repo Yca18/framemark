@@ -1445,11 +1445,12 @@ verify it (docs/threat-model-adoption.md §4, roadmap P8b).
   `FRAMEMARK_MANIFEST_MIRROR`). A hostile server or mirror can withhold manifests (the video
   is then unverifiable, exit 1) but can't make one pass. Fetched lists are cached under
   `$FRAMEMARK_HOME/cache/manifests/<tag>.json` and re-checked on every use.
-- **Privacy.** A lookup tells the server which tag was looked up, and so roughly when someone
-  checked one of the videos sharing it. The 16-bit tag is k-anonymous across those videos but
-  says nothing more. A sidecar or `udta` manifest avoids the lookup entirely, and a proof
-  bundle avoids the anchor lookup; a mirror (or a local mirror directory) moves the lookup off
-  the registry. The registry does not log lookups beyond the web server's access log.
+- **Privacy.** A 16-bit tag hides a video only among the others that share it, and with a small
+  store none do. So lookups ask for a whole bucket of tags (`/v1/manifest-buckets/<prefix>`,
+  `all` while the store is small) and pick the tag locally; see §4.18. A sidecar or `udta`
+  manifest avoids the lookup entirely, and a proof bundle avoids the anchor lookup; a mirror
+  (or a local mirror directory) moves the lookup off the registry. The registry's own access
+  log names route templates, never a tag (§4.18).
 
 **Who can write, and what they can do.** Only a holder of a key the registry trusts for the
 creator can add a manifest, and only under the tag of a manifest they signed. They can't
@@ -1682,6 +1683,53 @@ separate, later record signed by X.
 be declared yet: Y's manifest has no window hashes to compare with X's crop windows, so
 `--derived-from` finds no matching frames and refuses. Clips at another frame rate can't
 either.
+
+### 4.18 Lookup privacy: buckets sized from the log, and a local log copy (implemented; roadmap #26)
+
+**Problem.** Three lookups send something derived from the video being checked: manifests by
+`video_tag` (§4.14), "first signed by" fingerprints (§4.15) and the frame index (§4.15 phase
+2). Each sent 16-bit buckets, which hide a video only among the others in the same bucket. On
+2026-12-09 production held 16 manifests under 16 different tags, so every one of these lookups
+named the exact video. Separately, the CLI and SDK asked `/v1/registry/creators/<id>` for every
+video they verified, which names its creator.
+
+**Buckets sized from the store** (`framemark.buckets`). A lookup sends `lookup_chars(n)` hex
+digits of each bucket, so a bucket is expected to hold about `BUCKET_TARGET` = 20 signed videos:
+0 digits (everything) below 320, then one more digit per 16x. The answer is filtered locally.
+`n` is the number of anchored seals in the client's *verified* copy of the log (the sum of
+`anchor` records' `size`), not a number the server reports: anchor records are signed by
+creators and public for good, so the operator can't shrink the buckets on the fly. Without a
+verified copy (an SDK client built on a plain transport) the full 16-bit bucket is sent, as before.
+
+- Manifests: `GET /v1/manifest-buckets/<prefix>` (1-3 digits, or `all`), paged in (tag, seal)
+  order. A static mirror serves the same paths (`framemark mirror sync` writes them). A server
+  without buckets gets nothing, never the full tag: a client never falls back to sending it.
+- Fingerprints and the frame index: the same endpoints accept 0-3 digit prefixes, all the same
+  length, and then return every match under them, paged (`next` / `after`), instead of the
+  server-ranked answer for 16-bit buckets.
+- Answers are gzipped: the whole store, 16 manifests of 200-240 KB each, is about 384 KB.
+
+**A local copy of the log** (`framemark.local_log`). `RegistryClient.with_local_log` keeps a
+verified copy of the whole log in `$FRAMEMARK_HOME/cache/log/`, synced at most hourly with
+`sync_mirror` (signed head, consistency proof, every entry replayed; a rollback or fork is
+refused), and answers creator, anchor and checkpoint reads from it. The client verifies those
+answers exactly as it verifies the registry's. Lookalike and parent-domain hints are computed
+from the copy. A creator or anchor missing from the copy, or a status a newer entry could
+change (`identity_stale`, `identity_failed`, `log_stale`, `unregistered`), triggers one more
+sync before the answer is final; a sync names no one. A revocation logged since the last sync
+shows within the hour, as with the per-creator cache before.
+`framemark verify`, the players and the viewer use it (`FRAMEMARK_LOCAL_LOG=0` turns it off);
+writes (`rotate`, `revoke`, ...) and `framemark lookup` still ask the registry, because they
+need the latest entry and name a creator the user typed anyway.
+
+**Access log.** The server runs uvicorn without its access log and logs method, route template,
+status and time (`framemark_api/access_log.py` in the platform): no tag, prefix, query or client
+address. The host's HTTP logs are outside the app.
+
+**What's left.** Bucket lookups still show that someone at an address checked *some* video in a
+bucket, at a time. A static copy on object storage behind a CDN (the mirror layout above, which
+already carries the buckets) would keep reads working when the app server is down and move this
+record to the CDN's logs. It needs hosting and isn't deployed yet.
 
 ## 5. Phased milestones
 

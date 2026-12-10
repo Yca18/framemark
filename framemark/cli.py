@@ -1008,16 +1008,20 @@ def _lookup_by_tag(input_path: Path, public_key: CreatorPublicKey | None,
 
     _require_ffmpeg()
     tag, frames = sample_video(input_path)
+    # How much of each bucket the lookup reveals: from the local copy of the log (#26).
+    chars = (cr.lookup_chars(_TRUST_REGISTRY[0], _TRUST_REGISTRY[1], _TRUST_REGISTRY[2],
+                             offline=bool(_TRUST_OPTIONS.get("offline")))
+             if _TRUST_REGISTRY and public_key is None else 4)
     if tag is None:
         # No tag (a vertical crop, or the tag didn't survive): the registry's frame index.
         m, source = lookup_by_frames(input_path, sources, http_get=cr._http_get, key_ok=key_ok,
-                                     cache_dir=cr.manifest_cache_dir())
+                                     cache_dir=cr.manifest_cache_dir(), chars=chars)
         if m is not None:
             click.echo(f"Manifest       : found by its frames in the frame index of {source} "
                        f"({m.creator_id} / {m.video_id}); verified locally like any other")
         return m
     m, source, _ = lookup_manifest(input_path, sources, http_get=cr._http_get, key_ok=key_ok,
-                                   cache_dir=cr.manifest_cache_dir(), samples=(tag, frames))
+                                   cache_dir=cr.manifest_cache_dir(), samples=(tag, frames), chars=chars)
     if m is None:
         click.secho(f"FAIL  — no manifest found for video tag {tag_hex(tag)} that is signed by a trusted key "
                     f"and matches these frames (looked in: {', '.join(sources) or 'cache only'}).",
