@@ -44,24 +44,6 @@ signs its uploads; this one isn't signed", or "Re-upload: signed by X, posted by
 to prove the channel link, and wording that doesn't accuse a creator over their own late
 uploads.
 
-### 24. Derivative works and vertical crops *(in progress)*
-
-A centre-cropped 9:16 copy of a landscape video used to fail every frame, and that's how most
-landscape video is re-posted.
-
-- **Crops at signing time** *(done in the Python package)*: `framemark sign` writes manifest
-  format 4 by default for landscape and square sources from 720p, which also signs a centre crop
-  window per frame; verifiers slide it across a narrower frame and report any 9:16 or 1:1 crop
-  containing it as "CROPPED" in amber, and find a crop's manifest from its pixels through the
-  registry's frame index (docs/verification-markers.md, "Vertical and square crops"). Next: the
-  same in the browser extension.
-- **Signed "derived from"** *(done in the Python package)*: `framemark sign --derived-from
-  SOURCE` signs a `framemark-derived/1` record naming the source video's tag and seal hash and
-  which frames came from it; verifiers compare the two manifests and show "Signed by Y" with
-  "Clip of X's video" as a neutral note, or amber when the clip is edited or the claim doesn't
-  match (docs/trust-registry.md §4.17). Next: the same in the browser extension, and matching
-  portrait crops of a landscape source.
-
 ### 25. Key custody: hardware-backed keys and recovery *(proposed)*
 
 A creator's key is a `.pem` file: one stolen file signs as them, one lost file locks them out.
@@ -121,9 +103,8 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
 - **P5. Provenance claim** *(format decision)*: an optional signed `source` field (IPTC
   `digitalSourceType`: captured, edited, generated), shown as "creator's claim" unless the
   device attests it.
-- **P7 phase 2. Crop-tolerant fingerprint**: the position-free frame index (trust-registry
-  §4.15) finds trimmed copies and centred crops; open: overlays, mirrored copies, and crops far
-  off centre or zoomed.
+- **P7, what's left after phase 2**: fingerprints for overlaid and mirrored copies, and crops far
+  off centre or zoomed. Phase 2, the position-free frame index, is done.
 - **P8 (a) and (b). Device provenance**: read C2PA records from capture devices ("Captured on
   <device>"), and a `device:` identity whose key is proved by Android Key Attestation or Apple
   App Attest ("captured on an attested device, publisher anonymous").
@@ -154,6 +135,16 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
 - **#21** Faster signing: matrix DCT, frame-parallel signing (`--workers`), a leaner embed,
   and `--preset` / `--encoder`. 1080p30 signs in about real time on an M3 Max. Still open:
   faster pHash and tile hashes, as exact reimplementations.
+- **#24** Vertical crops and derivative works. `framemark sign` writes manifest format 4 by
+  default for landscape and square sources from 720p, which signs a centre crop window per
+  frame; a 9:16 or 1:1 crop verifies as "CROPPED" in amber, in the CLI, SDK, players and browser
+  extension, and its manifest is found from its pixels through the registry's frame index when
+  no tag survives (docs/verification-markers.md, "Vertical and square crops"). `framemark sign
+  --derived-from SOURCE` signs a `framemark-derived/1` record, and verifiers show "Clip of X's
+  video" as a neutral note, or amber when the frames don't match the claim (trust-registry
+  §4.17). Still open: declaring a portrait crop of a landscape source as derived.
+- **P7 phase 2** A position-free frame index (§4.15) finds trimmed copies, clips of longer
+  videos re-signed by someone else, and centred crops.
 - **P1** "Signed by X", never "Verified". **P2** Lookalike-name warnings. **P3** Foreign
   framemark marks are reported. **P6** Letterbox and pillarbox bars are removed before
   verifying. **P7 phase 1** The "first signed by" index (§4.15). **P8b** Manifests served by

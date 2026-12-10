@@ -309,7 +309,8 @@ to the creator named, whose identity was proved and current when the video was a
 
 - **Re-signing.** Anyone can sign a copy of someone else's video under their own name. The
   signature then correctly names the re-signer. "First signed by X on <date>" (in amber) flags
-  footage anchored earlier by someone else, but crops and rescales defeat that match today.
+  footage anchored earlier by someone else, including a clip cut from a longer video, but a
+  cropped re-sign still defeats that match.
   An honest re-publisher signs with `--derived-from` instead, and viewers see "Clip of X's
   video" next to their name.
 - **Unverified signers.** Without the registry or a `--key`, a video can only be checked

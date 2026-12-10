@@ -77,9 +77,10 @@ flowchart LR
 - The wording is "Signed by X", never "Verified", so a re-signed copy honestly names its re-signer.
 - The verifier warns about lookalike names at verify time (for example, `a1ice.test` against `alice.test`), using UTS #39 confusables.
 - The verifier reports a second, foreign framemark mark in the picture, and each signer's badge follows a key-dependent path, so two badges never sit on top of each other.
-- A "First signed by" index of anchored manifests flags a re-encoded re-sign of an earlier video. It is queried with k-anonymous prefixes for privacy.
+- A "First signed by" index of anchored manifests flags a re-encoded re-sign of an earlier video. It is queried with k-anonymous prefixes for privacy. A position-free frame index also catches a clip cut from a longer video and re-signed (P7 phase 2).
+- An honest re-publisher can sign a "derived from" record instead, naming the source video; viewers then see "Clip of X's video" next to the re-publisher's name, or amber if the frames don't match the claim (#24).
 
-The open limit: crops and rescales defeat the "first signed by" match. A 24-pixel crop moved the median hash distance from 2 bits to 52, against a threshold of 12. A crop-tolerant fingerprint is planned research (roadmap P7 phase 2).
+The open limit: a cropped, mirrored or heavily overlaid re-sign still defeats the "first signed by" match. A 24-pixel crop moved the median hash distance from 2 bits to 52, against a threshold of 12.
 
 **Bad actors with valid identities.** A registered creator can sign a deepfake, and framemark will correctly report who signed it. What cryptography adds is accountability: the signer cannot later deny it. Proposed, not yet built: signed provenance claims (captured, edited or generated, using IPTC terms that map to C2PA), public `flag` records with due process, rate limits, and a 30-day probation label for new identities (roadmap P4, P5). These are policy decisions still open to the owner.
 
@@ -99,7 +100,7 @@ The open limit: crops and rescales defeat the "first signed by" match. A 24-pixe
 **It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (on the project [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md)).
 
 1. **An unsigned video proves nothing.** An impersonation or deepfake of a creator is simply not signed, and an unsigned video is shown as neutral. framemark protects a creator only when viewers expect that creator's videos to be signed and notice when one isn't. Proposed: a signed "this channel signs all its uploads" policy, so a verifier can flag an unsigned upload on that channel, or a copy signed by someone other than the channel's owner (#23).
-2. **Most edited video no longer verifies.** Trims and overlays are handled, but a vertical centre crop of a landscape video, the usual way video is re-posted to TikTok or Reels, fails on every frame. Split screens, picture-in-picture, reaction videos and compilations fail or show amber. Proposed: signing hashes of the standard vertical and square crops, a signed "derived from" link for clips and edits, and a crop-tolerant fingerprint (#24, P7).
+2. **Edited video verifies only in part.** Trims, overlays and vertical or square centre crops (the usual way landscape video is re-posted to TikTok or Reels) are handled: a crop of a video signed at 720p or more shows amber "cropped", and can be found from its pixels with no tag left (#24). Crops well off centre or zoomed, mirrored copies, split screens and picture-in-picture still fail. Clips, reactions and compilations verify as their re-publisher's own work, and name their source only if the re-publisher signs a "derived from" record.
 3. **Verification doesn't happen where most people watch.** Most social video is watched in phone apps, which a third party can't inspect. The browser extension covers desktop browsers, and not DRM-protected players. Until a platform or operating system verifies, checking is something a viewer has to choose to do (P9, #20).
 4. **It shows who published, not who captured.** Signing happens after editing, on the creator's computer. Nothing ties the pixels to a camera or a moment of capture. Proposed: reading C2PA records from capture devices, and device-attested keys (P8).
 5. **An identity is only as strong as its proof and its key.** A domain proof shows control of the domain's DNS, not who a person or organisation is. The registry makes a brief or partial takeover harder to use: a DNS proof counts only when the domain's own nameservers and public resolvers agree, a new identity is labelled "new" until the registry re-checks it about a day later, and a subdomain of a registered domain is labelled as a separate identity and reported to that domain's owner. Still, the proof is checked by the registry alone, and nobody else can repeat it afterwards (#28). A creator's signing key is a file: if it is stolen, someone can sign as them until they revoke it, and if it is lost, they cannot sign. Proposed: keys held in the operating system's keychain or hardware, a recovery key, and a key per device (#25).
@@ -141,7 +142,7 @@ All figures come from the repository's benchmarks on the public-domain Apollo 11
 | Instagram-like 1080-wide, 2 Mbit/s | 150/150 frames | 150/150 | 150/150 | `scripts/experiment_social_reencode.sh`, `docs/threat-model-adoption.md` §4 |
 | Screen recording cropped to the video, scaled to 360p | 150/150 | 150/150 | 150/150 | same |
 | TikTok-like 9:16 letterbox | 0/150 before bar removal; 150/150 with bars removed. Bar removal is now built into the verifier | same | same | same; `framemark/bars.py` |
-| Centre-crop "fill" to 9:16 | 0/150 (open problem) | 0/150 | 0/150 | same |
+| Centre-crop "fill" to 9:16 | 0/150 with format 3. Format 4 (the default from 720p) signs the crop window: 100% of frames at 1080×1920, 720×1280 and 360×640 verify as "cropped" (amber), and 100% at up to 3% off centre | same | same | `scripts/bench_crops.py`, `docs/bench/crops.md` (4 clips × 300 frames) |
 | Portrait 1080×1920 phone clip: TikTok-like 2 Mbit/s, HEVC CRF 28, 360×640 and 240×426 | 300/300 in each (tag read on 14–100% of frames; the rest aligned by pHash) | 300/300, tag on every frame | not run | `scripts/experiment_portrait.sh`, `docs/threat-model-adoption.md` §4 |
 
 The frame-embedded styles (`qr`, `chromawave`, `pixelcode`) fail most platform renditions, so social video uses the segment styles, with `dctmark` as the default.
@@ -203,8 +204,8 @@ Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROAD
 | Domain and platform sign-in identities, freshness reminders, revocation, disputes, 72-hour takeover time-lock | Abuse policy: flag records, probation, rate limits (P4, proposed) |
 | Lookalike warnings (UTS #39), "Signed by" wording, foreign-mark detection | Provenance claims captured / edited / generated (P5, proposed) |
 | Anchoring by default, hosted-signing anchoring, offline proof bundles in the MP4 | Read device C2PA; device-attested keys (P8) |
-| Manifest store by video tag; "First signed by" index (phase 1) | Crop-tolerant fingerprint (P7 phase 2, research) |
-| Letterbox and pillarbox removal; C2PA record on signing; manifests in mirrors, abuse-case tests for every audited trust path (#17, #19) | Vertical crops and derivative works (#24, proposed) |
+| Manifest store by video tag; "First signed by" index; position-free frame index for trimmed clips and centred crops (P7) | Fingerprints that survive mirroring, zoom and off-centre crops (P7, research) |
+| Letterbox and pillarbox removal; vertical and square crops (format 4) and signed "derived from" records (#24); C2PA record on signing; manifests in mirrors, abuse-case tests for every audited trust path (#17, #19) | Declaring a portrait crop as derived from a landscape source (#24 follow-up) |
 | Ed25519 signatures throughout (section 6) | Post-quantum ML-DSA signatures alongside Ed25519, planned for 2027, before NIST deprecates EdDSA after 2030 (#28) |
 
 ## References
