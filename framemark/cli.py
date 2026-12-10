@@ -16,6 +16,7 @@ from .keys import CreatorKey, CreatorPublicKey
 from .manifest import VideoManifest
 from .qr import decode_qr_payload, extract_qr_region, make_seal_frame, overlay_qr_on_frame
 from .sdk import _decode_payload
+from .derived import KINDS as DERIVED_KINDS
 from .segment_sign import ENCODERS, X264_PRESETS
 from .segments import (
     SegmentManifest, compute_phash, compute_tile_hashes, embed_in_mp4,
@@ -221,6 +222,14 @@ def well_known(domain: str, key: str, output: str | None) -> None:
               help="Also embed a C2PA (Content Credentials) record in the output MP4, signed with "
                    "this key (C2PA tools show the signer as untrusted). On by default when the "
                    "framemark[c2pa] extra is installed.")
+@click.option("--derived-from", "derived_from", multiple=True, metavar="SOURCE",
+              help="Segment styles: this video is cut or edited from SOURCE, a signed video by someone "
+                   "else (or you): its segment manifest (.segments.json), the signed video itself, or "
+                   "TAG:SEAL_HASH to fetch it from the registry. Signs a 'derived from' record naming "
+                   "it, with the matching frames found automatically, so verifiers show \"Clip of "
+                   "X's video\". Repeat for several sources.")
+@click.option("--derived-kind", type=click.Choice(DERIVED_KINDS), default="clip", show_default=True,
+              help="With --derived-from: what this video is, as verifiers will word it.")
 def sign(
     input_video: str,
     key: str,
@@ -242,6 +251,8 @@ def sign(
     registry: str | None,
     publish: bool | None,
     c2pa_record: bool | None,
+    derived_from: tuple[str, ...],
+    derived_kind: str,
 ) -> None:
     """Sign every frame of INPUT_VIDEO with a creator private key.
 
@@ -275,6 +286,9 @@ def sign(
         raise click.UsageError('--c2pa needs the C2PA extra: pipx install "framemark[c2pa]".')
     if c2pa_record is None:
         c2pa_record = c2pa_export.available() and not no_overlay
+    if derived_from and style not in SEGMENT_STYLES:
+        raise click.UsageError(f"--derived-from needs a segment style ({', '.join(SEGMENT_STYLES)}), "
+                               f"not {style}.")
     _require_ffmpeg()
 
     input_path = Path(input_video)
@@ -319,9 +333,10 @@ def sign(
         click.secho(CHROMAWAVE_DEPRECATION, fg="yellow", err=True)
 
     if style in SEGMENT_STYLES:
+        sources = [_derived_source(s, registry) for s in derived_from]
         seg_manifest = _sign_segments(input_path, output_path, manifest_path, creator_key, creator_id,
                                       video_id, style, segment_frames, info, no_overlay, workers,
-                                      encoder, preset, crops)
+                                      encoder, preset, crops, sources, derived_kind)
         if anchor:
             _anchor_seal(registry, creator_id, creator_key, seg_manifest,  # type: ignore[arg-type]
                          manifest_path, key, password,
@@ -535,21 +550,69 @@ FOREIGN_LINE = "! This video also carries another framemark signature ({n} frame
                "another video or signer, e.g. a re-signed copy)."
 
 
+def _derived_source(text: str, registry: str | None) -> SegmentManifest:
+    """A ``--derived-from`` source: a manifest file, a signed video, or TAG:SEAL_HASH fetched from
+    the registry (its signatures are checked when signing; its key when verifying)."""
+    import re as _re
+
+    from .segments import extract_from_mp4
+
+    path = Path(text)
+    if path.is_file():
+        try:
+            if path.suffix == ".json":
+                return SegmentManifest.load(path)
+            m = find_manifest(path) or extract_from_mp4(path)
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            raise click.BadParameter(f"{text}: not a segment manifest ({exc})", param_hint="--derived-from")
+        if m is None:
+            raise click.BadParameter(f"{text}: no segment manifest next to or inside this video",
+                                     param_hint="--derived-from")
+        return m
+    ref = _re.fullmatch(r"([0-9a-f]{4}):([0-9a-f]{64})", text.lower())
+    if ref is None:
+        raise click.BadParameter(f"{text}: not a file, and not TAG:SEAL_HASH", param_hint="--derived-from")
+    if not registry:
+        raise click.BadParameter("TAG:SEAL_HASH needs a registry (--registry URL)", param_hint="--derived-from")
+    from .cli_registry import _http_get
+    from .derived import fetcher
+    m = fetcher([registry], http_get=_http_get)(int(ref.group(1), 16), ref.group(2))
+    if m is None:
+        raise click.BadParameter(f"{text}: {registry} has no manifest with that tag and seal hash",
+                                 param_hint="--derived-from")
+    return m
+
+
 def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_key: CreatorKey,
                    creator_id: str, video_id: str, style: str, segment_frames: int,
                    info: dict, no_overlay: bool, workers: int = 1, encoder: str = "libx264",
-                   preset: str = "medium", crops: bool | None = None) -> SegmentManifest:
+                   preset: str = "medium", crops: bool | None = None,
+                   derived_from: list[SegmentManifest] | None = None,
+                   derived_kind: str = "clip") -> SegmentManifest:
     """Sign in a segment style (``segment_sign.sign_segment_video``, shared with hosted signing)
     and write the sidecar next to the video."""
     from .segment_sign import sign_segment_video
 
-    with click.progressbar(length=info["frame_count"], label="Signing", width=50) as bar:
-        manifest = sign_segment_video(
-            input_path, None if no_overlay else output_path, creator_key, creator_id, video_id, style,
-            width=info["width"], height=info["height"], fps=info["fps"], has_audio=info["has_audio"],
-            segment_frames=segment_frames, progress=bar.update, workers=workers,
-            encoder=encoder, preset=preset, crops=crops)
+    try:
+        with click.progressbar(length=info["frame_count"], label="Signing", width=50) as bar:
+            manifest = sign_segment_video(
+                input_path, None if no_overlay else output_path, creator_key, creator_id, video_id, style,
+                width=info["width"], height=info["height"], fps=info["fps"], has_audio=info["has_audio"],
+                segment_frames=segment_frames, progress=bar.update, workers=workers,
+                encoder=encoder, preset=preset, crops=crops, derived_from=derived_from or (),
+                derived_kind=derived_kind)
+    except ValueError as exc:
+        if derived_from:
+            raise click.ClickException(f"Not signed: {exc}. Check --derived-from.")
+        raise
     manifest.save(sidecar)
+    if manifest.derived is not None:
+        from .derived import DerivedRecord
+        rec = DerivedRecord.from_dict(manifest.derived)
+        for src, ref in zip(derived_from or [], rec.sources):
+            spans = ", ".join(f"frames {r.derived[0]}-{r.derived[1]} ← {r.source[0]}-{r.source[1]}"
+                              for r in ref.ranges)
+            click.echo(f"Derived from : {rec.kind} of {src.creator_id}'s {src.video_id}, {spans}")
     if not no_overlay:
         click.echo(f"\nSigned {manifest.total_frames} frames in {len(manifest.segments)} segments.")
         click.echo(f"Signed video : {output_path}  (manifest also in MP4 metadata)")
@@ -557,8 +620,64 @@ def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_k
     return manifest
 
 
+class _DerivedSources:
+    """Where ``verify`` finds the source of a "derived from" record and how it checks the
+    source's key: ``--source-manifest`` files, then the manifest mirror and registry; a key from
+    ``--source-key``, else the registry's verdict (trusted or noted)."""
+
+    def __init__(self, manifest_mirror: str | None = None, manifests: tuple[str, ...] = (),
+                 keys: tuple[str, ...] = ()) -> None:
+        self.mirror = manifest_mirror
+        self.manifests = [SegmentManifest.load(p) for p in manifests]
+        self.keys = {CreatorPublicKey.load(p).to_base64() for p in keys}
+
+    def check(self, manifest: SegmentManifest):
+        from . import cli_registry as cr
+        from .derived import check, fetcher
+
+        if manifest.derived is None:
+            return None
+        sources = [s for s in (self.mirror, _TRUST_REGISTRY[0] if _TRUST_REGISTRY else None)
+                   if s and not s.startswith("offline:")]
+        if _TRUST_OPTIONS.get("offline"):
+            sources = [s for s in sources if s == self.mirror]
+
+        def key_ok(m: SegmentManifest) -> bool:
+            if m.public_key_b64 in self.keys:
+                return True
+            if _TRUST_REGISTRY is None:
+                return False
+            url, log_key, is_mirror = _TRUST_REGISTRY
+            level, _ = cr.registry_verdict(url, log_key, m.creator_id, m.public_key_b64, m,
+                                           mirror=is_mirror, bundles=_TRUST_OPTIONS.get("bundles", ()),
+                                           offline=_TRUST_OPTIONS.get("offline", False))
+            return level in ("trusted", "noted")
+
+        return check(manifest, fetch=fetcher(sources, http_get=cr._http_get, local=self.manifests),
+                     key_ok=key_ok)
+
+
+def _report_derived(manifest: SegmentManifest, sources: "_DerivedSources | None", verbose: bool) -> None:
+    """Print the video's "derived from" note: plain for a matching or unchecked claim (D9), amber
+    for an edited clip or a false claim (D10).  Never changes the exit code.  A source the video
+    checkably declares replaces its "first signed by" notice."""
+    found = (sources or _DerivedSources()).check(manifest)
+    if found is None:
+        return
+    line = f"Derived from   : {found.label()}"
+    if found.amber:
+        click.secho(line, fg="yellow", bold=True)
+    else:
+        click.echo(line)
+    if verbose:
+        for e in found.errors:
+            click.echo(f"  derived: {e}")
+    _TRUST_OPTIONS["declared"] = {s.creator_id for s in found.sources if found.declares(s.creator_id)}
+
+
 def _verify_segments(input_path: Path, manifest: SegmentManifest,
-                     public_key: CreatorPublicKey | None, verbose: bool) -> None:
+                     public_key: CreatorPublicKey | None, verbose: bool,
+                     derived_sources: "_DerivedSources | None" = None) -> None:
     click.echo(f"Verifying video: {input_path.name} against segment manifest "
                f"({manifest.total_frames} frames, {len(manifest.segments)} segments)")
     check = manifest.verify(public_key)
@@ -567,6 +686,7 @@ def _verify_segments(input_path: Path, manifest: SegmentManifest,
             click.echo(f"  manifest: {e}")
         click.echo(click.style("\nFAIL — segment manifest does not verify.", fg="red", bold=True))
         sys.exit(1)
+    _report_derived(manifest, derived_sources, verbose)
     if public_key is None:
         click.echo(f"  Key taken from manifest: {manifest.creator_id} "
                    "(check it against the creator's registered key)")
@@ -651,6 +771,12 @@ def _verify_segments(input_path: Path, manifest: SegmentManifest,
               help="With no sidecar or metadata manifest, fetch candidates by the in-picture video tag "
                    "from this URL or directory before the registry. Fetched manifests are verified "
                    "like any other; the host is never trusted.")
+@click.option("--source-manifest", "source_manifests", multiple=True, type=click.Path(exists=True),
+              help="A video with a 'derived from' record (\"Clip of X's video\"): the source's segment "
+                   "manifest, used before fetching it from the manifest mirror or registry. Repeatable.")
+@click.option("--source-key", "source_keys", multiple=True, type=click.Path(exists=True),
+              help="A public key PEM you trust for a source video's creator, as --key is for this "
+                   "video's. Without it (or the registry) the claim is shown as not checked. Repeatable.")
 def verify(
     input: str,
     key: str | None,
@@ -664,6 +790,8 @@ def verify(
     offline: bool,
     registry_mirror: str | None,
     manifest_mirror: str | None,
+    source_manifests: tuple[str, ...],
+    source_keys: tuple[str, ...],
 ) -> None:
     """Verify frame signatures in INPUT (video file or manifest JSON).
 
@@ -717,7 +845,8 @@ def verify(
         _report_c2pa(Path(input), seg)
     if seg is not None:
         _require_ffmpeg()
-        _verify_segments(Path(input), seg, public_key, verbose)
+        _verify_segments(Path(input), seg, public_key, verbose,
+                         derived_sources=_DerivedSources(manifest_mirror, source_manifests, source_keys))
         return
 
     if manifest:

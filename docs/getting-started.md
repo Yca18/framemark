@@ -346,6 +346,16 @@ exit code.
 "First signed by X on <date>" in amber means the same footage was anchored earlier by
 another creator. That's evidence of an earlier signature, not proof of who made it.
 
+"Clip of X's video" next to "Signed by Y" means Y signed a clip and declared X's video as its
+source, and the clip's frames match X's signed ones. It's a note, not an endorsement: X didn't
+approve the clip. In amber, "Claims to use X's video; the frames don't match it" means the
+declaration is false (Y's signature still holds). To publish your own clip of someone's signed
+video this way:
+
+```bash
+framemark sign clip.mp4 --key me.pem --creator-id me.example --derived-from their_video.segments.json
+```
+
 ## 8. Rotate, revoke, and what happens to old videos
 
 **Rotate** to replace your key (for example, once a year):

@@ -34,6 +34,7 @@ _COLORS = {
     "overlaid":   (8, 179, 234),     # amber: matches except where something is drawn over it (v3 tiles)
     "cropped":    (8, 179, 234),     # amber: a vertical or square crop of the signed video (v4)
     "foreign":    (8, 179, 234),     # amber: signed, but also carries another framemark signature
+    "claim":      (8, 179, 234),     # amber: signed, but its "derived from" claim is false or edited
     "invalid":    (68, 68, 239),
     "unsigned":   (130, 130, 130),
 }
@@ -42,17 +43,19 @@ _BG = (24, 24, 24)
 
 @dataclass
 class Status:
-    state: str = "pending"           # verified | noted | lookalike | unchecked | foreign | pending | warning | invalid | unsigned
+    state: str = "pending"           # verified | noted | lookalike | unchecked | foreign | claim | pending | warning | invalid | unsigned
     creator: str | None = None
     detail: str = ""                 # short free text, e.g. "frame 120 · tag" or "seal OK"
     identity: str | None = None      # e.g. "Example News (registry) · domain verified" / "key mismatch"
     foreign: bool = False            # frames carry another framemark signature (re-signed copy)
+    derived: str | None = None       # "derived from" note, e.g. "Clip of X's video" (framemark.derived)
 
     @classmethod
     def from_counts(cls, *, checked: int, invalid: int, unread: int, creator: str | None,
                     seal_valid: bool | None = None, identity: str | None = None,
                     detail: str = "", identity_severity: str | None = None,
-                    partial: int = 0, foreign: bool = False, cropped: int = 0) -> "Status":
+                    partial: int = 0, foreign: bool = False, cropped: int = 0,
+                    derived: str | None = None, derived_amber: bool = False) -> "Status":
         """Summarise running counters into one state.
 
         * any invalid frame or a failed seal → invalid (sticky)
@@ -73,6 +76,10 @@ class Status:
           identity warning still wins
         * any *cropped* frame (segment format v4: a vertical or square crop of the signed
           picture) caps it at cropped, amber, ahead of overlaid; an identity warning still wins
+        * ``derived``: the video's "derived from" note (``identity.derived_note``), added to the
+          text.  A matching claim leaves the state alone (D9: a neutral note, never extra green);
+          with ``derived_amber`` (an edited clip, a false claim) a verified video shows as claim,
+          amber, never red (D10)
         """
         if invalid or seal_valid is False or identity_severity == "invalid":
             state = "invalid"
@@ -98,7 +105,9 @@ class Status:
             state = "overlaid"
         if state == "verified" and foreign:
             state = "foreign"
-        return cls(state, creator, detail, identity, foreign)
+        if state == "verified" and derived and derived_amber:
+            state = "claim"
+        return cls(state, creator, detail, identity, foreign, derived)
 
     def text(self) -> str:
         """Status bar text.  A signature proves who published the frames, not that they are true,
@@ -110,6 +119,7 @@ class Status:
             "noted":     f"~ {signed}, identity verified at signing",
             "lookalike": f"! {signed}",
             "foreign":   f"! {signed}",
+            "claim":     f"! {signed}",
             "unchecked": "? Signer not checked",
             "overlaid":  f"~ {signed}, except where something is drawn over it",
             "cropped":   f"~ {signed}, cropped: only the part shown was checked",
@@ -120,10 +130,12 @@ class Status:
         }[self.state]
         parts = [head]
         if self.creator and self.state not in ("verified", "noted", "lookalike", "foreign", "overlaid",
-                                                    "cropped"):
+                                                    "cropped", "claim"):
             parts.append(self.creator)
         if self.foreign:
             parts.append("also carries another framemark signature")
+        if self.derived:
+            parts.append(self.derived)
         if self.identity:
             parts.append(self.identity)
         if self.detail:

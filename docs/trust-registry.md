@@ -1608,6 +1608,81 @@ it, `GET /v1/manifests/<tag>`, comes only after one tag was read on 3 frames
 learns a 16-bit tag only for signed videos the user plays, and never anything for unsigned ones.
 Key checks still use the local log copy.
 
+### 4.17 "Derived from": signed clips of other videos (implemented; roadmap #24)
+
+**Problem.** Y publishes a clip, crop, reaction or compilation of X's signed footage and signs
+it with Y's own key. Y's signature is genuine, but viewers can't tell the footage is X's, and
+"first signed by" (§4.15) makes an honest clip look like a re-signed copy.
+
+**Record.** `framemark-derived/1` (`framemark/derived.py`), signed with the key of Y's manifest:
+
+```json
+{
+  "format": "framemark-derived/1",
+  "derived": {"creator_id": "Y", "video_id": "…", "seal_hash": "<Y's manifest seal hash>"},
+  "sources": [{
+    "creator_id": "X", "video_tag": "abcd", "seal_hash": "<X's manifest seal hash>",
+    "ranges": [{"derived": [0, 299], "source": [1200, 1499]}]
+  }],
+  "kind": "clip",
+  "signature": "<hex Ed25519 over 'framemark-derived/1\0' + canonical_json(record without signature)>"
+}
+```
+
+- `kind` is one of `clip`, `crop`, `edit`, `compilation`, `reaction`: wording only.
+- Ranges are inclusive frame numbers, the same length on both sides (the clip keeps the
+  source's frame rate). At most 16 sources and 512 ranges a source.
+- The signature covers every field of the dict as read, so fields a later writer adds are
+  covered without this reader knowing them. The pre-image is domain-separated from manifests,
+  seals and registry records.
+- **Binding.** The record names Y's creator id, video id and seal hash, and only the key of
+  Y's manifest verifies it, so it can't be moved to another video.
+- **Where it travels.** Inside Y's segment manifest JSON, as the top-level field `derived`,
+  outside everything the manifest signs: the seal hash, the anchor and what older readers
+  parse don't change, and the record goes wherever the manifest goes (sidecar, MP4 metadata,
+  the manifest store §4.14). It is not anchored separately: Y's manifest is, and the record is
+  bound to it. The manifest store checks the record before storing a manifest that carries one.
+
+**Producing it.** `framemark sign --derived-from SOURCE [--derived-kind clip]`, where SOURCE is
+X's manifest, X's signed video, or `TAG:SEAL_HASH` fetched from the registry (SDK:
+`sign_segment_video(derived_from=[manifest])`). The ranges are found by matching Y's signed
+full-frame hashes to X's (`derived.find_ranges`: the frame after the last match first, else all
+of X's; runs of at least 15 frames, gaps of up to 5 absorbed). Signing refuses a source that
+doesn't verify or that none of Y's frames match.
+
+**Verifying it** (`derived.check`; the SDK's `VerifyResult.derived`, `framemark verify`, the
+player and viewer through the registry check, the registry's `/v1/verify`, the extension):
+
+1. Y's video verifies as usual. The record must verify against Y's manifest; if it doesn't,
+   it is `invalid`.
+2. X's manifest is found by tag and seal hash: `--source-manifest` or the SDK's
+   `source_manifests` first, then the manifest mirror and the registry (§4.14). It must have
+   the named seal hash and creator, verify, and pass the same key check as any signer:
+   trusted or noted in the registry, or a key the verifier holds (`--source-key`).
+3. Y's signed hashes for each claimed range are compared with X's: at least 80 % of the
+   frames must match by full-frame pHash (`match`), or at least by tiles (`edited`,
+   something drawn over the edges); otherwise `mismatch`. Manifests, not pixels: step 1 already
+   tied Y's hashes to the pixels.
+
+| Status | Shown | Level |
+|---|---|---|
+| `match` | "Signed by Y" + "Clip of X's video" | neutral note (D9): never extra green |
+| `edited` | "Signed by Y" + amber "Edited clip of X's video" | noted (amber) |
+| `mismatch` | "Signed by Y" + amber "Claims to use X's video; the frames don't match it" | noted (amber), never red (D10) |
+| `unchecked` | "Signed by Y" + "Says it uses X's video (not checked)" | neutral note |
+| `invalid` | "Signed by Y" + amber "Carries a "derived from" record that doesn't verify" | noted (amber) |
+
+None of them changes Y's trust status or the exit code: the CLI prints amber lines but exits as
+it would without the record. A source the video checkably declares (`match` or `edited`) replaces
+the "first signed by" notice naming that source's creator; an undeclared earlier signer still
+gets it. X objecting goes through the dispute process (§4.3); X approving a clip would be a
+separate, later record signed by X.
+
+**Limits.** The comparison needs comparable hashes. A portrait crop of a landscape source can't
+be declared yet: Y's manifest has no window hashes to compare with X's crop windows, so
+`--derived-from` finds no matching frames and refuses. Clips at another frame rate can't
+either.
+
 ## 5. Phased milestones
 
 **Phase 1 — verifiable registry (this change)**
