@@ -93,7 +93,11 @@ def _offline_get(url: str) -> tuple[int, bytes]:
     raise OSError("offline: not contacting the registry")
 
 
-def _client(registry: str, log_key: str | None, mirror: bool = False, *, offline: bool = False) -> RegistryClient:
+def _client(registry: str, log_key: str | None, mirror: bool = False, *, offline: bool = False,
+            local_log: bool = False) -> RegistryClient:
+    """``local_log``: answer key checks from a verified local copy of the log (#26), for
+    *verifying* videos.  Writes (rotate, revoke, ...) and ``lookup`` read the registry itself:
+    they need the latest entry, and they name a creator the user typed anyway."""
     if offline or mirror:
         if not log_key:
             raise click.UsageError("--offline and --registry-mirror need the registry's pinned log key "
@@ -120,8 +124,27 @@ def _client(registry: str, log_key: str | None, mirror: bool = False, *, offline
             f"FRAMEMARK_LOG_PUBLIC_KEY={log_key}", fg="yellow"), err=True)
     else:
         attesters = [a for a in os.environ.get("FRAMEMARK_TRUSTED_ATTESTERS", "").split(",") if a]
+    from . import local_log as _local
+    if local_log and _local.enabled():
+        # Key checks from a verified local copy of the log: verifying names no creator (#26).
+        return RegistryClient.with_local_log(registry, log_key, _local.default_cache_dir(registry),
+                                             http_get=_http_get, trusted_attesters=attesters,
+                                             cache_path=_home() / "registry-cache.json", clock=_now_ts)
     return RegistryClient(registry, log_key, http_get=_http_get, trusted_attesters=attesters,
                           cache_path=_home() / "registry-cache.json", clock=_now_ts)
+
+
+def lookup_chars(registry: str | None, log_key: str | None, mirror: bool = False, *,
+                 offline: bool = False) -> int:
+    """How many hex digits of a bucket content lookups send (``framemark.buckets``), from the
+    local log copy of ``registry``; the full bucket if there is none."""
+    from .buckets import FULL_CHARS
+    if not registry or offline:
+        return FULL_CHARS
+    try:
+        return _client(registry, log_key, mirror, offline=offline, local_log=True).lookup_chars()
+    except Exception:          # no key, no copy, unreachable: the full bucket, as before
+        return FULL_CHARS
 
 
 def registry_trust(registry: str, log_key: str | None, creator_id: str | None,
@@ -157,7 +180,7 @@ def registry_verdict(registry: str, log_key: str | None, creator_id: str | None,
     except RegistryError:
         return "untrusted", f"UNTRUSTED — '{creator_id}' is not a registry identity (unregistered_creator)"
     try:
-        client = _client(registry, log_key, mirror, offline=offline)
+        client = _client(registry, log_key, mirror, offline=offline, local_log=True)
     except OSError as exc:
         if unreachable_ok:
             return "unreachable", f"couldn't reach the registry {registry}: {exc}"

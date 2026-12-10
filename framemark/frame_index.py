@@ -119,12 +119,16 @@ def crop_query(strips: list[np.ndarray]) -> Query:
     return q
 
 
-def parse_rows(data: object) -> list[dict]:
+def parse_rows(data: object, *, buckets: "set[str] | None" = None, max_rows: int = MAX_ROWS) -> list[dict]:
     """Validate a ``GET /v1/fingerprints/frames`` answer.  Bad rows are dropped: a row can only
-    point at a manifest, which is then checked in full."""
+    point at a manifest, which is then checked in full.  With ``buckets``, only rows in them are
+    kept (a bucketed lookup, roadmap #26, gets every row under a shorter prefix), at most
+    ``max_rows`` of those."""
     out = []
     items = data.get("rows") if isinstance(data, dict) and data.get("format") == FORMAT else None
-    for r in (items if isinstance(items, list) else [])[:MAX_ROWS]:
+    for r in (items if isinstance(items, list) else []):
+        if len(out) >= max_rows:
+            break
         try:
             seal = str(r["seal_hash"]).lower()
             tag = int(r["video_tag"])
@@ -134,11 +138,20 @@ def parse_rows(data: object) -> list[dict]:
                     or len(bucket) != PREFIX_BITS // 4:
                 continue
             int(bucket, 16)
+            if buckets is not None and bucket not in buckets:
+                continue
             out.append({"seal_hash": seal, "video_tag": tag, "prefix": bucket, "frame": frame,
                         "creator_id": str(r.get("creator_id") or "")})
         except (KeyError, TypeError, ValueError):
             continue
     return out
+
+
+def lookup_params(query: "Query", chars: int = PREFIX_BITS // 4) -> list[tuple[str, str]]:
+    """The query string a frame lookup sends: the kind and its buckets cut to ``chars`` hex
+    digits (``framemark.buckets.lookup_chars``)."""
+    from .buckets import shorten
+    return [("kind", query.kind)] + [("prefix", p) for p in shorten(query.buckets, chars)]
 
 
 @dataclass

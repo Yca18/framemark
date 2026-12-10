@@ -51,12 +51,15 @@ Proposed: `framemark keygen` stores keys in the OS keychain (Secure Enclave, Win
 libsecret) by default; a recovery key registered at sign-up and kept offline; and per-device
 keys under one identity. Signing from a keychain key must stay byte-compatible.
 
-### 26. Registry availability and lookup privacy *(proposed)*
+### 26. Registry availability and lookup privacy *(in progress)*
 
-One registry serves every lookup. Proposed: serve manifests and checkpoints through static
-mirrors or a CDN, so reads don't depend on the app server; k-anonymous manifest lookups (send
-a tag prefix, filter locally), as the fingerprint index already does; and embed proof bundles
-by default, so most checks need no lookup at all.
+- **Lookup privacy** *(done)*: manifest, "first signed by" and frame index lookups send only as
+  many digits of a bucket as the store size allows (everything while the registry is small),
+  sized from the verifier's own verified copy of the log, and filter locally. The CLI, SDK and
+  players check keys against that copy, so verifying a video doesn't name its creator
+  (trust-registry §4.18). Proof bundles were already embedded by default.
+- **Availability** *(next)*: serve the static mirror layout, which already carries the
+  buckets, from object storage behind a CDN, as a built-in fallback for reads.
 
 ### 27. framemark as C2PA's durable binding *(proposed)*
 

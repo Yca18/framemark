@@ -25,6 +25,12 @@ Layout (``MIRROR_FORMAT``)::
     v1/manifests/<tag>        every signed segment manifest for the tag, in the registry's
                               list format (one page, "next": null), so manifest lookup reads
                               a mirror at the same path as the registry
+    v1/manifest-buckets/<p>   the same for every tag starting with hex prefix <p> (1-3
+                              digits), and v1/manifest-buckets/all for every tag: what a
+                              k-anonymous lookup asks for (framemark.buckets, roadmap #26)
+
+A mirror synced with ``manifests=False`` holds only the log: it is how a verifier keeps its own
+verified copy for key checks (:mod:`framemark.local_log`), without asking about each creator.
 
 Manifests are copied, not trusted: sync drops any whose signatures don't verify, and every
 reader re-verifies them (signatures, the key against the log, the frames), so a tampered
@@ -113,7 +119,8 @@ def _read_local(out: Path, log_key_b64: str) -> tuple[Checkpoint | None, list[di
 
 def sync_mirror(registry_url: str, out_dir: str | Path, log_public_key_b64: str, *,
                 origin: str | None = None, http_get: HttpGet | None = None,
-                clock: Callable[[], float] = time.time, page_limit: int = 1000) -> dict:
+                clock: Callable[[], float] = time.time, page_limit: int = 1000,
+                manifests: bool = True) -> dict:
     """Bring the mirror in ``out_dir`` up to the registry's latest head.  Returns
     ``{"tree_size", "previous_size", "new_entries", "witnessed_size"}``.  Raises MirrorError
     (fork, rollback, bad signature, entries that don't match the head) without writing."""
@@ -192,7 +199,7 @@ def sync_mirror(registry_url: str, out_dir: str | Path, log_public_key_b64: str,
         _write(out / _page_name(n), {"start": n * PAGE_SIZE, "entries": entries[n * PAGE_SIZE:(n + 1) * PAGE_SIZE]})
     if witnessed is not None:
         _write(out / "witnessed.json", witnessed.to_dict())
-    tags_synced = _sync_manifests(get, base, out)
+    tags_synced = _sync_manifests(get, base, out) if manifests else 0
     _write(out / "checkpoint.json", cp.to_dict())           # last: readers see a complete mirror
     _write(out / "mirror.json", {"format": MIRROR_FORMAT, "origin": cp.origin,
                                  "log_public_key_b64": log_public_key_b64, "page_size": PAGE_SIZE,
@@ -221,6 +228,7 @@ def _sync_manifests(get: HttpGet, base: str, out: Path) -> int:
         have = {}
     tags = listing.get("tags")
     synced = 0
+    changed: set[str] = set()
     for text, count in (tags.items() if isinstance(tags, dict) else []):
         tag = parse_tag(text) if isinstance(text, str) else None
         if tag is None or not isinstance(count, int) or have.get(text) == count:
@@ -241,8 +249,35 @@ def _sync_manifests(get: HttpGet, base: str, out: Path) -> int:
                                     "manifests": [kept[k] for k in sorted(kept)], "next": None})
         have[text] = count
         synced += 1
+        changed.add(text)
+    if changed or not (out / bucket_path_for("")).exists():
+        _write_buckets(out, have, changed)
     _write(index_path, {"format": MANIFEST_TAGS_FORMAT, "tags": have})
     return synced
+
+
+def bucket_path_for(prefix: str) -> str:
+    """Where the manifest bucket for a hex ``prefix`` (0-3 digits) sits in a mirror."""
+    from .manifest_lookup import bucket_path
+    return bucket_path(prefix).lstrip("/")
+
+
+def _write_buckets(out: Path, tags: dict[str, int], changed: set[str]) -> None:
+    """Rewrite the bucket files that contain a changed tag, from the per-tag files."""
+    from .manifest_lookup import LIST_FORMAT, parse_tag
+
+    def manifests_of(text: str) -> list[dict]:
+        try:
+            return json.loads((out / path_for(parse_tag(text))).read_text()).get("manifests", [])
+        except (OSError, ValueError, AttributeError, TypeError):
+            return []
+
+    prefixes = {""} | {t[:n] for t in changed for n in (1, 2, 3)}
+    for p in sorted(prefixes):
+        members = sorted(t for t in tags if t.startswith(p))
+        _write(out / bucket_path_for(p), {"format": LIST_FORMAT, "bucket": p,
+                                          "manifests": [m for t in members for m in manifests_of(t)],
+                                          "next": None})
 
 
 def path_for(tag: int) -> str:
@@ -321,11 +356,32 @@ class MirrorTransport:
                     self._seals.setdefault(h, []).append((i, j))
         self._loaded_at = self._clock()
 
+    def _similar(self, cid: str) -> list[str]:
+        # What the registry computes (registry_log.similar_creators), from the mirrored log.
+        from .registry import skeleton
+        sk = skeleton(cid)
+        return sorted(c for c in self._by_creator if c != cid and skeleton(c) == sk)
+
+    def _parents(self, cid: str) -> list[str]:
+        from .registry import creator_id_type
+        if creator_id_type(cid) != "domain":
+            return []
+        labels = cid.split(".")
+        return [c for c in (".".join(labels[i:]) for i in range(1, len(labels) - 1)) if c in self._by_creator]
+
     # -- the registry API, from the mirror ----------------------------------
 
-    def __call__(self, url: str) -> tuple[int, bytes]:
+    def ensure_loaded(self) -> None:
         if self._loaded_at is None or self._clock() - self._loaded_at > self._max_age:
             self.reload()
+
+    @property
+    def leaves(self) -> list[bytes]:
+        self.ensure_loaded()
+        return list(self._leaves)
+
+    def __call__(self, url: str) -> tuple[int, bytes]:
+        self.ensure_loaded()
         if not url.startswith(self.base_url):
             return 404, b""
         parts = urllib.parse.urlsplit(url[len(self.base_url):])
@@ -384,9 +440,11 @@ class MirrorTransport:
                 return 404, {"detail": "no such tree head on this mirror"}
             idxs = [i for i in self._by_creator.get(cid, []) if i < cp.tree_size]
             if not idxs:
-                return 404, {"detail": {"error": "not_registered", "creator_id": cid, "similar_creators": []}}
+                return 404, {"detail": {"error": "not_registered", "creator_id": cid,
+                                        "similar_creators": self._similar(cid)}}
             return 200, {"creator_id": cid, "checkpoint": cp.to_dict(), "state": None, "identity": None,
-                         "similar_creators": [], "entries": [self._proved(i, cp.tree_size) for i in idxs]}
+                         "similar_creators": self._similar(cid), "parent_identities": self._parents(cid),
+                         "entries": [self._proved(i, cp.tree_size) for i in idxs]}
         if path.startswith("/v1/registry/anchors/"):
             seal = path[len("/v1/registry/anchors/"):].lower()
             cid = q["creator_id"]
@@ -405,6 +463,15 @@ class MirrorTransport:
             return 200, {"seal_hash": seal, "creator_id": cid, "checkpoint": cp.to_dict(), "anchors": anchors,
                          "entries": [self._proved(i, cp.tree_size) for i in self._by_creator.get(cid, [])
                                      if i < cp.tree_size]}
+        if path.startswith("/v1/manifest-buckets/"):
+            from .manifest_lookup import parse_bucket
+            prefix = parse_bucket(path[len("/v1/manifest-buckets/"):])
+            if prefix is None:
+                return 422, {"detail": "bucket is 'all' or 1-3 lowercase hex digits."}
+            if "after" in q:
+                return 404, {"detail": "no further pages"}
+            data = self._fetch(bucket_path_for(prefix), optional=True)
+            return (200, data) if data is not None else (404, {"detail": "no manifests in this bucket"})
         if path.startswith("/v1/manifests/"):
             from .manifest_lookup import parse_tag
             tag = parse_tag(path[len("/v1/manifests/"):])

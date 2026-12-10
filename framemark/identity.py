@@ -262,7 +262,13 @@ def make_registry_resolver(url: str, log_key_b64: str | None = None, bundles=())
         print(f"! Trusting registry log key on first use; pin it with --log-key {log_key_b64}", file=sys.stderr)
     else:
         attesters = []
-    return RegistryResolver(RegistryClient(url, log_key_b64, trusted_attesters=attesters), bundles=bundles)
+    from . import local_log
+    if local_log.enabled():     # key checks from a verified local copy of the log (#26)
+        client = RegistryClient.with_local_log(url, log_key_b64, local_log.default_cache_dir(url),
+                                               trusted_attesters=attesters)
+    else:
+        client = RegistryClient(url, log_key_b64, trusted_attesters=attesters)
+    return RegistryResolver(client, bundles=bundles)
 
 
 def run_identity_check(check, creator_id: str, public_key: CreatorPublicKey, seal: object | None = None):
