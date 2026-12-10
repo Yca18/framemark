@@ -55,8 +55,12 @@ landscape video is re-posted.
   containing it as "CROPPED" in amber, and find a crop's manifest from its pixels through the
   registry's frame index (docs/verification-markers.md, "Vertical and square crops"). Next: the
   same in the browser extension.
-- **Signed "derived from":** a re-publisher signs their edit with a reference to the source's
-  tag and seal, and verifiers show "Clip of X's video, published by Y".
+- **Signed "derived from"** *(done in the Python package)*: `framemark sign --derived-from
+  SOURCE` signs a `framemark-derived/1` record naming the source video's tag and seal hash and
+  which frames came from it; verifiers compare the two manifests and show "Signed by Y" with
+  "Clip of X's video" as a neutral note, or amber when the clip is edited or the claim doesn't
+  match (docs/trust-registry.md §4.17). Next: the same in the browser extension, and matching
+  portrait crops of a landscape source.
 
 ### 25. Key custody: hardware-backed keys and recovery *(proposed)*
 

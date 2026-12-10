@@ -442,6 +442,10 @@ class SegmentManifest:
     source_height: int = 0
     crop_aspect: tuple[int, int] = CROP_ASPECT
     crop_inner_permille: int = CROP_INNER_PERMILLE
+    # A signed "derived from" record (``framemark.derived``, ``framemark-derived/1``) as JSON, or
+    # None.  Outside everything this manifest signs: it is signed on its own, with this
+    # manifest's key, and bound to its seal hash.  Readers that don't know it ignore it.
+    derived: dict | None = None
 
     @property
     def format(self) -> str:
@@ -650,6 +654,8 @@ class SegmentManifest:
         if self.source_width:
             d["crop"] = {"aspect": list(self.crop_aspect), "inner_permille": self.crop_inner_permille,
                          "source": [self.source_width, self.source_height]}
+        if self.derived is not None:
+            d["derived"] = self.derived
         return d
 
     @classmethod
@@ -679,7 +685,8 @@ class SegmentManifest:
                    [Segment.from_dict(x, grid, bits, crops=bool(sw)) for x in d["segments"]],
                    SegmentSeal(s["total_frames"], s["n_segments"],
                                bytes.fromhex(s["final_chain_hash"]), bytes.fromhex(s["signature"])),
-                   hash_bits, grid, bits, sw, sh, aspect, inner)
+                   hash_bits, grid, bits, sw, sh, aspect, inner,
+                   d["derived"] if isinstance(d.get("derived"), dict) else None)
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(self.to_dict()))

@@ -25,7 +25,7 @@ from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from multiprocessing import get_context, shared_memory
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Sequence
 
 import cv2
 import numpy as np
@@ -178,7 +178,9 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
                        has_audio: bool, segment_frames: int = DEFAULT_SEGMENT_FRAMES,
                        progress: Callable[[int], None] | None = None,
                        workers: int | None = 1, encoder: str = "libx264",
-                       preset: str = "medium", crops: bool | None = None) -> SegmentManifest:
+                       preset: str = "medium", crops: bool | None = None,
+                       derived_from: Sequence[SegmentManifest] = (),
+                       derived_kind: str = "clip") -> SegmentManifest:
     """Sign ``input_path``; write the marked video, with its manifest in the MP4 metadata, to
     ``output_path`` (None: hashes only, nothing written).  Returns the signed manifest.
 
@@ -191,9 +193,17 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     ``crops``: also sign each frame's centre crop window (manifest format 4, roadmap #24), so a
     vertical or square re-cut of the video verifies as "cropped" (amber).  None (the default):
     on whenever :func:`~framemark.segments.signs_crops` accepts the frame size (landscape or
-    square, at least 720 px tall), else format 3.  True for a frame it refuses is an error."""
+    square, at least 720 px tall), else format 3.  True for a frame it refuses is an error.
+    ``derived_from``: the signed manifests of videos this one was cut or edited from.  Their
+    frames are found in this video's (``derived.find_ranges``) and a signed ``framemark-derived/1``
+    record naming them goes into the manifest (``derived_kind``: "clip", "crop", ...; roadmap
+    #24).  ValueError, with nothing written, if a source doesn't verify or none of this video's
+    frames match it."""
     if crops is None:
         crops = signs_crops(width, height)
+    for src in derived_from:
+        if not src.verify().valid:
+            raise ValueError(f"the source manifest {src.creator_id} / {src.video_id} doesn't verify")
     if crops and not signs_crops(width, height):
         raise ValueError(f"--crops needs a landscape or square video at least 720 px tall, "
                          f"not {width}x{height}")
@@ -238,10 +248,31 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
                                      fps=fps, segment_frames=segment_frames, tile_hashes=tiles,
                                      crop_hashes=crop_hashes if crops else None,
                                      source_size=(width, height) if crops else None)
+    if derived_from:
+        try:
+            _attach_derived(manifest, key, derived_from, derived_kind)
+        except ValueError:
+            if tmp_out is not None:
+                tmp_out.unlink(missing_ok=True)
+            raise
     if tmp_out is not None:
         embed_in_mp4(tmp_out, manifest, output_path)  # type: ignore[arg-type]
         tmp_out.unlink(missing_ok=True)
     return manifest
+
+
+def _attach_derived(manifest: SegmentManifest, key: CreatorKey, sources: Sequence[SegmentManifest],
+                    kind: str) -> None:
+    from .derived import DerivedRecord, Source, attach, find_ranges
+
+    refs = []
+    for src in sources:
+        ranges = find_ranges(manifest, src)
+        if not ranges:
+            raise ValueError(f"none of this video's frames match {src.creator_id}'s {src.video_id} "
+                             f"(compared by their signed hashes; runs of at least half a second count)")
+        refs.append(Source.of(src, ranges))
+    attach(manifest, DerivedRecord.sign(key, manifest, refs, kind))
 
 
 def _mark_in_pool(cap: cv2.VideoCapture, first: np.ndarray, job: _FrameJob, workers: int,

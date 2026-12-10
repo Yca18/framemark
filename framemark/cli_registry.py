@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Collection
 
 import click
 
@@ -136,13 +137,16 @@ def registry_trust(registry: str, log_key: str | None, creator_id: str | None,
 def registry_verdict(registry: str, log_key: str | None, creator_id: str | None,
                      public_key_b64: str | None, seal: object | None = None, *,
                      mirror: bool = False, bundles: list[dict] = (),  # type: ignore[assignment]
-                     offline: bool = False, unreachable_ok: bool = False) -> tuple[str, str]:
+                     offline: bool = False, unreachable_ok: bool = False,
+                     declared: Collection[str] = ()) -> tuple[str, str]:
     """(level, one-line verdict) for ``framemark verify --registry``.  Level: "trusted",
     "noted" (trusted, but the identity was verified at signing and isn't now, or the anchor was
     checked offline from a proof bundle), "warning" (partly unverified, e.g. a retired key and no
     anchor from before the retirement) or "untrusted".  With ``seal``, its registry anchor counts
     (``registry.evaluate_key``); with ``bundles``, a proof bundle of the seal is used instead of
-    asking the registry about it, and alone when the registry is unreachable (or ``offline``)."""
+    asking the registry about it, and alone when the registry is unreachable (or ``offline``).
+    ``declared``: creators whose footage the video checkably declares in a "derived from" record;
+    no "first signed by" notice names them (the derived note says it instead)."""
     from .registry import NOTED_STATUSES
     from .sdk import UNTRUSTED_STATUSES, WARNING_STATUS_REASONS
 
@@ -193,7 +197,7 @@ def registry_verdict(registry: str, log_key: str | None, creator_id: str | None,
             level = "noted"
         from .fingerprint import lookup as first_signed
         found = first_signed(resolver, seal)
-        if found is not None:
+        if found is not None and found.creator_id not in declared:
             # Amber, exit 0: the signatures are genuine, but matching footage was anchored earlier
             # by someone else (docs §4.15).  Evidence, not a verdict on who made it.
             verified += f"\n! {found.notice()} (log index {found.index})"

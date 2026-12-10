@@ -35,7 +35,7 @@ from __future__ import annotations
 import enum
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, Sequence, runtime_checkable
 
 import cv2
 from PIL import Image
@@ -49,6 +49,9 @@ from .manifest import VideoManifest
 from .qr import decode_qr_payload, extract_qr_region
 from .registry import NOTED_STATUSES, TRUSTED_STATUSES, WARNING_STATUSES, delegation_label
 from .segments import SegmentManifest, SegmentStreamVerifier
+
+if TYPE_CHECKING:
+    from .derived import DerivedCheck
 
 
 def _decode_payload(
@@ -326,6 +329,12 @@ class VerifyResult:
     # Frames found as a crop of the signed picture (format v4).  Any makes the result UNVERIFIED
     # with reason CROPPED_FRAMES_REASON (unless something worse already decided it).
     cropped_frames: int = 0
+    # Segment manifests with a signed "derived from" record (``framemark.derived``, roadmap #24):
+    # ``DerivedCheck.to_dict()`` (status "match" | "edited" | "mismatch" | "unchecked" | "invalid",
+    # kind, level "neutral" or "noted", label such as "Clip of X's video", sources).  Show the
+    # label next to "Signed by": neutral for "neutral" (D9), amber for "noted" (D10).  Never
+    # changes ``status``.
+    derived: dict | None = None
 
     @property
     def partial(self) -> bool:
@@ -639,6 +648,43 @@ def _first_signed(resolver: object, manifest: SegmentManifest) -> dict | None:
     return found.to_dict() if found is not None else None
 
 
+def derived_check(resolver: object, manifest: SegmentManifest,
+                  source_manifests: Sequence[SegmentManifest] = ()) -> DerivedCheck | None:
+    """Check ``manifest``'s "derived from" record (``framemark.derived.check``), or None if it has
+    none.  The source manifest comes from ``source_manifests`` or the resolver's registry
+    (``client.manifest_candidates``); its key must pass the same check as any signer's: a
+    trusted or noted registry status, or the key the resolver holds for that creator."""
+    from . import derived as dv
+
+    if manifest.derived is None:
+        return None
+    client = getattr(resolver, "client", None)
+    candidates = getattr(client, "manifest_candidates", None)
+
+    def key_ok(m: SegmentManifest) -> bool:
+        try:
+            key, status, _ = _resolve_key(resolver, m.creator_id, m.public_key_b64, m)  # type: ignore[arg-type]
+        except Exception:
+            return False
+        if status is not None:
+            return status in TRUSTED_STATUSES
+        return key is not None and key.to_base64() == m.public_key_b64
+
+    fetch = dv.fetcher(local=list(source_manifests), lookups=[candidates] if callable(candidates) else [])
+    return dv.check(manifest, fetch=fetch, key_ok=key_ok)
+
+
+def _first_and_derived(resolver: object, manifest: SegmentManifest,
+                       source_manifests: Sequence[SegmentManifest] = ()) -> tuple[dict | None, dict | None]:
+    """(``first_signed``, ``derived``) for a VerifyResult.  A source the video checkably
+    declares replaces its "first signed by" notice (design #24, piece 4)."""
+    derived = derived_check(resolver, manifest, source_manifests)
+    first = _first_signed(resolver, manifest)
+    if first is not None and derived is not None and derived.declares(first["creator_id"]):
+        first = None
+    return first, (derived.to_dict() if derived is not None else None)
+
+
 def _anchor_dict(anchor: object | None) -> dict | None:
     return anchor.to_dict() if anchor is not None else None  # type: ignore[attr-defined]
 
@@ -666,9 +712,13 @@ class VideoVerifier:
     ``StreamVerifier`` and call ``verify_frame()`` per frame.
     """
 
-    def __init__(self, resolver: KeyResolver, qr_position: str = "bottom-right") -> None:
+    def __init__(self, resolver: KeyResolver, qr_position: str = "bottom-right", *,
+                 source_manifests: Sequence[SegmentManifest] = ()) -> None:
+        """``source_manifests``: manifests of source videos a "derived from" record may name
+        (``VerifyResult.derived``), used before asking the resolver's registry."""
         self._resolver = resolver
         self._position = qr_position
+        self._source_manifests = list(source_manifests)
 
     # -- manifest path -------------------------------------------------------
 
@@ -771,13 +821,14 @@ class VideoVerifier:
                                 frame_count=n, message=f"No public key registered for creator '{cid}'.")
         check = manifest.verify(public_key)
         if check.valid:
+            first, derived = _first_and_derived(self._resolver, manifest, self._source_manifests)
             return _passed(
                 key_status, creator_id=cid, video_id=manifest.video_id, frame_count=n,
                 seal_valid=True,
                 message=f"{n} frames in {len(manifest.segments)} segments verified, chain intact, seal valid."
                         + _status_note(key_status, anchor, delegation, cid),
                 anchor=_anchor_dict(anchor), delegation=delegation,
-                first_signed=_first_signed(self._resolver, manifest))
+                first_signed=first, derived=derived)
         seal_ok = not any(e.startswith("seal:") for e in check.errors)
         return VerifyResult(
             status=VerifyStatus.INVALID, creator_id=cid, video_id=manifest.video_id, frame_count=n,

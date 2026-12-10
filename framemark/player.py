@@ -30,8 +30,8 @@ from PIL import Image  # only needed for QR fallback (VideoSeal frame)
 
 from .exceptions import QRDecodeError
 from .frame import FrameSignature, VideoSeal
-from .identity import (DomainVerifyResult, DomainVerifyStatus, describe_identity, headline_severity,
-                       run_identity_check, verify_domain_key)
+from .identity import (DomainVerifyResult, DomainVerifyStatus, derived_note, describe_identity,
+                       headline_severity, run_identity_check, verify_domain_key)
 from .keys import CreatorPublicKey
 from .qr import decode_qr_payload, extract_qr_region
 from .sdk import StreamVerifier
@@ -278,7 +278,7 @@ class Player:
                     invalid=invalid_count, unread=unread_count, partial=partial_count, cropped=cropped_count, creator=creator_id,
                     seal_valid=seal_valid, identity=_identity_text(domain_result, domain_checking),
                     detail=detail, identity_severity=_identity_severity(domain_result, self._public_key is not None),
-                    foreign=_foreign(),
+                    foreign=_foreign(), **_derived(domain_result, self._segments),
                 )
                 cv2.imshow(_WIN, hud.compose(bgr, status))
                 frame_number += 1
@@ -320,7 +320,7 @@ class Player:
                 unread=unread_count, partial=partial_count, cropped=cropped_count, creator=creator_id, seal_valid=seal_valid,
                 identity=_identity_text(domain_result, domain_checking), detail=summary,
                 identity_severity=_identity_severity(domain_result, self._public_key is not None),
-                foreign=_foreign(),
+                foreign=_foreign(), **_derived(domain_result, self._segments),
             )
             cv2.putText(ret_bgr, "end of video  (R replay, Q quit)", (20, self._dh // 2),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (160, 160, 160), 1, cv2.LINE_AA)
@@ -344,6 +344,12 @@ def _identity_text(result: DomainVerifyResult | None, checking: bool) -> str | N
     if result is None:
         return "checking identity..." if checking else None
     return describe_identity(result).short
+
+
+def _derived(result: DomainVerifyResult | None, manifest: SegmentManifest | None) -> dict:
+    """``hud.Status.from_counts`` arguments for the video's "derived from" note, if any."""
+    note, amber = derived_note(result, manifest)
+    return {"derived": note, "derived_amber": amber}
 
 
 def _identity_severity(result: DomainVerifyResult | None, key_pinned: bool = False) -> str | None:

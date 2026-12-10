@@ -32,8 +32,8 @@ from PIL import Image, ImageDraw, ImageTk
 from . import chromawave, hud, pixelcode
 from .exceptions import QRDecodeError
 from .frame import VideoSeal
-from .identity import (DomainVerifyResult, DomainVerifyStatus, describe_identity, headline_severity,
-                       run_identity_check, verify_domain_key)
+from .identity import (DomainVerifyResult, DomainVerifyStatus, derived_note, describe_identity,
+                       headline_severity, run_identity_check, verify_domain_key)
 from .keys import CreatorPublicKey
 from .qr import decode_qr_payload, extract_qr_region
 from .sdk import StreamVerifier
@@ -192,12 +192,13 @@ class ViewerSession:
         detail = self.detail
         if show_marker:
             detail = f"{detail}  ·  marker shown (M)" if detail else "marker shown (M)"
+        note, amber = derived_note(r, self.segments.manifest if self.segments is not None else None)
         return hud.Status.from_counts(
             checked=self.content_frames, invalid=self.invalid_count,
             unread=self.unread_count, creator=self.creator_id,
             seal_valid=self.seal_valid, identity=identity,
             detail=detail, identity_severity=severity, partial=self.partial_count,
-            foreign=self.foreign, cropped=self.cropped_count,
+            foreign=self.foreign, cropped=self.cropped_count, derived=note, derived_amber=amber,
         )
 
     # -- domain / registry check -----------------------------------------------

@@ -70,6 +70,8 @@ class DomainVerifyResult:
                                     # this one (``registry.skeleton``); shown as a lookalike warning
     first_signed: object | None = None  # registry, segment manifest: ``fingerprint.FirstSigned`` of an
                                         # earlier matching anchor by another creator; shown amber
+    derived: object | None = None   # registry, segment manifest: ``derived.DerivedCheck`` of its
+                                    # "derived from" record; see ``derived_note``
 
 
 REGISTRY_UNAVAILABLE = "registry unavailable"
@@ -107,6 +109,32 @@ def _noted_short(result: "DomainVerifyResult") -> str:
 def _first_signed(resolver, seal):
     from .fingerprint import lookup
     return lookup(resolver, seal)
+
+
+def _derived(resolver, seal):
+    from .sdk import derived_check
+    from .segments import SegmentManifest
+    if not isinstance(seal, SegmentManifest):
+        return None
+    try:
+        return derived_check(resolver, seal)
+    except Exception:   # a note must never break the identity check
+        return None
+
+
+def derived_note(result: "DomainVerifyResult | None", manifest: object | None) -> tuple[str | None, bool]:
+    """(label, amber) of a video's "derived from" record for the player and viewer HUD
+    (``hud.Status.from_counts(derived=, derived_amber=)``), or (None, False).  From the registry
+    check when it ran; otherwise the record is still shown, as not checked (or amber if it
+    doesn't verify against this video)."""
+    from . import derived as dv
+    from .segments import SegmentManifest
+    found = getattr(result, "derived", None) if result is not None else None
+    if found is None and isinstance(manifest, SegmentManifest) and manifest.derived is not None:
+        found = dv.check(manifest, fetch=None, key_ok=lambda _m: False)
+    if found is None:
+        return None, False
+    return found.label(), found.amber
 
 
 def registry_check(resolver, creator_id: str, public_key: CreatorPublicKey,
@@ -151,11 +179,15 @@ def registry_check(resolver, creator_id: str, public_key: CreatorPublicKey,
                 notice = noted_message(status, creator_id, anchor)
             get_similar = getattr(resolver, "similar_creators", None)
             similar = tuple(get_similar(creator_id) or ()) if callable(get_similar) else ()
+            derived = _derived(resolver, seal)
+            first = _first_signed(resolver, seal)
+            if first is not None and derived is not None and derived.declares(first.creator_id):
+                first = None        # the video declares that footage: the derived note says it
             return DomainVerifyResult(verdict, creator_id, message=f"{text} (registry)",
                                       source="registry", delegation=delegation, key_status=status,
                                       notice=notice, checked_through=getattr(anchor, "checked_through", None),
                                       level=ident.get("level"), similar=similar,
-                                      first_signed=_first_signed(resolver, seal))
+                                      first_signed=first, derived=derived)
     except Exception:  # a GUI's background check must always produce an answer
         status = None
         resolver.last_error = resolver.last_error or RuntimeError("registry check failed")
