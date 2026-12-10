@@ -1459,7 +1459,7 @@ later revoked without an anchor (clients reject them anyway).
 
 ---
 
-### 4.15 "First signed by": a fingerprint index of anchored manifests (implemented, phase 1)
+### 4.15 "First signed by": a fingerprint index of anchored manifests (implemented, phases 1 and 2)
 
 **Problem.** A re-encoded copy of a signed video, re-signed under another creator's key,
 verifies as that creator's video: every signature is genuine. Its pHashes still match the
