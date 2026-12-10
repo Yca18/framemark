@@ -54,8 +54,8 @@ MATCH_SHARE = 0.8               # of a range's frames, as for a manifest lookup 
 MIN_RUN = 15                    # frames: find_ranges ignores shorter runs (half a second at 30 fps)
 MAX_GAP = 5                     # unmatched frames a run may skip (a dropped or damaged frame)
 
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
-_TAG = re.compile(r"^[0-9a-f]{4}$")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_TAG = re.compile(r"[0-9a-f]{4}")
 
 
 class DerivedStatus(str, Enum):
@@ -138,9 +138,9 @@ class Source:
         cid, tag, sh, ranges = d.get("creator_id"), d.get("video_tag"), d.get("seal_hash"), d.get("ranges")
         if not isinstance(cid, str) or not cid:
             raise ValueError("a source needs a creator_id")
-        if not isinstance(tag, str) or not _TAG.match(tag):
+        if not isinstance(tag, str) or not _TAG.fullmatch(tag):
             raise ValueError("a source's video_tag must be 4 lowercase hex digits")
-        if not isinstance(sh, str) or not _HEX64.match(sh):
+        if not isinstance(sh, str) or not _HEX64.fullmatch(sh):
             raise ValueError("a source's seal_hash must be 64 lowercase hex digits")
         if not isinstance(ranges, list) or not 1 <= len(ranges) <= MAX_RANGES:
             raise ValueError(f"a source needs 1 to {MAX_RANGES} ranges")
@@ -198,7 +198,7 @@ class DerivedRecord:
             raise ValueError("a record needs the derived video")
         cid, vid, sh = own.get("creator_id"), own.get("video_id"), own.get("seal_hash")
         if not isinstance(cid, str) or not isinstance(vid, str) or not isinstance(sh, str) \
-                or not _HEX64.match(sh):
+                or not _HEX64.fullmatch(sh):
             raise ValueError("the derived video needs a creator_id, video_id and seal_hash")
         if kind not in KINDS:
             raise ValueError(f"kind must be one of {', '.join(KINDS)}")

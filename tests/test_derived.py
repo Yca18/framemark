@@ -226,3 +226,13 @@ def test_find_ranges_is_fast_on_long_videos(keys):
     t = time.perf_counter()
     assert dv.find_ranges(y, src) == [dv.Range((0, 17999), (3000, 20999))]
     assert time.perf_counter() - t < 5
+
+
+@pytest.mark.parametrize("field,value", [("seal_hash", "ab" * 32 + "\n"), ("video_tag", "abcd\n")])
+def test_trailing_newline_is_not_hex(keys, clip, source, field, value):
+    """The extension's parser rejects these too; both must agree on what is well-formed."""
+    _, rec = _signed(keys, clip, source)
+    d = rec.to_dict()
+    d["sources"][0][field] = value
+    with pytest.raises(ValueError):
+        dv.DerivedRecord.from_dict(d)
