@@ -24,7 +24,7 @@ welcome as issues.
 ### 14. Outside witnesses and mirrors *(planned)*
 
 The code is built and the commitments are adopted (§4.13), but no outside party runs a witness
-or mirror yet. The goal is three independent witness organisations on different hosting
+or mirror yet. The goal is three independent witness organizations on different hosting
 providers, two mirrors synced at least hourly, and a quarterly archive snapshot. After all
 three witnesses have cosigned for 30 days, the CLI and SDK default to `min_witnesses=2` with
 the witness keys pinned. If you'd like to run a witness or a mirror, open an issue.
@@ -37,7 +37,7 @@ DRM-protected video, and phones need P9.
 
 ### 23. Flag unsigned uploads from creators who always sign *(proposed)*
 
-An impersonation or deepfake is simply not signed, and an unsigned video shows neutral grey.
+An impersonation or deepfake is simply not signed, and an unsigned video shows neutral gray.
 Proposed: a signed `signing_policy` record ("every video I publish on these accounts from this
 date is signed"). A verifier that knows which channel hosts a video then shows "This channel
 signs its uploads; this one isn't signed", or "Re-upload: signed by X, posted by Y". Open: how
@@ -107,7 +107,7 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   `digitalSourceType`: captured, edited, generated), shown as "creator's claim" unless the
   device attests it.
 - **P7, what's left after phase 2**: fingerprints for overlaid and mirrored copies, and crops far
-  off centre or zoomed. Phase 2, the position-free frame index, is done.
+  off center or zoomed. Phase 2, the position-free frame index, is done.
 - **P8 (a) and (b). Device provenance**: read C2PA records from capture devices ("Captured on
   <device>"), and a `device:` identity whose key is proved by Android Key Attestation or Apple
   App Attest ("captured on an attested device, publisher anonymous").
@@ -139,7 +139,7 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   and `--preset` / `--encoder`. 1080p30 signs in about real time on an M3 Max. Still open:
   faster pHash and tile hashes, as exact reimplementations.
 - **#24** Vertical crops and derivative works. `framemark sign` writes manifest format 4 by
-  default for landscape and square sources from 720p, which signs a centre crop window per
+  default for landscape and square sources from 720p, which signs a center crop window per
   frame; a 9:16 or 1:1 crop verifies as "CROPPED" in amber, in the CLI, SDK, players and browser
   extension, and its manifest is found from its pixels through the registry's frame index when
   no tag survives (docs/verification-markers.md, "Vertical and square crops"). `framemark sign
@@ -147,7 +147,7 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   video" as a neutral note, or amber when the frames don't match the claim (trust-registry
   §4.17). Still open: declaring a portrait crop of a landscape source as derived.
 - **P7 phase 2** A position-free frame index (§4.15) finds trimmed copies, clips of longer
-  videos re-signed by someone else, and centred crops.
+  videos re-signed by someone else, and centered crops.
 - **P1** "Signed by X", never "Verified". **P2** Lookalike-name warnings. **P3** Foreign
   framemark marks are reported. **P6** Letterbox and pillarbox bars are removed before
   verifying. **P7 phase 1** The "first signed by" index (§4.15). **P8b** Manifests served by

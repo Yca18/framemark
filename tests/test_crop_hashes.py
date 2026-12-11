@@ -2,7 +2,7 @@
 
 A landscape video re-posted as a 9:16 (or 1:1) crop fails every frame against the full-frame
 pHash. Format 4 also signs, per frame, the pHash and tile hashes of a narrow inner window: the
-middle ``CROP_INNER`` of the centre 9:16 crop, full height. A verifier slides that window across
+middle ``CROP_INNER`` of the center 9:16 crop, full height. A verifier slides that window across
 a frame narrower than the signed one, so any full-height crop that contains the window verifies,
 reported as CROPPED (amber "a crop of <creator>'s video"), never as a pass. Measurements:
 ``scripts/bench_crops.py``, ``docs/bench/crops.md``.
@@ -168,7 +168,7 @@ def test_crop_against_v3_manifest_still_fails(signed):
 
 @ffmpeg
 def test_crop_too_far_off_centre_fails(signed):
-    """The window must be inside the crop: a 9:16 crop 20 % off centre misses it."""
+    """The window must be inside the crop: a 9:16 crop 20 % off center misses it."""
     d, frames, v4, _ = signed
     path = d / "crop-far.mp4"
     _encode(_crop(frames, offset=0.2), path, 26)
@@ -222,7 +222,7 @@ def test_unrelated_crop_fails(signed):
 @ffmpeg
 def test_same_shape_copy_with_edited_edges_is_never_cropped(signed):
     """Only frames narrower than the signed one take the crop path: a full-width copy whose
-    sides were replaced keeps the centre intact, and must still fail, not pass as a "crop"."""
+    sides were replaced keeps the center intact, and must still fail, not pass as a "crop"."""
     d, frames, v4, _ = signed
     other = _natural(N, seed=7, size=HD)
     edited = []

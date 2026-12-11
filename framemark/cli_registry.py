@@ -7,7 +7,7 @@
     framemark veto example.com --pending-index N   # block someone else's re-registration
     framemark anchor a.manifest.json b.segments.json --key KEY.pem   # trusted signing time
     framemark bundle clip.mp4                      # proof bundle for offline verification
-    framemark delegate example.com --days 7        # authorise hosted signing (no key upload)
+    framemark delegate example.com --days 7        # authorize hosted signing (no key upload)
 """
 
 from __future__ import annotations
@@ -797,7 +797,7 @@ def _anchorable_key(m) -> str | None:
 @_log_key_opt
 def delegate(domain: str, operator: str | None, days: int, max_videos: int | None, key_path: str | None,
              password: bool, registry: str, log_key: str | None) -> None:
-    """Authorise the registry's hosted signing service to sign videos for DOMAIN.
+    """Authorize the registry's hosted signing service to sign videos for DOMAIN.
 
     The service holds its own short-lived key; you sign a public `delegate` record
     for it here, so your private key is never uploaded. Viewers see

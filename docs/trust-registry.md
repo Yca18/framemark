@@ -28,7 +28,7 @@ framemark vouches for *who the key belongs to*.
 
 | TLS | framemark |
 |---|---|
-| CA validates domain / organisation, issues a certificate | Registry checks identity proofs, logs a key binding and assurance statements |
+| CA validates domain / organization, issues a certificate | Registry checks identity proofs, logs a key binding and assurance statements |
 | Certificate Transparency logs | The append-only registry log (§4.5) |
 | Server does its own TLS handshake | Creator signs frames locally (`framemark sign`, SDK) |
 | Browser checks the cert chain against trusted roots | Player/SDK resolves the key through the registry and the verifier's trusted attesters |
@@ -84,7 +84,7 @@ There are three unrelated paths:
 | T4 | The domain check runs live at view time and supports one key. | Leaks every view to the publisher's server; fails offline; any key change makes every old video show `MISMATCH`; if the domain lapses and is re-registered, the new owner "becomes" the author of all past videos; `urllib` follows redirects to other hosts. No DNS option. |
 | T5 | No rotation or revocation. Re-registering overwrites the only row. | A leaked key can't be revoked; a rotation erases history, so old videos stop verifying or silently verify against the wrong key. |
 | T6 | The operator is the single, invisible root of trust. The DB is mutable, there is no audit trail, and the admin page is unauthenticated. | An operator (or attacker with DB access) can swap a key for one targeted verifier or for a short window and nobody can prove it happened. |
-| T7 | API signing requires uploading the private key. | The service sees creators' private keys — the opposite of what a trust service should ask for. **Fixed (phase 2):** `/v1/jobs` signs with an operator-held key the creator authorises with a public `delegate` record (§4.2); key uploads get `410 Gone`. |
+| T7 | API signing requires uploading the private key. | The service sees creators' private keys — the opposite of what a trust service should ask for. **Fixed (phase 2):** `/v1/jobs` signs with an operator-held key the creator authorizes with a public `delegate` record (§4.2); key uploads get `410 Gone`. |
 | T8 | Private keys are plain PEM files in the working directory by default. | Easy to leak (git, backups); no device keystore, no passkeys. |
 
 ---
@@ -104,10 +104,10 @@ There are three unrelated paths:
 - *The ecosystem*: open formats so other attesters, mirrors and C2PA tools can take part.
 
 **Non-goals**: content moderation, judging whether content is *true* (framemark proves
-who published it, not what it shows), DRM. Legal-name and organisation verification are
+who published it, not what it shows), DRM. Legal-name and organization verification are
 goals, but for phase 2 (§4.3 assurance levels), not phase 1.
 
-What these limits mean in practice is analysed in
+What these limits mean in practice is analyzed in
 [threat-model-adoption.md](threat-model-adoption.md): a valid registrant signing a deepfake,
 a re-signed copy of someone else's video, and verifying social-media video on a phone.
 
@@ -166,7 +166,7 @@ Rules for the domain form (implemented in phase 1):
   mixed-script labels (Cyrillic `а` inside a Latin name) and whole-script confusables (an
   all-Cyrillic `асе` that reads as `ace`); registration names these reasons when it rejects an
   `xn--` label. The Unicode data (v18.0.0, `confusables.txt` and `Scripts.txt`) is vendored in
-  `framemark/data/unicode/` under the Unicode licence, refreshed with
+  `framemark/data/unicode/` under the Unicode license, refreshed with
   `scripts/update_unicode_data.py`, never fetched at runtime, and skeletons are computed on
   each lookup rather than stored, so a data refresh needs no migration. Verifier UIs show the
   exact domain and a warning
@@ -243,7 +243,7 @@ own key.
   CA is not in a TLS handshake. This is also the most trustworthy option: no third party
   could have signed on the creator's behalf.
 - *Hosted signing* (implemented): "upload a video, get a signed video back". framemark signs
-  with a **delegate key** that it generates and holds, and that the creator authorises
+  with a **delegate key** that it generates and holds, and that the creator authorizes
   through a `delegate` record with an expiry and scope, e.g. "framemark hosted signing may
   sign for example.com until 2026-12-03, at most 50 videos". Verifiers see "signed via
   framemark hosted signing for example.com"; the delegation is in the public log; the
@@ -253,7 +253,7 @@ own key.
 
   Flow:
   1. `POST /v1/delegations/keys {creator_id}`: the server generates an Ed25519 key pair for
-     this creator (or reuses one it issued that was never authorised) and returns the
+     this creator (or reuses one it issued that was never authorized) and returns the
      public key, its operator label and the creator's current log head.
   2. The creator signs a `delegate` record for that key **locally**: `framemark delegate
      example.com --days 7 [--max-videos N] [--operator LABEL]`, or the "Let this service
@@ -282,19 +282,19 @@ own key.
   - *What the operator can do*: sign any video as "<operator> for <creator>" until the
     delegation expires (at most 30 days) or is revoked. Anyone holding the job token can ask
     it to. Anyone who steals the operator's database can do the same without asking.
-  - *What it can't do*: authorise registry records (`add_key`, `rotate`, `revoke` of other
+  - *What it can't do*: authorize registry records (`add_key`, `rotate`, `revoke` of other
     keys, `veto`, `reverify`, `delegate`), co-sign a re-registration past its time-lock, or
     outlive the delegation. The `delegated` status is not `active`, so every
     "must be an active key" check in the state machine fails closed for delegates.
   - *What viewers see*: the label, not a bare "example.com". The video was made through a
     third party, and a viewer may weigh that differently from a self-signed video.
   - *Containment*: expiry is enforced by every verifier, not by the operator. Revocation is
-    one owner-signed record. If the owner key that authorised a delegation is revoked as
+    one owner-signed record. If the owner key that authorized a delegation is revoked as
     compromised, lost or transferred, its delegates are revoked with it
     (`authoriser_revoked`), because whoever held that key could have minted them.
     `max_videos` is a promise the *operator* enforces: verifiers can't count videos.
   - *After the delegation ends*: every hosted-signed video was anchored while the
-    delegation was live (step 5), so it keeps verifying as `anchored`, still labelled
+    delegation was live (step 5), so it keeps verifying as `anchored`, still labeled
     "signed via <operator> for <creator>", after the delegation expires or is revoked
     without `compromised_since`. A delegate revoked as compromised keeps only the videos
     anchored before `compromised_since` (§4.6). Videos from jobs that completed before
@@ -445,14 +445,14 @@ Like DV / OV / EV certificates, the registry distinguishes:
 |---|---|---|
 | `key` | A key signed this; nothing known about who | No registry entry (today's self-asserted seal) |
 | `domain` / `account` | The key holder controls this domain or platform account | Automated proof (phase 1 for domains) |
-| `organization` | An attester checked this is a real, named organisation | Manual or document-based review |
+| `organization` | An attester checked this is a real, named organization | Manual or document-based review |
 | `person` | An attester checked a named individual's identity | ID verification, for journalists and similar |
 
 Levels above `account` are recorded as **attestation** entries, separate from the key
 records: `{"type": "attest", "creator_id": ..., "claim": {"level": "organization",
 "name": "Example News Ltd", "country": "GB"}, "expires_at": ...}` signed by an attester's
 key. The attester's key is itself known in the registry. Verifier UIs show the level
-("Example News Ltd · verified organisation"), not just the ID. Attestations expire and
+("Example News Ltd · verified organization"), not just the ID. Attestations expire and
 can be revoked like keys.
 
 **Platform accounts (implemented): OAuth sign-in.**
@@ -486,7 +486,7 @@ but can't complete it while the owner is watching.
 | Self-serve proof | DNS TXT by their IT team | DNS or OAuth | OAuth sign-in |
 | Badge viewers see | "CNN · Verified organization" after review | "Verified person" after review, else "domain/account verified" | "@handle on Twitch · account verified" |
 | Main risk | Lookalike domains (`cnn-news.co`) | Impersonation | Account takeover; lookalike handles |
-| Defence | Lookalike warnings; only reviewed orgs get the org badge | Review | Stable ids, public log, monitor alerts |
+| Defense | Lookalike warnings; only reviewed orgs get the org badge | Review | Stable ids, public log, monitor alerts |
 
 The self-serve tiers make onboarding free and instant for everyone. The reviewed tiers are
 what make a CNN video look different from a lookalike's.
@@ -536,10 +536,10 @@ Signatures are Ed25519 over `b"framemark-registry-record-v1\0" ‖ canonical_jso
 | `revoke` | the key itself or any active key of the creator | `reason` `compromised`, `lost` or `transferred` → `revoked` (optionally with `compromised_since`); `retired` / `superseded` → `retired`. |
 | `reverify` | the named active key (owner refresh, with a fresh proof) **or** unsigned, logged by the registry's scheduled re-check | `result: ok` refreshes the identity's `verified_at`; `result: failed` (registry only, with evidence) makes it `identity_failed`. |
 | `link` (phase 2) | an active key | Adds a social/platform account binding. |
-| `delegate` | an active (owner) key **and** the delegate key | Adds a `delegated` key: `delegate_public_key_b64`, `operator` label (1–64 printable chars), `scope` `{"purpose": "hosted-signing", "max_videos"?}` and a **required** `expires_at`, at most 30 days after it is logged (and no later than a short-lived authorising key's own expiry). Verifiers trust it and show "signed via <operator> for <creator>". It becomes `expired` at `expires_at`, ends with `revoke` (by an owner key or itself), and is `revoked` with its authoriser if that key is revoked as compromised, lost or transferred. It can never authorise any record, including another `delegate`. |
+| `delegate` | an active (owner) key **and** the delegate key | Adds a `delegated` key: `delegate_public_key_b64`, `operator` label (1–64 printable chars), `scope` `{"purpose": "hosted-signing", "max_videos"?}` and a **required** `expires_at`, at most 30 days after it is logged (and no later than a short-lived authorizing key's own expiry). Verifiers trust it and show "signed via <operator> for <creator>". It becomes `expired` at `expires_at`, ends with `revoke` (by an owner key or itself), and is `revoked` with its authorizer if that key is revoked as compromised, lost or transferred. It can never authorize any record, including another `delegate`. |
 | `anchor` | the key that signed the seals, which must be `active` or `delegated` and unexpired when logged | Logs the Merkle root of a batch of seal hashes, `SHA-256(VideoSeal)` or of a segment manifest (a single seal is a batch of one). The entry's `logged_at` becomes those videos' trusted signing time. Carries no `prev` and changes no key state (§4.6 "Seal anchoring"). |
-| `attest` (phase 2) | a registered attester key | Assurance claim about a creator (organisation, person); expires; revocable. |
-| `resolve_dispute` | an attester key the log accepts, plus fresh domain/platform proof for the key it activates | Human-reviewed ruling on a contested identity: `force_pending` (put a pending or vetoed re-registration into effect now) or `replace_keys` (activate a pending, vetoed or new key); revokes the keys it names and cancels other pending re-registrations. Carries a reason code and a public summary only. Clients honour it only if they trust the attester (§4.6). |
+| `attest` (phase 2) | a registered attester key | Assurance claim about a creator (organization, person); expires; revocable. |
+| `resolve_dispute` | an attester key the log accepts, plus fresh domain/platform proof for the key it activates | Human-reviewed ruling on a contested identity: `force_pending` (put a pending or vetoed re-registration into effect now) or `replace_keys` (activate a pending, vetoed or new key); revokes the keys it names and cancels other pending re-registrations. Carries a reason code and a public summary only. Clients honor it only if they trust the attester (§4.6). |
 
 Rules enforced identically by the server and by every client replaying the log:
 a key belongs to at most one creator; a revoked key can never be re-added (the one
@@ -686,7 +686,7 @@ proofs, and earlier rulings. It also shows the ruling the server proposes:
 
 By default every other active key is revoked as `compromised`. The reviewer can untick
 keys, pick `retired` / `lost`, and set `compromised_since`. Any other pending
-re-registration is cancelled (`revoked`, reason `dispute`).
+re-registration is canceled (`revoked`, reason `dispute`).
 
 *What reviewers must check before approving:*
 
@@ -725,7 +725,7 @@ also requires the attester's signature, a valid proof for the activated key, and
 consistent ruling (for example, the activated key can't also be revoked).
 
 *Who listens, and the trust trade-off.* A dispute ruling is the one place where framemark
-overrides an identity's own keys. That makes framemark an arbiter, a centralised power
+overrides an identity's own keys. That makes framemark an arbiter, a centralized power
 of the kind the rest of the design avoids. Three things limit it:
 
 1. **Rulings are public and permanent.** Every ruling is a signed log entry with a reason,
@@ -737,12 +737,12 @@ of the kind the rest of the design avoids. Three things limit it:
    break a tie between key holders who both control the identity's root. It can't give an
    identity to someone who doesn't control the root.
 3. **Clients choose whether to listen.** Every replica applies a ruling, so states stay in
-   sync and later records still chain. Whether a *verifier* honours it is its trust policy:
+   sync and later records still chain. Whether a *verifier* honors it is its trust policy:
    `RegistryClient(trusted_attesters=...)`, the same setting that decides verified badges.
    - A client that trusts the attester sees the outcome: the claimant's key is `active`,
      the revoked keys are `revoked`.
    - A client that does **not** trust it fails closed (`CreatorState.under_policy`).
-     Every key the ruling activated, ended or cancelled, and every key added to the
+     Every key the ruling activated, ended or canceled, and every key added to the
      identity after it, is reported as `disputed` (keys the ruling revoked stay `revoked`).
      `VideoVerifier` rejects `disputed` keys like `pending` ones, `identity()` reports
      `contested: true`, and `resolve()` returns no key. The client accepts neither side
@@ -890,7 +890,7 @@ separate entries in the same log, with no `prev`, and they don't move `head`.
 - *For it:*
   - A creator signing on several devices or in a render farm never races on `prev`. With a
     chain, every concurrent anchor after the first would get a 409 and have to retry.
-  - Lookups and replay stay the size of the key history, not the video catalogue.
+  - Lookups and replay stay the size of the key history, not the video catalog.
   - Anchors change no key state, so nothing about the creator's state depends on their
     order. Their position in the log (index plus inclusion proof) is all that matters.
 - *Against it:*
@@ -908,7 +908,7 @@ separate entries in the same log, with no `prev`, and they don't move `head`.
 
 - The operator can't backdate an anchor past an entry it already logged, such as the
   revocation itself. Clients replay in log order and check `logged_at` against the creator's
-  neighbouring entries and the tree head.
+  neighboring entries and the tree head.
 - Every signed tree head and witness cosignature that includes the anchor is a public upper
   bound. Once a witness has cosigned a tree containing it, the anchor provably existed by
   then.
@@ -1017,7 +1017,7 @@ offline=...)` runs the same checks as a live anchor lookup. It shares
 2. Every inclusion proof, then a replay of the chain through `apply_entry`.
 3. `check_anchor` on the anchor: the batch proof, that the anchoring key is the seal's key,
    that it was active and the identity fresh when the anchor was logged, and that `logged_at`
-   fits its neighbours and the tree head.
+   fits its neighbors and the tree head.
 
 A tampered bundle fails with `RegistryVerificationError`: a bad proof, an edited chain entry
 or anchor leaf, a different log key, missing witnesses, or a receipt that doesn't match its
@@ -1176,7 +1176,7 @@ So identity statements are open to more than one attester:
 - The log makes every attester's statements public, so a careless or dishonest attester
   is visible and can be dropped from policies.
 - The same policy governs `resolve_dispute` rulings (§4.6). A verifier that drops an
-  attester also stops honouring its rulings. Identities that attester ruled on show as
+  attester also stops honoring its rulings. Identities that attester ruled on show as
   `contested` instead of silently changing hands.
 
 framemark remains the main attester and the easiest path; its credibility comes from
@@ -1191,11 +1191,11 @@ TLS world too (nobody charges per handshake, and basic domain validation trends 
 | Service | For | Notes |
 |---|---|---|
 | Registry and log operation, mirrors, witnesses | Everyone | Free to read; reliability and reach are the product |
-| Identity verification above `domain` (organisation, person) | Creators, newsrooms, brands | The main premium tier, like OV/EV certificates |
+| Identity verification above `domain` (organization, person) | Creators, newsrooms, brands | The main premium tier, like OV/EV certificates |
 | Trusted timestamping (`anchor`) | Newsrooms, high-value creators | Metered; protects archives against key compromise |
 | Hosted and pipeline signing via delegated keys | Creators without their own tooling, encoders, CDNs | Convenience; creator keeps their root key |
 | Verification SDK, API and player badges | Platforms, players, browsers | The distribution side; network effects |
-| Key management: teams, devices, rotation, monitoring and alerts, audit | Organisations | Recurring, enterprise |
+| Key management: teams, devices, rotation, monitoring and alerts, audit | Organizations | Recurring, enterprise |
 | C2PA-compatible certificates | Anyone in the Content Credentials ecosystem | Interop and reach |
 
 ### 4.11 Recent validity, revocation and expiry (implemented)
@@ -1283,7 +1283,7 @@ it. An anchored video whose identity has since lapsed stays VALID with the
 `identity_not_current` notice.
 
 **Delegation is always visible.** When the signing key is a delegate key, `key_status` is
-`delegated` and every surface says so: `VerifyResult.delegation` (operator, authorising key,
+`delegated` and every surface says so: `VerifyResult.delegation` (operator, authorizing key,
 expiry, scope) and `VerifyResult.signed_via`; `delegation` and `signed_via` in
 `POST /v1/verify/manifest`; "TRUSTED — signed via <operator> for <creator> (delegated key,
 expires …)" from `framemark verify --registry`; and "signed via <operator> for <creator>" in
@@ -1382,7 +1382,7 @@ witnesses, and requiring them would make every verification fail.
 
 | Commitment | Minimum | Why |
 |---|---|---|
-| Independent witnesses | **3**, run by different organisations (e.g. a newsroom, a university, a platform), none controlled by the operator, on different hosting providers | A 2-of-3 quorum survives one witness being down or compromised. Fewer than 3 means one outage stops verification for witness-requiring clients |
+| Independent witnesses | **3**, run by different organizations (e.g. a newsroom, a university, a platform), none controlled by the operator, on different hosting providers | A 2-of-3 quorum survives one witness being down or compromised. Fewer than 3 means one outage stops verification for witness-requiring clients |
 | Cosign frequency | **every 10 minutes** per witness (cron or `--every 600`), and alerting on exit 2 | Heads are re-signed hourly and new entries make new heads. With a 10-minute cadence, witness-requiring clients see new records (revocations most of all) within about 10 minutes |
 | Mirrors | **2**, on infrastructure independent of Railway and of each other: one run by the operator on a different provider, and one run by a third party. Each syncs **at least hourly** | One mirror run by someone else keeps the log readable if the operator vanishes. The operator's own off-Railway mirror covers a Railway account loss |
 | Snapshots | A **quarterly** copy of a mirror into a long-term archive (e.g. an institutional repository or the Internet Archive) | Outlives any one mirror operator |
@@ -1402,7 +1402,7 @@ verify it (docs/threat-model-adoption.md §4, roadmap P8b).
   segment signature, the chain and the seal, and checks that the signing key is one the
   registry trusts for the manifest's `creator_id` (`ServerResolver.anchor_status`: trusted,
   noted or warning status, an anchor counting as for `/v1/verify`). It stores the
-  re-serialised manifest keyed by (`video_tag`, `registry.seal_hash`). 201 when new, 200 when
+  re-serialized manifest keyed by (`video_tag`, `registry.seal_hash`). 201 when new, 200 when
   already there. Body capped by `FRAMEMARK_MAX_MANIFEST_BYTES` (middleware and handler);
   rate-limited per client IP and worker by `FRAMEMARK_MANIFEST_POSTS_PER_HOUR` (default 120).
 - **Per-creator quota.** A creator may have at most `FRAMEMARK_MAX_MANIFESTS_PER_CREATOR`
@@ -1511,7 +1511,7 @@ have anchored copied footage first"). Disputes about authorship stay with people
 **Limits of phase 1.** Samples sit at fixed shares of the video, and pHash is a full-frame
 hash: re-encodes and downscales match; crops, trims, overlays and mirrored copies don't.
 
-**Phase 2: the frame index (implemented for trims and centred crops; roadmap #24, P7).** For
+**Phase 2: the frame index (implemented for trims and centered crops; roadmap #24, P7).** For
 every manifest published to the manifest store (§4.14), the server also keeps one row per 6th
 frame: (kind, 16-bit bucket, seal hash, `video_tag`, frame), where kind is `full` (the frame's
 signed pHash) or `crop` (its signed crop-window pHash, format 4; `framemark.frame_index.index_rows`).
@@ -1521,7 +1521,7 @@ those buckets (`{"format": "framemark-frames/1", "rows": [...]}`), never hashes.
 - **Finding a manifest without a tag** (`manifest_lookup.lookup_by_frames`; `framemark verify`
   and the player/viewer use it when no tag decodes). The client sends 10 frames spread over
   what it read: the full-frame pHash, or for a square or narrower frame the crop window at the
-  centre of its crop strip and 3 px either side. Any query frame may match any indexed frame,
+  center of its crop strip and 3 px either side. Any query frame may match any indexed frame,
   so trimmed copies work. Candidates need at least 4 query frames hitting them in a plausible
   order (`frame_index.rank`); the best few are fetched by tag from §4.14 and must verify,
   match the frames with full hashes (80 %, as for a tag lookup) and pass the key check. The
@@ -1531,10 +1531,10 @@ those buckets (`{"format": "framemark-frames/1", "rows": [...]}`), never hashes.
   verify and contain this manifest's sampled frames (`fingerprint.matches`), and its anchor
   goes through `find_anchor` as above.
 - **Measured** (`scripts/bench_frame_index.py`, [bench/frame-index.md](bench/frame-index.md),
-  4 clips): a centred crop's bucket matches the signed window's on 85-93 % of frames and the
-  nearest indexed frame's on 71-85 %; a lookup hits 8-10 of its 10 query frames for centred and
-  trimmed crops, and 5-10 at 0.5 % off centre. A bucket survives about 2 px of shift, so from
-  ~1 % off centre a crop may not be found from its pixels (0 hits on Apollo, 6-10 on the others);
+  4 clips): a centered crop's bucket matches the signed window's on 85-93 % of frames and the
+  nearest indexed frame's on 71-85 %; a lookup hits 8-10 of its 10 query frames for centered and
+  trimmed crops, and 5-10 at 0.5 % off center. A bucket survives about 2 px of shift, so from
+  ~1 % off center a crop may not be found from its pixels (0 hits on Apollo, 6-10 on the others);
   it still verifies with a manifest found another way.
 - **Leaks:** as for phase 1, 16-bit buckets, at most 32 per lookup. Together they point at the
   likeliest indexed video, as any content lookup must; fetching the candidates by tag then
@@ -1740,7 +1740,7 @@ record to the CDN's logs. It needs hosting and isn't deployed yet.
 - REST API under `/v1/registry/*`; SQLite-backed append-only log; log key generated on
   first start (`FRAMEMARK_LOG_KEY`, `FRAMEMARK_LOG_ORIGIN`).
 - SDK `RegistryClient` / `RegistryResolver` that verifies everything and caches;
-  `VideoVerifier` honours key status; full-log `audit()` for monitors and mirrors.
+  `VideoVerifier` honors key status; full-log `audit()` for monitors and mirrors.
 - CLI: `framemark register`, `rotate`, `revoke`, `lookup`.
 - Lookalike skeleton warnings. Legacy `/v1/keys` kept for compatibility but deprecated.
 
@@ -1805,7 +1805,7 @@ record to the CDN's logs. It needs hosting and isn't deployed yet.
 - Registry panel in the admin UI; rate limiting. ~~Remove legacy `/v1/keys` writes.~~ Done:
   `POST /v1/keys` returns 410 and `/v1/verify` no longer reads legacy rows (§6).
 
-**Phase 3 — decentralised and hardened**
+**Phase 3 — decentralized and hardened**
 - Passkey admin credentials, recovery keys that override a veto, time-locked rotation for
   high-value creators.
 - Verifiable map for "latest state" proofs; multiple independent logs.

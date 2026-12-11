@@ -42,7 +42,7 @@ from .segments import SegmentManifest, find_manifest
 _MAX_W = 960
 _WIN   = "framemark player"
 
-# BGR colours (cv2 uses BGR)
+# BGR colors (cv2 uses BGR)
 _C_VALID   = ( 94, 197,  34)
 _C_INVALID = ( 68,  68, 239)
 _C_WARN    = (  8, 179, 234)

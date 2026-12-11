@@ -15,7 +15,7 @@ For a security problem, don't open a public issue: report it privately through
    never a pass. Use only vetted primitives (`cryptography` Ed25519, SHA-256): no home-made
    crypto, and no shortcut that skips a check to go faster.
 2. **Speed of signing and verifying.** Creators sign long videos and players verify live, so
-   per-frame cost matters. Vectorise with numpy/OpenCV, avoid per-pixel Python loops and
+   per-frame cost matters. Vectorize with numpy/OpenCV, avoid per-pixel Python loops and
    repeated decodes, and don't add work to the per-frame path without measuring it.
 3. **Accuracy under real-world degradation.** Markers must still verify after reasonable
    re-encodes (`-crf 28`), downscales (480p, 360p) and platform transcodes, without passing
@@ -30,7 +30,7 @@ survival per rendition, PSNR/SSIM) in the PR. Update `docs/bench/` and
 ## Workflow: test first
 
 1. **Write the failing test first.** Run it and see it fail *for the reason you expect* (an
-   assertion about the missing behaviour, not an import error). For a bug, the test reproduces
+   assertion about the missing behavior, not an import error). For a bug, the test reproduces
    the bug.
 2. **Write the code** that makes it pass. Keep it to what the test needs.
 3. **Run it again and see it pass**, then run the full suite.
@@ -82,7 +82,7 @@ release. Videos and bundles already exist in the wild.
   different result is a protocol change; open an issue to discuss it first.
 - **The registry log key never changes.** Every client pins it (`defaults.py`); a new key is a
   new log.
-- The registry's web pages sign records in JavaScript. If record signing or canonicalisation
+- The registry's web pages sign records in JavaScript. If record signing or canonicalization
   changes, say so in the PR: the server has to change in step.
 - Only Ed25519 signatures today. Post-quantum signatures (ML-DSA next to Ed25519) are planned
   as a new format version alongside, never a replacement.
@@ -102,7 +102,7 @@ release. Videos and bundles already exist in the wild.
 - The player and viewer share `segment_playback.py`; keep verification state out of Tk
   (`viewer.ViewerSession`) so it stays testable headless.
 
-## Trust statuses and colours
+## Trust statuses and colors
 
 `registry.evaluate_key` is the one source of a key's status. Everything that shows a verdict
 (CLI, SDK `VerifyResult.key_status`, HUD, viewer, the registry's `/v1/verify`, the browser
@@ -135,7 +135,7 @@ extension) maps the same statuses to the same level:
   reasons. Exceptions are for bad input or a broken environment.
 - The CLI (`cli.py`, `cli_registry.py`, `cli_longevity.py`, click) turns errors into
   `click.ClickException` with a one-line message saying what to do next, prints verdicts with
-  `click.secho` in the colours above, and uses the exit codes above. A command that refuses
+  `click.secho` in the colors above, and uses the exit codes above. A command that refuses
   (`witness run` seeing a fork, `mirror sync` seeing a rollback) exits 2.
 
 ## Code style
@@ -149,6 +149,10 @@ extension) maps the same statuses to the same level:
 - Inject side effects: `now=`/`clock=` for time, `http_get=`/`txt_lookup=` for network, `env=`
   mappings for configuration. Tests depend on it.
 - No new dependencies without saying why in the PR; the list is deliberately small.
+- American English everywhere: docs, pages, UI text, messages and comments ("color", "authorize",
+  "center", "gray", "canceled"). `tests/test_american_english.py` checks it. Names that are part of
+  a format or an API keep their spelling (`cancelled_key_ids`, `authoriser_revoked`, the `"grey"`
+  verdict level): they can't change.
 
 ## Commits and pull requests
 
@@ -159,6 +163,6 @@ extension) maps the same statuses to the same level:
 - Planned work is in `ROADMAP.md`, cited elsewhere as "roadmap #N"; numbers never change.
   Move an item to Done when it ships.
 - Design decisions go in `docs/trust-registry.md` (numbered sections; mark proposals as pending
-  until adopted). Update `README.md` and `docs/getting-started.md` if user-facing behaviour
+  until adopted). Update `README.md` and `docs/getting-started.md` if user-facing behavior
   changes.
 - Releases: `docs/releasing.md`. Only the maintainer tags releases.

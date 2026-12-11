@@ -190,7 +190,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     pass :func:`sign_workers`).  None means :func:`sign_workers`'s default.
     ``encoder`` / ``preset``: see :func:`encoder_args`; they change the encoded file, not the
     marked pixels or the signed hashes.
-    ``crops``: also sign each frame's centre crop window (manifest format 4, roadmap #24), so a
+    ``crops``: also sign each frame's center crop window (manifest format 4, roadmap #24), so a
     vertical or square re-cut of the video verifies as "cropped" (amber).  None (the default):
     on whenever :func:`~framemark.segments.signs_crops` accepts the frame size (landscape or
     square, at least 720 px tall), else format 3.  True for a frame it refuses is an error.

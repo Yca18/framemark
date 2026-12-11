@@ -13,7 +13,7 @@ every style:
   <style>-player.jpg  the framemark player's view (markers painted over, status
                       bar underneath), using the real `framemark verify` result
 
-plus overview.jpg, a labelled grid of all six signed frames.
+plus overview.jpg, a labeled grid of all six signed frames.
 
 Usage:
   python scripts/make_marker_screenshots.py                       # sample video, frame 300

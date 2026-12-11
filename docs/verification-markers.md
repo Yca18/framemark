@@ -109,8 +109,8 @@ Notes on reading the table:
 1. **chromawave and pixelcode only verify the as-signed file.** They hit 100 % on
    the CRF 18 master and roughly 0 % after *any* second encode, even the mild
    CRF 28 or a YouTube-like 720p re-encode. chromawave's decoder reads absolute
-   luma levels of 3–4 px cells. pixelcode's reads the sign of neighbouring-pixel
-   differences. A second generation of quantisation destroys both. The CLI help
+   luma levels of 3–4 px cells. pixelcode's reads the sign of neighboring-pixel
+   differences. A second generation of quantization destroys both. The CLI help
    text used to call chromawave "robust to re-encoding/resizing"; it is not, and
    the help text now says so. Its seal is also 176×176 px (2.6 % of a 720p frame,
    6 % of a 480p one), not the ~32×32 px it is sometimes described as.
@@ -123,7 +123,7 @@ Notes on reading the table:
 4. **dctmark needed one non-obvious design change.** An invisible mark whose
    payload changes every frame does not survive a re-encode at any invisible
    strength. The encoder's inter-frame prediction treats the frame-to-frame
-   change of the mark as residual noise and quantises it away. On 30 sample
+   change of the mark as residual noise and quantizes it away. On 30 sample
    frames at CRF 40, a per-frame pattern kept only ~10 % of its energy while the
    picture itself came through almost untouched. Holding the payload constant
    for a whole signed segment (the tag carries the *segment* index) lets
@@ -207,7 +207,7 @@ Limits that apply to the segment schemes:
   `stream.settleBars`). Both are pictures of the same decoded frame and either must still match
   the manifest, so this only picks which picture is checked. Its cost is two pHashes per frame
   until settled, usually on the first frame. A signed picture with bars that a platform pads
-  again in the same colour still fails, since neither geometry is the signed one.
+  again in the same color still fails, since neither geometry is the signed one.
 * **Cropping into the picture and aspect-ratio changes** shift dctmark's canonical
   grid and edgestrip's bottom edge, so both tags fail, and they change every pHash. This
   needs a crop-tolerant fingerprint (tile hashes).
@@ -275,7 +275,7 @@ Findings:
 threshold of 12** (1.5× the worst drift measured, ~19 % collisions vs. 84 % before).
 This is manifest format `framemark-segments/2` (32 bytes of hash per frame
 instead of 8, ~1 KB/s of video at 30 fps; v2 segment and seal signatures use their
-own domain tags, so a v1 signature can't be relabelled as v2). Format
+own domain tags, so a v1 signature can't be relabeled as v2). Format
 `framemark-segments/1` manifests (64-bit, threshold 10) still load and verify.
 Caveat: this
 is one clip of grainy, low-contrast archival footage, the hard case for any
@@ -291,7 +291,7 @@ the full-frame pHash then fails on every frame (docs/threat-model-adoption.md §
 format `framemark-segments/3` also signs, per frame, a **4×4 grid of 64-bit tile pHashes**
 (`segments.compute_tile_hashes`; the same DCT pHash as imagehash, batched). The v3 segment and
 seal pre-images have their own domain tags (`FMSEG3`, `FMSEAL3`), so a v3 signature can't be
-relabelled as v2. v1 and v2 manifests load and verify exactly as before, and with no tiles there
+relabeled as v2. v1 and v2 manifests load and verify exactly as before, and with no tiles there
 is no fallback. `framemark sign` writes v3.
 
 **Rule** (`segments.tile_verdict`). The tile fallback is only consulted when the full-frame pHash fails, and
@@ -345,7 +345,7 @@ video red. So when the interior tiles miss frame N, the signed frames up to `RES
 away whose pHash also matches are tried, best pHash match first (nearest the expected position on
 ties, as alignment does); the first whose interior tiles pass is where the stream
 moves (`ok`, or `discontinuity` if that frame isn't the same content as the expected one).
-Pixels that match none of them still fail. (Taking the nearest neighbour, lower index first, moved
+Pixels that match none of them still fail. (Taking the nearest neighbor, lower index first, moved
 a YouTube capture backwards behind playback; it stuck there and later jumped ahead, a false
 discontinuity: `tests/fixtures/youtube_still_opening.json`.) A frame placed by an exact frame tag isn't moved. The
 reach is kept at 2 so that frames can't be reordered within a still shot (a talking head)
@@ -355,12 +355,12 @@ The interior threshold is its own, looser than the fallback's T = 11, because he
 *fail*, not "not amber": every honest rendition must clear it. Two exceptions keep honest copies
 from failing on encoders that drift more (CI's Ubuntu x86_64 libx264 drifts further than macOS):
 
-- **Flat tiles are skipped.** An interior tile whose grey standard deviation in the frame being
-  verified is below `INTERIOR_FLAT_STD` = 2 (one flat colour, such as a black sky) has no
+- **Flat tiles are skipped.** An interior tile whose gray standard deviation in the frame being
+  verified is below `INTERIOR_FLAT_STD` = 2 (one flat color, such as a black sky) has no
   structure, so its pHash bits are float rounding noise: a black tile flipped 32 of 64 bits on
   x86 and none on macOS. Such a tile is not compared here, and it doesn't block a PARTIAL in the
   fallback. To hide an edit this way, the whole tile (a 25 %×25 % area) has to be painted one
-  colour.
+  color.
 - **Frames under 240 rows aren't checked.** Below `INTERIOR_MIN_HEIGHT` = 240 rows (after bar
   cropping) the tiles are too small to hash stably. On x86, honest copies of a 360p source drifted
   16 bits at 320×180 and 18–20 at 202×114 and 160×90, as far as a swap. Those frames get the
@@ -441,10 +441,10 @@ the interior check. Edits on the outer ring read as amber at best.
 
 ## Vertical and square crops (format v4)
 
-Most landscape video is re-posted as a centre-cropped 9:16 (Shorts, Reels, TikTok) or 1:1 copy,
+Most landscape video is re-posted as a center-cropped 9:16 (Shorts, Reels, TikTok) or 1:1 copy,
 and every frame of such a copy fails the full-frame hash and the tiles (roadmap #24). Manifest
 format `framemark-segments/4` also signs, per frame, the
-pHash and 4×4 tile hashes of a **crop window**: the middle 70 % of the centre 9:16 crop, full
+pHash and 4×4 tile hashes of a **crop window**: the middle 70 % of the center 9:16 crop, full
 height (`segments.compute_crop_hashes`; 0.39 × the frame height wide, about 22 % of a 16:9
 frame). The window geometry and the signed frame size are part of the signed payload (domain
 tags `FMSEG4`, `FMSEAL4`); v1-v3 manifests load and verify exactly as before. `framemark sign`
@@ -453,7 +453,7 @@ writes format 4 by default for any landscape or square source at least 720 px ta
 ~60-130 gzip bytes per frame.
 
 **Verifier.** A frame clearly narrower than the signed one (`CROP_NARROWER`) is reduced once to
-its **crop strip** (`segments.crop_strip`: grey, 128 rows, as wide as it would be at 720 rows),
+its **crop strip** (`segments.crop_strip`: gray, 128 rows, as wide as it would be at 720 rows),
 and a signed-window-wide cut is slid across the strip a pixel at a time, nearest the last
 position found first, so after the first frame only a few positions are tried. The strip is
 all the search needs, so the browser extension keeps one per frame instead of pixels. A position counts when its
@@ -462,11 +462,11 @@ in a pan, the next frame's window sits a few pixels away), and its tiles pass: t
 interior tile within 24 bits, the others within 18 (`CROP_INTERIOR_WORST`, `CROP_INTERIOR_REST`),
 and edge tiles as in `tile_verdict`. A caption over the crop moves the window's pHash too far to
 locate it, so when no position matches, the expected frame's tiles are tried near the last
-position (or the centre) without the pHash, as full frames fall back to tiles; only if some
+position (or the center) without the pHash, as full frames fall back to tiles; only if some
 edge tile differs, so that an overlay explains the pHash miss (with every edge intact the
 change is in the middle, which the pHash gate is there to catch). The frame is then
 **CROPPED**: amber, never green, because what was cut away wasn't checked. Any full-height crop
-that contains the window qualifies: 9:16 up to ~3 % of the width off centre, 1:1 much further.
+that contains the window qualifies: 9:16 up to ~3 % of the width off center, 1:1 much further.
 A frame the same shape as the signed one never takes this path, so a full-width copy with its
 sides replaced still fails.
 
@@ -476,8 +476,8 @@ Results (`scripts/bench_crops.py`, 4 clips × 300 frames at 720p; [docs/bench/cr
 |---|---|---|
 | 9:16 1080×1920 3 Mb/s, 720×1280 1.2 Mb/s | 0 % | 100 % / 100 % |
 | 9:16 360×640 400 kb/s | 0 % | 100 % / 100 % |
-| 9:16 0.5-3 % off centre | 0 % | 100 % / 100 % |
-| 9:16 5 % / 10 % off centre | 0 % | 5 % / 2 %, 0 % |
+| 9:16 0.5-3 % off center | 0 % | 100 % / 100 % |
+| 9:16 5 % / 10 % off center | 0 % | 5 % / 2 %, 0 % |
 | 9:16 with a caption | 0 % | 0 % / 100 % (tile fallback) |
 | 9:16 with a face-sized swap | 0 % | 7 % / 5 % (the video fails) |
 | Unrelated clips (2.16 M pairs) | | 0 false matches |
@@ -505,9 +505,9 @@ only signed from 720p sources.
 edgestrip both read 0 %), and platforms strip the MP4 metadata. So when no tag decodes,
 verifiers ask the registry's **frame index** (docs/trust-registry.md §4.15, phase 2;
 `manifest_lookup.lookup_by_frames`): 16-bit buckets of the window hash of 10 frames, at the
-centre of the strip and 3 px either side, matched against every 6th frame of each published
-format-4 manifest. Trimmed copies work; centred crops are found 8-10 query frames out of 10
-([bench/frame-index.md](bench/frame-index.md)). A crop more than ~0.5-1 % off centre may not be
+center of the strip and 3 px either side, matched against every 6th frame of each published
+format-4 manifest. Trimmed copies work; centered crops are found 8-10 query frames out of 10
+([bench/frame-index.md](bench/frame-index.md)). A crop more than ~0.5-1 % off center may not be
 found that way, though it still verifies with a manifest from a sidecar or metadata.
 
 Known limits: a crop that also zooms, and a letterboxed 9:16 copy that keeps the full width, fail

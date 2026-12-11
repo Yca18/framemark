@@ -203,12 +203,12 @@ framemark verify copy.mp4
 framemark reads the tag from the picture, fetches the manifest from the registry if the copy
 has none of its own, and checks every frame. The result:
 
-| Colour | `verify` says (exit code) | Means |
+| Color | `verify` says (exit code) | Means |
 |---|---|---|
 | **Green** | `PASS` + `TRUSTED` (0) | Intact, and the registry ties the key to the creator it names |
 | **Amber** | `UNVERIFIED` (3) or a note | Intact, but the signer wasn't checked, the identity has lapsed since signing, something is drawn over the picture, or the name looks like another creator's |
 | **Red** | `FAIL` / `UNTRUSTED` (1) | Frames changed, missing, reordered or trimmed; or the key is revoked or not the creator's |
-| **Grey** | `FAIL` (1) | No framemark signature: never signed, or the tag was destroyed |
+| **Gray** | `FAIL` (1) | No framemark signature: never signed, or the tag was destroyed |
 
 Add `-v` for per-frame results. `--key creator.pub.pem` checks against a key you already
 trust instead of the registry. `--offline --log-key KEY` checks from the proof bundle alone
@@ -256,7 +256,7 @@ browser extension) from a stripped re-upload back to the signed manifest.
 | `phash` | | No change at all | Yes, but there's no tag to find the manifest by | You can't modify the pixels at all |
 | `qr` | | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
 | `pixelcode` | | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
-| `chromawave` | | A coloured ring seal in a corner | **No** | **Deprecated** for signing |
+| `chromawave` | | A colored ring seal in a corner | **No** | **Deprecated** for signing |
 
 `dctmark`, `edgestrip` and `phash` keep their signatures in the segment manifest. `qr`,
 `pixelcode` and `chromawave` carry a full Ed25519 signature in every frame, chained to the

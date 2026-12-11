@@ -11,18 +11,18 @@ neither limit: for every manifest published to the registry it keeps one row per
 * kind ``"crop"``: the crop-window pHash (format 4, the default from 720p).
 
 A lookup sends only buckets: ``QUERY_FRAMES`` frames spread over what the client has, each as
-the full-frame pHash, or for a crop the window at the centre of the crop strip and
+the full-frame pHash, or for a crop the window at the center of the crop strip and
 ``CROP_QUERY_SHIFTS`` pixels either side.  Any query frame may match any indexed frame, so a
 trimmed copy works.  The answer is rows (seal hash, video tag, frame), never hashes: the client
 ranks candidates by how many query frames hit them in a plausible order (:func:`rank`), fetches
 the few best manifests by tag, and decides with full hashes, signatures and the key check, as for
 a tag lookup.  The registry can hide a manifest this way but never make one verify.
 
-Measured (``scripts/bench_frame_index.py``, docs/bench/frame-index.md): a centred crop's bucket
+Measured (``scripts/bench_frame_index.py``, docs/bench/frame-index.md): a centered crop's bucket
 matches the signed one on 85-93 % of frames, and the nearest indexed frame's (every 6th) on
 71-85 %; a lookup hits 8-10 of its 10 query frames.  A bucket survives about 2 px of shift at 720
-rows, so ±3 px covers crops within ~0.5 % of centre reliably (platform auto-crops are centred);
-from ~1 % off centre a crop may not be found from its pixels, though it still verifies with a
+rows, so ±3 px covers crops within ~0.5 % of center reliably (platform auto-crops are centered);
+from ~1 % off center a crop may not be found from its pixels, though it still verifies with a
 manifest found another way.
 
 Privacy: as for fingerprints, the registry sees at most ``MAX_QUERY_PREFIXES`` 16-bit buckets per
@@ -43,7 +43,7 @@ KINDS = ("full", "crop")
 FRAME_STEP = 6                  # every 6th frame is indexed (5 a second at 30 fps)
 PREFIX_BITS = 16
 QUERY_FRAMES = 10
-CROP_QUERY_SHIFTS = (0, -3, 3)  # strip pixels (720-row scale) around the centre
+CROP_QUERY_SHIFTS = (0, -3, 3)  # strip pixels (720-row scale) around the center
 MAX_QUERY_PREFIXES = 32         # server-enforced too
 MAX_ROWS = 2000                 # most rows one lookup returns
 MIN_MATCHES = 4                 # query frames that must hit one manifest, in order
@@ -99,7 +99,7 @@ def full_query(phashes: list[int]) -> Query:
 
 
 def crop_window_hash(strip: np.ndarray, shift: int = 0) -> int | None:
-    """pHash of the signed-window-wide cut of a crop strip, ``shift`` pixels from its centre
+    """pHash of the signed-window-wide cut of a crop strip, ``shift`` pixels from its center
     (None if it doesn't fit)."""
     iw = crop_window_width(CROP_WORK_HEIGHT)
     x = (strip.shape[1] - iw) // 2 + shift

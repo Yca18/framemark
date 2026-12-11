@@ -56,7 +56,7 @@ class Status:
                     detail: str = "", identity_severity: str | None = None,
                     partial: int = 0, foreign: bool = False, cropped: int = 0,
                     derived: str | None = None, derived_amber: bool = False) -> "Status":
-        """Summarise running counters into one state.
+        """Summarize running counters into one state.
 
         * any invalid frame or a failed seal → invalid (sticky)
         * ``identity_severity`` (from ``identity.registry_display``): "invalid" (e.g. the

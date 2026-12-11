@@ -6,7 +6,7 @@
 #
 #   tiktok_letterbox   landscape video letterboxed into 1080x1920, ~2.5 Mbit/s H.264, metadata dropped
 #   ig_landscape       1080 px wide, ~2 Mbit/s H.264, metadata dropped
-#   reels_fill         centre-cropped to 9:16 and scaled to 1080x1920 (the "fill screen" crop)
+#   reels_fill         center-cropped to 9:16 and scaled to 1080x1920 (the "fill screen" crop)
 #   tiktok_unpad       tiktok_letterbox with the black bars cropped off again (what a verifier that
 #                      detects letterboxing would check)
 #   screencap          tiktok_letterbox shown on a 1170x2532 phone screen with app UI in the bars,

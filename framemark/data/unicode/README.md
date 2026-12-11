@@ -8,7 +8,7 @@ Read from the package at runtime; never fetched.
 | `confusables.txt` | https://www.unicode.org/Public/security/latest/confusables.txt (UTS #39) | 18.0.0 (2026-08-06) |
 | `Scripts.txt` | https://www.unicode.org/Public/UCD/latest/ucd/Scripts.txt (UAX #24) | 18.0.0 (2026-06-29) |
 
-Licence: Unicode License v3 / Unicode Terms of Use, https://www.unicode.org/terms_of_use.html
+License: Unicode License v3 / Unicode Terms of Use, https://www.unicode.org/terms_of_use.html
 (copyright and terms are in each file's header, kept unmodified).
 
 Refresh with `python scripts/update_unicode_data.py`, then run the confusables tests. A new

@@ -229,7 +229,7 @@ framemark sign talk.mp4 --key my-key.pem --creator-id example.test --style edges
   clip after platform-style compression, down to 240p. `edgestrip` still reads its tag on
   every frame there; `dctmark`'s tag fades at low bitrates, so frames are matched by
   picture alone. If you sign landscape and the platform crops it to fill the screen, a source
-  of 720p or more still verifies, as "cropped" in amber: only the centre was checked. Export in
+  of 720p or more still verifies, as "cropped" in amber: only the center was checked. Export in
   9:16 before signing if you want green.
 - **Can't change the picture at all?** Use `phash`, and post the `.segments.json` manifest
   next to the video, because a re-uploaded copy can't be looked up without it.
@@ -269,7 +269,7 @@ the final cut.
 | Platform re-encodes it and strips the metadata | Usually still checks. The tag in the picture finds the published manifest. In our test a CRF 28 re-encode with metadata removed passed. |
 | Downscaled hard (to 360p at CRF 30) | May fail on a frame or two. In our test one frame in 600 failed, so the result was red. |
 | Trimmed, cut or reordered | Fails, by design. A trimmed copy reports "Reached end: NO — trimmed?". |
-| Cropped to 9:16 or square around the centre (a landscape source of 720p or more) | Amber "cropped": the part shown matches, what was cut away wasn't checked. With no tag left, `verify` and the extension's popup check find the manifest from the frames. |
+| Cropped to 9:16 or square around the center (a landscape source of 720p or more) | Amber "cropped": the part shown matches, what was cut away wasn't checked. With no tag left, `verify` and the extension's popup check find the manifest from the frames. |
 | Cropped elsewhere, filtered, overlaid with captions | Fails, or amber where only the edges changed. |
 | Screen-recorded or re-filmed | Fails. |
 
@@ -331,10 +331,10 @@ Two tampered copies of Earth A, which should fail:
 
 ### Reading the result
 
-The players show one coloured status bar; `verify` prints the same verdict as text and an
+The players show one colored status bar; `verify` prints the same verdict as text and an
 exit code.
 
-| Colour | Player shows | `verify` says (exit code) | What it means |
+| Color | Player shows | `verify` says (exit code) | What it means |
 |---|---|---|---|
 | **Green** | ✓ Signed by example.test | `PASS` + `TRUSTED` (0) | Intact, and the registry ties the key to that creator. |
 | **Amber** | ? Signer not checked | `UNVERIFIED` (3) | Intact, but nothing checked who owns the key (no registry and no `--key`). Anyone can make a key and call themselves anything. |
@@ -344,7 +344,7 @@ exit code.
 | **Amber** | ~ Signed by X, cropped | `CROPPED` (3) | A vertical or square crop of X's signed video: the part shown matches, what was cut away wasn't checked. |
 | **Amber** | ! Partly unverified | warnings | Some frames couldn't be read. |
 | **Red** | ✗ Changed since signing / not from creator | `FAIL` or `UNTRUSTED` (1) | Frames changed, missing or reordered; trimmed; or the key is revoked or not the creator's. |
-| **Grey** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
+| **Gray** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
 
 "First signed by X on <date>" in amber means the same footage was anchored earlier by
 another creator. That's evidence of an earlier signature, not proof of who made it.
@@ -439,7 +439,7 @@ End a delegation early with the `framemark revoke` command it prints.
 | `sign` exits 1 after "Signed …" with an anchoring error | The signed files are kept. Register the key first, then run the `framemark anchor …` command it printed. |
 | `verify` says `UNVERIFIED` (exit 3) | Nothing checked who owns the key: the registry couldn't be reached, or `FRAMEMARK_REGISTRY_URL=off`. Check your connection, or pass `--key PUB.pem`. |
 | `verify` says `UNTRUSTED` | The key isn't an active key for that creator, is revoked, or the identity is stale. Run `framemark lookup <domain>`. |
-| `verify` on an unsigned video talks about QR codes and a missing seal | It found no framemark tag and fell back to the oldest format. The video isn't signed (grey). |
+| `verify` on an unsigned video talks about QR codes and a missing seal | It found no framemark tag and fell back to the oldest format. The video isn't signed (gray). |
 | Identity shows `stale` | The registry couldn't re-check your domain within 30 days. Fix the record, then `framemark reverify <domain>`. |
 | `ffmpeg` / `ffprobe` not found | Install ffmpeg (section 2) and make sure it's on your `PATH`. |
 
@@ -457,7 +457,7 @@ framemark verify /tmp/practice.signed.mp4 -k /tmp/practice.pub.pem
 ```
 
 A sample clip is in `samples/apollo11_one_small_step.mp4`. Registry commands (`register`,
-`anchor`, `lookup`) need a registry, so they can't be practised this way.
+`anchor`, `lookup`) need a registry, so they can't be practiced this way.
 
 More detail: [README.md](../README.md), the design in
 [trust-registry.md](trust-registry.md), and the threat model in

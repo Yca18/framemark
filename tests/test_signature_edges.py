@@ -1,5 +1,5 @@
 """Edge cases of the core's signature and proof checks that the feature tests don't reach:
-trimmed or re-labelled videos (``frame.VideoSeal``, ``FrameVerifier``), short or padded Merkle
+trimmed or re-labeled videos (``frame.VideoSeal``, ``FrameVerifier``), short or padded Merkle
 proofs, and witness counting on signed tree heads (``translog``).
 """
 
@@ -60,8 +60,8 @@ def test_seal_refuses_the_wrong_signer_and_tampered_fields():
     frames = _frames(key)
     seal = VideoSeal.create(key, frames)
     assert not seal.verify(other.public_key, frames)
-    relabelled = VideoSeal(**{**seal.__dict__, "creator_id": "evil.example"})
-    assert not relabelled.verify(key.public_key, frames)
+    relabeled = VideoSeal(**{**seal.__dict__, "creator_id": "evil.example"})
+    assert not relabeled.verify(key.public_key, frames)
 
 
 def test_standalone_seal_check_refuses_mismatches_and_forgeries():

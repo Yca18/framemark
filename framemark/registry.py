@@ -19,18 +19,18 @@ Record types::
     revoke_attest  signed by the same attester: withdraws an attestation
     resolve_dispute  signed by an attester: human-reviewed outcome of a contested identity
               (force a vetoed/pending re-registration through, or revoke named keys and
-              activate a freshly proven one).  Clients honour it only if they trust the
+              activate a freshly proven one).  Clients honor it only if they trust the
               attester; see ``CreatorState.under_policy``.
     reverify  owner refresh signed by the named key, or an unsigned registry re-check
     anchor    signed by an active, unexpired key: logs the ``seal_hash`` of a VideoSeal or a
               SegmentManifest (or a batch Merkle root of many) so the log's ``logged_at`` becomes the seal's trusted
               signing time.  Anchors sit *outside* the creator's ``prev`` chain (no ``prev``)
               and never change key state; see ``check_anchor`` and docs §4.6.
-    delegate  signed by an active (owner) key and the delegate key: authorises an
+    delegate  signed by an active (owner) key and the delegate key: authorizes an
               operator-held signing key (hosted signing) with a required, capped
               ``expires_at``, a scope and an operator label.  Status ``delegated``: it
               signs videos ("signed via <operator> for <creator>") but can never
-              authorise registry records.  Ends with ``revoke`` or at expiry.
+              authorize registry records.  Ends with ``revoke`` or at expiry.
 
 Creator IDs are typed: a bare domain (``cnn.com``) is proven by DNS TXT or
 ``.well-known``; a platform account (``twitch:12345``) is proven by signing in
@@ -148,7 +148,7 @@ RECORD_TYPES = (*RECORD_TYPES, "delegate")
 DELEGATE_MAX_LIFETIME = timedelta(days=30)
 DELEGATE_PURPOSES = ("hosted-signing",)
 DELEGATE_OPERATOR_MAX = 64
-# A delegate key ends with its authorising key when that key ends untrusted.
+# A delegate key ends with its authorizing key when that key ends untrusted.
 DELEGATE_AUTHORISER_REVOKED = "authoriser_revoked"
 TRUSTED_STATUSES = (*TRUSTED_STATUSES, "delegated")
 
@@ -168,8 +168,8 @@ class KeyStatus(str, Enum):
     RETIRED = "retired"     # no longer used to sign; old content still verifies
     REVOKED = "revoked"     # compromised, lost, transferred or taken away by dispute: never trusted
     EXPIRED = "expired"     # short-lived or delegate key past its expires_at: no longer trusted
-    # Operator-held key authorised by a ``delegate`` record: trusted to sign videos (shown as
-    # "signed via <operator>"), never to authorise registry records.  Being a separate status
+    # Operator-held key authorized by a ``delegate`` record: trusted to sign videos (shown as
+    # "signed via <operator>"), never to authorize registry records.  Being a separate status
     # (not ACTIVE) makes every "must be an active key" check fail closed for delegates.
     DELEGATED = "delegated"
     # Never stored in the log state: reported by ``CreatorState.under_policy`` for keys a
@@ -322,7 +322,7 @@ def make_register(creator_id: str, key: CreatorKey, *, prev: str | None = None,
 
 
 def make_veto(creator_id: str, signer: CreatorKey, pending_index: int, *, prev: str | None,
-              reason: str = "not authorised by the owner") -> dict:
+              reason: str = "not authorized by the owner") -> dict:
     record = {
         "type": "veto",
         "creator_id": normalize_creator_id(creator_id),
@@ -356,7 +356,7 @@ def make_add_key(creator_id: str, signer: CreatorKey, new_key: CreatorKey, *, pr
 def make_delegate(creator_id: str, signer: CreatorKey, delegate_public_key_b64: str, *, operator: str,
                   expires_at: str, prev: str | None, max_videos: int | None = None,
                   purpose: str = "hosted-signing") -> dict:
-    """Authorise an operator-held key.  Signed here by the creator's ``signer`` only: the
+    """Authorize an operator-held key.  Signed here by the creator's ``signer`` only: the
     operator adds the delegate key's own signature (``sign_record``) before submitting."""
     scope: dict = {"purpose": purpose}
     if max_videos is not None:
@@ -575,7 +575,7 @@ class KeyInfo:
     reason: str | None = None
     compromised_since: str | None = None
     expires_at: str | None = None       # short-lived keys (add_key with expires_at, delegate)
-    # Delegate keys only: {"operator", "scope", "delegated_by" (authorising key id)}.
+    # Delegate keys only: {"operator", "scope", "delegated_by" (authorizing key id)}.
     delegate: dict | None = None
 
     def to_dict(self) -> dict:
@@ -701,7 +701,7 @@ class CreatorState:
         agrees on it and later records chain), but a client should not let an
         attester it does not trust decide who owns an identity.  Such a client
         fails closed: every key the untrusted resolution activated, ended or
-        cancelled, and every key added after it, is reported as DISPUTED (keys
+        canceled, and every key added after it, is reported as DISPUTED (keys
         already REVOKED stay revoked).  Neither side of the dispute verifies for
         that client; content signed by untouched, earlier keys still does.
         """
@@ -907,7 +907,7 @@ def check_anchor(creator_entries: "list[tuple[int, bytes]]", anchor_index: int, 
     entries logged before it and running ``apply_entry`` on the anchor, so the key must have
     been active and unexpired, *in the log's own order*, when the anchor was logged.  Also
     checks the batch inclusion proof, that the anchoring key is the seal's key, and that
-    ``logged_at`` is consistent with its neighbours (no backdating past an earlier entry), and
+    ``logged_at`` is consistent with its neighbors (no backdating past an earlier entry), and
     that the creator's identity was fresh under ``policy`` (default ``DEFAULT_POLICY``) when the
     anchor was logged: ``verified_at`` within the window and no failed re-check since, as of the
     anchor's index.  An anchor logged under a lapsed identity doesn't count (docs §4.6).
@@ -1121,7 +1121,7 @@ def apply_entry(state: CreatorState | None, leaf: bytes, index: int,
         if info is None or info.status != KeyStatus.ACTIVE:
             raise RegistryError("signer is not an active key of this creator")
         if not _sig_valid(record, sigs, info.public_key_b64):
-            raise RegistryError("missing or invalid signature by the authorising key")
+            raise RegistryError("missing or invalid signature by the authorizing key")
         return info
 
     if rtype == "register":
@@ -1201,10 +1201,10 @@ def apply_entry(state: CreatorState | None, leaf: bytes, index: int,
         target = new.keys.get(record.get("key_id") or "")
         if target is None:
             raise RegistryError("unknown key")
-        authorised = _sig_valid(record, sigs, target.public_key_b64) or any(
+        authorized = _sig_valid(record, sigs, target.public_key_b64) or any(
             _sig_valid(record, sigs, k.public_key_b64) for k in new.active_keys()
         )
-        if not authorised:
+        if not authorized:
             raise RegistryError("revoke must be signed by the key itself or an active key")
         end_key(target.key_id, record.get("reason") or "", record.get("compromised_since"))
 
@@ -1322,7 +1322,7 @@ def _apply_anchor(state: CreatorState | None, entry: dict) -> CreatorState:
     return state
 def _revoke_delegates_of(state: CreatorState, kid: str, index: int, at: str) -> None:
     """A key that ends untrusted (compromised, lost, transferred) takes the delegate keys it
-    authorised with it: whoever held it may have minted them."""
+    authorized with it: whoever held it may have minted them."""
     for k in state.keys.values():
         if k.delegate and k.delegate.get("delegated_by") == kid and k.status != KeyStatus.REVOKED:
             k.status, k.reason = KeyStatus.REVOKED, DELEGATE_AUTHORISER_REVOKED
@@ -1331,10 +1331,10 @@ def _revoke_delegates_of(state: CreatorState, kid: str, index: int, at: str) -> 
 
 def _apply_delegate(new: CreatorState, record: dict, sigs: list[dict], logged_dt: datetime, *,
                     active_signer: Callable, add_key: Callable) -> None:
-    """``delegate``: an owner key authorises an operator-held signing key (mutates ``new``)."""
+    """``delegate``: an owner key authorizes an operator-held signing key (mutates ``new``)."""
     if not new.entry_indexes:
         raise RegistryError("creator must register before delegating")
-    # Only an ACTIVE owner key: a delegate (status DELEGATED) can never authorise another.
+    # Only an ACTIVE owner key: a delegate (status DELEGATED) can never authorize another.
     signer = active_signer(record.get("signer_key_id"))
     b64 = _require_key(record, "delegate_public_key_b64")
     if not _sig_valid(record, sigs, b64):
@@ -1361,7 +1361,7 @@ def _apply_delegate(new: CreatorState, record: dict, sigs: list[dict], logged_dt
     if exp_dt - logged_dt > DELEGATE_MAX_LIFETIME:
         raise RegistryError(f"a delegation may last at most {DELEGATE_MAX_LIFETIME.days} days")
     if signer.expires_at and exp_dt > parse_timestamp(signer.expires_at):
-        raise RegistryError("a delegation cannot outlive the short-lived key that authorises it")
+        raise RegistryError("a delegation cannot outlive the short-lived key that authorizes it")
     add_key(b64, KeyStatus.DELEGATED)
     info = new.keys[key_id_for(b64)]
     info.expires_at = exp_dt.isoformat()
@@ -1372,7 +1372,7 @@ def _apply_resolution(new: CreatorState, record: dict, sigs: list[dict], proof: 
                       logged_at: str, *, add_key: Callable, end_key: Callable) -> None:
     """``resolve_dispute``: an attester's ruling on a contested identity (mutates ``new``).
 
-    Deterministic for every replica.  Whether a *client* honours it is a trust-policy
+    Deterministic for every replica.  Whether a *client* honors it is a trust-policy
     question answered later by ``CreatorState.under_policy``.  Which attesters may
     submit one is the log's admission rule (``RegistryLog.attesters``).
     """
@@ -1442,13 +1442,13 @@ def _apply_resolution(new: CreatorState, record: dict, sigs: list[dict], proof: 
         if k.key_id not in ended:
             ended.append(k.key_id)
 
-    # A ruling settles the identity: any other re-registration still waiting is cancelled.
-    cancelled = []
+    # A ruling settles the identity: any other re-registration still waiting is canceled.
+    canceled = []
     for p in list(new.pending):
         new.pending.remove(p)
         k = new.keys[p["key_id"]]
         k.status, k.reason, k.ended_index, k.ended_at = KeyStatus.REVOKED, "dispute", index, logged_at
-        cancelled.append(k.key_id)
+        canceled.append(k.key_id)
 
     # The only way a vetoed (REVOKED) key comes back: an attester's public ruling.
     info.status = KeyStatus.ACTIVE
@@ -1461,7 +1461,7 @@ def _apply_resolution(new: CreatorState, record: dict, sigs: list[dict], proof: 
     new.disputes.append({
         "index": index, "dispute_id": dispute_id, "attester_key_id": key_id_for(att_b64),
         "action": action, "activated_key_id": kid, "ended_key_ids": ended,
-        "cancelled_key_ids": cancelled, "reason": record["reason"], "summary": summary,
+        "cancelled_key_ids": canceled, "reason": record["reason"], "summary": summary,
         "logged_at": logged_at,
     })
 
@@ -1523,7 +1523,7 @@ class DomainProofError(RegistryError):
 
 
 class DomainProofChecker:
-    """Checks that a domain authorises a key, via DNS TXT or HTTPS well-known."""
+    """Checks that a domain authorizes a key, via DNS TXT or HTTPS well-known."""
 
     def __init__(self, *, http_get: HttpGet | None = None, txt_lookup: TxtLookup | None = None) -> None:
         self._http_get = http_get or default_http_get

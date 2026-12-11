@@ -12,8 +12,8 @@ False positives (a dark scene taken for bars) are an accuracy risk, not a securi
 they would make a genuine video fail, so detection is strict:
 
 * a bar is a run of rows (or columns) from the edge that are flat (low spread, compression
-  noise tolerated) and the same colour as the corner;
-* bars come in balanced pairs (top/bottom or left/right within a few px) of the same colour,
+  noise tolerated) and the same color as the corner;
+* bars come in balanced pairs (top/bottom or left/right within a few px) of the same color,
   as padding to a fixed canvas always is;
 * the picture left over must not itself be flat;
 * the same bars must appear on every one of the first ``sample`` informative frames
@@ -32,7 +32,7 @@ import cv2
 import numpy as np
 
 FLAT_STD = 6.0          # max spread of a bar row/column (x264 at crf 28 measured <= ~3)
-COLOUR_TOL = 10.0       # max distance of a bar row's mean from the corner colour
+COLOR_TOL = 10.0       # max distance of a bar row's mean from the corner color
 MIN_BAR = 0.02          # a bar is at least 2 % of the dimension...
 MIN_BAR_PX = 4          # ...and at least this many px
 MIN_PICTURE = 0.25      # the picture keeps at least 25 % of each dimension
@@ -70,8 +70,8 @@ class Crop:
 
 
 def _run(lines_mean: np.ndarray, lines_std: np.ndarray, ref: np.ndarray) -> int:
-    """How many leading lines (rows or columns) are flat and the reference colour."""
-    ok = (lines_std <= FLAT_STD) & (np.abs(lines_mean - ref).max(axis=1) <= COLOUR_TOL)
+    """How many leading lines (rows or columns) are flat and the reference color."""
+    ok = (lines_std <= FLAT_STD) & (np.abs(lines_mean - ref).max(axis=1) <= COLOR_TOL)
     bad = np.flatnonzero(~ok)
     return int(bad[0]) if bad.size else len(ok)
 
@@ -94,7 +94,7 @@ def _flat(frame: np.ndarray) -> bool:
 
 
 def _line_stats(f: np.ndarray, axis: int) -> tuple[np.ndarray, np.ndarray]:
-    """Per-line mean colour (n, channels) and max per-channel std (n,) along *axis*."""
+    """Per-line mean color (n, channels) and max per-channel std (n,) along *axis*."""
     dim = 1 if axis == 1 else 0                         # cv2.reduce: 1 = to a column
     mean = cv2.reduce(f, dim, cv2.REDUCE_AVG)
     sq = cv2.reduce(f * f, dim, cv2.REDUCE_AVG)
@@ -118,11 +118,11 @@ def detect_bars(frame: np.ndarray) -> Crop | None:
     col_mean, col_std = _line_stats(cols, axis=0)
     t = _run(row_mean, row_std, row_mean[0])
     b = _run(row_mean[::-1], row_std[::-1], row_mean[-1])
-    if (p := _pair(t, b, h)) and np.abs(row_mean[0] - row_mean[-1]).max() <= COLOUR_TOL:
+    if (p := _pair(t, b, h)) and np.abs(row_mean[0] - row_mean[-1]).max() <= COLOR_TOL:
         top, bottom = p
     l_ = _run(col_mean, col_std, col_mean[0])
     r = _run(col_mean[::-1], col_std[::-1], col_mean[-1])
-    if (p := _pair(l_, r, w)) and np.abs(col_mean[0] - col_mean[-1]).max() <= COLOUR_TOL:
+    if (p := _pair(l_, r, w)) and np.abs(col_mean[0] - col_mean[-1]).max() <= COLOR_TOL:
         left, right = p
     if not (top or left):
         return None

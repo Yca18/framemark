@@ -64,7 +64,7 @@ ALPHA = 120.0           # target |projection| per bit (orthonormal-DCT luma unit
                         # the payload to be held constant per segment -- a per-frame
                         # payload is quantized away by inter prediction at any alpha
                         # that stays invisible.
-LAMBDA = 1.0            # fraction of host interference cancelled (1 = full ISS)
+LAMBDA = 1.0            # fraction of host interference canceled (1 = full ISS)
 _REFINE_ITERS = 2       # top-up passes after upsampling + rounding
 _MASK_MIN, _MASK_MAX = 0.4, 2.5
 _SEED = 0x46524D4B       # "FRMK" — layout is fixed, independent of resolution and content
@@ -111,7 +111,7 @@ def _to_canon(luma: np.ndarray) -> np.ndarray:
 
 
 # The 8x8 block DCT as two broadcast matmuls (D B D^T).  It was a three-operand
-# ``np.einsum``, which numpy runs as one unoptimised loop: ~20x slower and most of the
+# ``np.einsum``, which numpy runs as one unoptimized loop: ~20x slower and most of the
 # signing time (roadmap #21).  The results differ by ~1e-13, and the marked pixels
 # are byte-identical (tests/test_signing_speed.py pins them).
 def _block_dct(canon: np.ndarray) -> np.ndarray:

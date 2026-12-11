@@ -34,8 +34,8 @@ def _clip(n=40, h=360, w=640, seed=0) -> list[np.ndarray]:
     return [np.ascontiguousarray(base[:, i * 8:i * 8 + w]) for i in range(n)]
 
 
-def _pad(frames, top=0, bottom=0, left=0, right=0, colour=(0, 0, 0)):
-    return [cv2.copyMakeBorder(f, top, bottom, left, right, cv2.BORDER_CONSTANT, value=colour)
+def _pad(frames, top=0, bottom=0, left=0, right=0, color=(0, 0, 0)):
+    return [cv2.copyMakeBorder(f, top, bottom, left, right, cv2.BORDER_CONSTANT, value=color)
             for f in frames]
 
 
@@ -67,7 +67,7 @@ def test_detects_letterbox_and_pillarbox_any_flat_colour():
     f = _clip(1)[0]
     lb = detect_bars(_noisy(_pad([f], top=140, bottom=140))[0])
     assert (lb.top, lb.bottom, lb.left, lb.right) == pytest.approx((140, 140, 0, 0), abs=2)
-    pb = detect_bars(_noisy(_pad([f], left=200, right=200, colour=(40, 90, 200)))[0])
+    pb = detect_bars(_noisy(_pad([f], left=200, right=200, color=(40, 90, 200)))[0])
     assert (pb.top, pb.bottom, pb.left, pb.right) == pytest.approx((0, 0, 200, 200), abs=2)
     assert detect_bars(f) is None
 
@@ -87,7 +87,7 @@ def test_dark_scene_is_not_cropped():
 
 
 def test_static_black_surround_off_centre_is_not_cropped():
-    """A still, perfectly black frame with an off-centre subject: uneven 'bars' aren't bars."""
+    """A still, perfectly black frame with an off-center subject: uneven 'bars' aren't bars."""
     f = np.zeros((360, 640, 3), np.uint8)
     f[40:200, 300:600] = _clip(1, 160, 300)[0]
     c = BarCropper()
@@ -122,7 +122,7 @@ def test_black_fade_in_does_not_block_detection():
 def test_letterboxed_and_pillarboxed_renditions_pass(signed):
     frames, m = signed
     letter = _noisy(_pad(frames, top=140, bottom=140))
-    pillar = _noisy(_pad(frames, left=220, right=220, colour=(250, 250, 250)))
+    pillar = _noisy(_pad(frames, left=220, right=220, color=(250, 250, 250)))
     assert _pass_rate(m, letter, autocrop=False) < 0.5         # the bug
     assert _pass_rate(m, letter) == 1.0
     assert _pass_rate(m, pillar) == 1.0

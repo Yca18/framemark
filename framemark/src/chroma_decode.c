@@ -61,7 +61,7 @@
 #define SAMPLES_PER_CELL      26
 #define INTERIOR_MARGIN_PX    0
 
-/* ---- Colour model — must match the constants in chromawave.py ---- */
+/* ---- Color model — must match the constants in chromawave.py ---- */
 static const double LUMA_WEIGHTS[3] = { 0.299, 0.587, 0.114 };   /* R, G, B */
 static const double LUMA_STEP = 32.0;
 static const double PALETTE_LUMA[8] = {

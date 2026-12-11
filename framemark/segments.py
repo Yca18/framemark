@@ -42,11 +42,11 @@ be reported as ``PARTIAL`` ("matches except where something is drawn over it", a
 failing outright; an edit in the middle still fails.
 
 Format v4 (roadmap #24, ``scripts/bench_crops.py``) also signs, per frame, the pHash and tile
-hashes of a narrow window: the middle ``CROP_INNER`` of the centre 9:16 crop, full height. A
+hashes of a narrow window: the middle ``CROP_INNER`` of the center 9:16 crop, full height. A
 landscape video re-posted as a vertical or square crop fails every frame against the full-frame
 hashes; a verifier slides that window across a frame *narrower than the signed one* and reports
 the frame ``CROPPED`` ("a crop of the signed video", amber) when it matches. Any full-height crop
-containing the window qualifies: 9:16 up to about 4.7 % of the width off centre, 1:1 much more.
+containing the window qualifies: 9:16 up to about 4.7 % of the width off center, 1:1 much more.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ from .keys import CreatorKey, CreatorPublicKey
 FORMAT_V1 = "framemark-segments/1"     # 64-bit pHash
 FORMAT = "framemark-segments/2"        # 256-bit pHash
 FORMAT_V3 = "framemark-segments/3"     # 256-bit pHash + per-frame tile hashes (current default)
-FORMAT_V4 = "framemark-segments/4"     # v3 + per-frame hashes of a centre crop window (opt-in)
+FORMAT_V4 = "framemark-segments/4"     # v3 + per-frame hashes of a center crop window (opt-in)
 SEGMENT_FORMATS = (FORMAT_V4, FORMAT_V3, FORMAT, FORMAT_V1)   # every format from_dict reads
 HASH_BITS = 256
 SEGMENT_FRAMES = 30
@@ -105,18 +105,18 @@ TILE_THRESHOLDS = {64: 11, 16: 5}
 TILE_MIN_SHARE = 0.5           # at least half the tiles must match
 _TILE_PX = {64: 32, 16: 16}
 # v3: a frame whose full pHash passes must also match its interior tiles (the ones off the outer
-# ring: the centre 2x2 of a 4x4 grid), each within the tile threshold.  The 256-bit full pHash
+# ring: the center 2x2 of a 4x4 grid), each within the tile threshold.  The 256-bit full pHash
 # lets ~92 % of face-sized (20 % x 20 %) central swaps through; this catches them for ~2-3 ms per
 # frame.  Rule and numbers: scripts/bench_interior_tiles.py, docs/verification-markers.md.
 # Its own threshold, looser than TILE_THRESHOLDS: it decides failure, not amber, so an honest
 # re-encode must clear it (honest drift <= 14 even at CRF 35, face-sized swaps >= 16: docs/verification-markers.md).
 INTERIOR_THRESHOLDS = {64: 15, 16: 5}
 INTERIOR_MAX_MISSES = 0
-# A tile that is flat (one colour, grey std below this) in the frame being verified is skipped:
+# A tile that is flat (one color, grey std below this) in the frame being verified is skipped:
 # its DCT has no structure, so its pHash bits are float rounding noise that differs between
 # machines and encoders (a black area flipped 32 of 64 bits on CI's x86 libx264, 0 on macOS).
 # Honest flat tiles measure 0.0; swapped tiles in the benchmark >= 3.4.  Hiding an edit this way
-# means painting a whole tile (a 25 % x 25 % area) one flat colour.
+# means painting a whole tile (a 25 % x 25 % area) one flat color.
 INTERIOR_FLAT_STD = 2.0
 # Below this many rows (after bar cropping) tiles are too small to hash stably across encoders:
 # on x86 libx264 honest copies drifted 16-20 bits at 180 rows and below, as far as a swap.  Such
@@ -129,9 +129,9 @@ INTERIOR_MIN_HEIGHT = 240    # tile resized to this square before the DCT (image
 RESYNC_FRAMES = 2
 
 # -- crop windows (format v4, roadmap #24) ------------------------------------------------------
-# The signed window: full height, CROP_INNER of the width of a CROP_ASPECT crop, centred. Its
+# The signed window: full height, CROP_INNER of the width of a CROP_ASPECT crop, centered. Its
 # width is CROP_INNER * 9/16 of the frame height (0.39 h); scripts/bench_crops.py measured it
-# surviving 9:16 crops up to 3 % of a 16:9 frame's width off centre (fails from 5 %), and 0 false
+# surviving 9:16 crops up to 3 % of a 16:9 frame's width off center (fails from 5 %), and 0 false
 # matches against unrelated footage.
 CROP_ASPECT = (9, 16)
 CROP_INNER_PERMILLE = 700
@@ -263,7 +263,7 @@ def signs_crops(width: int, height: int) -> bool:
 
 
 def crop_window(rgb: np.ndarray) -> np.ndarray:
-    """The signed window of a frame: centred, full height, ``crop_window_width(h)`` wide."""
+    """The signed window of a frame: centered, full height, ``crop_window_width(h)`` wide."""
     h, w = rgb.shape[:2]
     iw = min(w, crop_window_width(h))
     x = (w - iw) // 2
@@ -1027,7 +1027,7 @@ class SegmentStreamVerifier:
             return fc
         # A caption or sticker over the crop moves the window's pHash too far to locate it, but
         # its tiles still pass: try the expected frame's tiles where the window was last (or at
-        # the centre), as full frames fall back to tiles.  Only if some edge tile differs: an
+        # the center), as full frames fall back to tiles.  Only if some edge tile differs: an
         # overlay must explain the pHash miss.  With every edge intact the change is in the
         # middle (a face swap), which the pHash gate is there to catch.
         if expected < n:
@@ -1173,7 +1173,7 @@ class SegmentStreamVerifier:
             # around a boundary the accumulator can still report the previous
             # segment, so if nothing matches there, fall back to plain alignment.
             # The expected next frame always wins when it matches: the tag is
-            # for (re)synchronising, not for overriding a consistent stream.
+            # for (re)synchronizing, not for overriding a consistent stream.
             seg = self.manifest.segments[tag.frame_number]
             de = (hamming(ph, self._ints[expected]) if expected < len(self._ph) else None)
             if de is not None and de <= self._threshold:

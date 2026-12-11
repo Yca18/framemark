@@ -96,7 +96,7 @@ VISIBLE_RADIUS = OUTER_RADIUS + RING_GAP
 SEAL_DIAMETER  = int(math.ceil(VISIBLE_RADIUS * 2))
 
 # ---------------------------------------------------------------------------
-# Colours — 8 states per cell (3 bits: c,m,y), muted/darkened to fit the
+# Colors — 8 states per cell (3 bits: c,m,y), muted/darkened to fit the
 # brand teal.  A cell's color is BASE plus whichever channel deltas are "on":
 #
 #     color(c, m, y) = BASE + c*DELTA_C + m*DELTA_M + y*DELTA_Y
@@ -178,7 +178,7 @@ _GAP_BANDS = _gap_bands()
 # ---------------------------------------------------------------------------
 # Render LUT — precomputed once: which cell (if any) does each seal pixel
 # belong to.  Geometry is fixed (independent of any frame's dimensions), so
-# this never needs to be recomputed.  Used by both encode (vectorised
+# this never needs to be recomputed.  Used by both encode (vectorized
 # rendering) and, indirectly, nothing on the decode side (decode instead
 # samples a handful of points per cell via _sample_lut below).
 # ---------------------------------------------------------------------------
@@ -293,7 +293,7 @@ def encode(frame_sig: FrameSignature) -> Image.Image:
         )
     bits += [0] * (CAPACITY_BITS - len(bits))
 
-    # Vectorised rendering: look up each cell's (c, m, y) color in one shot
+    # Vectorized rendering: look up each cell's (c, m, y) color in one shot
     # rather than issuing one draw call per cell (the latter dominated
     # encode time badly enough to make signing a whole video noticeably slow).
     cmy = np.array(bits, dtype=np.int64).reshape(TOTAL_CELLS, 3)
@@ -306,7 +306,7 @@ def encode(frame_sig: FrameSignature) -> Image.Image:
     img[data_mask]   = cell_colors[cell_index[data_mask]]
     img[center_mask] = _CENTER_FILL
 
-    # Vectorised sweep: light up whichever gap-band pixels currently fall
+    # Vectorized sweep: light up whichever gap-band pixels currently fall
     # within that band's rotating angular window. Each band's own (rows,
     # cols, phi) are precomputed once — gap bands are only ~1-2% of the
     # canvas each, so working from that short list instead of re-scanning
@@ -358,7 +358,7 @@ def _build_sample_lut() -> tuple[np.ndarray, np.ndarray]:
     Derived directly from the render LUT's own pixel classification (rather
     than an independently-computed continuous-angle formula) so sample
     points can never disagree with what was actually rendered there —
-    the vectorised renderer has hard pixel edges (no PIL antialiasing to
+    the vectorized renderer has hard pixel edges (no PIL antialiasing to
     paper over small mismatches), so two separate formulas landing on
     opposite sides of a boundary after integer rounding is a real risk at
     this cell size, not just a theoretical one.
@@ -430,7 +430,7 @@ def _decode_array(arr: np.ndarray) -> "FrameSignature | None":
     bits_2d[:, 1] = (values >> 1) & 1
     bits_2d[:, 2] = values & 1
 
-    # Bits → bytes (fully vectorised, no Python loop).
+    # Bits → bytes (fully vectorized, no Python loop).
     bits_arr  = bits_2d.reshape(-1)
     n         = (len(bits_arr) // 8) * 8
     weights   = np.array([128, 64, 32, 16, 8, 4, 2, 1])
@@ -468,7 +468,7 @@ def decode(seal: Image.Image) -> "FrameSignature | None":
 def decode_from_bgr(bgr: np.ndarray) -> "FrameSignature | None":
     """Decode directly from a BGR uint8 numpy array (a full video frame).
 
-    Uses the C extension when available, falls back to the vectorised
+    Uses the C extension when available, falls back to the vectorized
     numpy path otherwise.
     """
     h, w = bgr.shape[:2]

@@ -32,7 +32,7 @@ Pipeline (per scheme):
 
 Also reported: visible footprint (% of frame area the marker occludes),
 PSNR/SSIM of marked vs. unmarked frames *before* encoding (the marker's own
-distortion), and per-frame embed and verify cost (including amortised
+distortion), and per-frame embed and verify cost (including amortized
 signing).
 
 Usage::

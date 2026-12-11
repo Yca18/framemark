@@ -210,7 +210,7 @@ def corroborated_txt(name: str, *, need: int | None = None, urls: list[str] | No
                      authoritative: Callable[[str], list[str] | None] | None = None,
                      doh: Callable[[str, str], list[str]] | None = None) -> TxtAnswers:
     """TXT values at *name* returned by at least ``need`` independent perspectives (module
-    docstring). Whitespace inside a value is normalised before comparing."""
+    docstring). Whitespace inside a value is normalized before comparing."""
     need = quorum() if need is None else need
     urls = doh_urls() if urls is None else urls
     authoritative = authoritative or authoritative_txt

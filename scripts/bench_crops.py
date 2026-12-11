@@ -2,24 +2,24 @@
 """
 scripts/bench_crops.py — would signing standard crops let vertical re-cuts verify? (roadmap #24)
 
-A landscape video re-posted as a centre-cropped 9:16 (Reels, Shorts, TikTok "fill") fails every
+A landscape video re-posted as a center-cropped 9:16 (Reels, Shorts, TikTok "fill") fails every
 frame today: the full-frame pHash of a third of the picture is unrelated to the signed one
 (docs/threat-model-adoption.md §4). The proposal is to also sign the pHash and tile hashes of
-the centre 9:16 and 1:1 crops of each frame (a manifest format addition) and let verifiers try
+the center 9:16 and 1:1 crops of each frame (a manifest format addition) and let verifiers try
 them when the full frame fails, reporting "vertical crop of <creator>'s video" in amber.
 
 Before changing a signed format, this measures, per source clip and over all clips together:
 
 * **survival**: share of frames whose crop pHash is within the pHash threshold (and whose crop
   tiles pass ``segments.tile_verdict``) after realistic crop renditions: 9:16 at 1080x1920,
-  720x1280 and 360x640 bitrates, 1:1, and crops that are off-centre by 3, 5 and 10 % of the
+  720x1280 and 360x640 bitrates, 1:1, and crops that are off-center by 3, 5 and 10 % of the
   frame width, and finer (0.5, 1 and 2 %) to find the tolerance (creators and apps don't always crop
   exactly in the middle);
 * **the baseline**: the same frames against the full-frame hashes signed today;
 * **false matches**: how often a crop rendition frame's pHash falls within the threshold of a
   crop hash from unrelated content (frames of the same clip more than 2 s away, and every
   frame of the other clips), and how often an unrelated frame passes the tile rule;
-* **edits**: a face-sized centre region of the cropped frame replaced with other pixels (must
+* **edits**: a face-sized center region of the cropped frame replaced with other pixels (must
   fail), and a caption drawn over the cropped frame (should be PARTIAL, as for full frames);
 * **tags**: whether dctmark's and edgestrip's in-picture tags still read on a 9:16 crop. If not,
   a stripped crop can't be looked up by tag, only verified against a manifest the viewer has;
@@ -59,7 +59,7 @@ T_FULL = sg.THRESHOLDS[sg.HASH_BITS]
 T_TILE = sg.TILE_THRESHOLDS[sg.TILE_BITS]
 
 # name: (aspect w:h of the crop, horizontal offset as a share of the frame width, output size,
-#        bitrate).  Offsets move the crop window right of centre.
+#        bitrate).  Offsets move the crop window right of center.
 RENDITIONS: dict[str, tuple[tuple[int, int], float, str, str]] = {
     "9:16 1080x1920 3M":   ((9, 16), 0.00, "1080:1920", "3000k"),
     "9:16 720x1280 1.2M":  ((9, 16), 0.00, "720:1280", "1200k"),
@@ -81,7 +81,7 @@ SAMPLE = 5
 
 
 def crop_box(w: int, h: int, aspect: tuple[int, int], offset: float = 0.0) -> tuple[int, int, int, int]:
-    """(x, y, cw, ch): the largest full-height window of *aspect*, centred, moved right by
+    """(x, y, cw, ch): the largest full-height window of *aspect*, centered, moved right by
     *offset* x w and clamped to the frame. Even sizes, as encoders need."""
     aw, ah = aspect
     cw = min(w, int(h * aw / ah) // 2 * 2)
@@ -314,7 +314,7 @@ def run(args) -> dict:
                     ok_ph += 1
                     tl = hashes([wins[k]])[1][0]
                     ok_both += crop_tile_pass(itl[i], tl)
-                else:      # the verifier's tile fallback: the expected frame near the centre
+                else:      # the verifier's tile fallback: the expected frame near the center
                     c = (len(wins) - 1) // 2
                     near = [x for x in range(c - sg.CROP_LOCK_PX, c + sg.CROP_LOCK_PX + 1) if 0 <= x < len(wins)]
                     tls = hashes([wins[x] for x in near])[1]
@@ -368,7 +368,7 @@ def to_markdown(res: dict) -> str:
     if s:
         lines += ["", f"## Format 4 as shipped: the middle {s['inner']:.0%} of the 9:16 crop, searched on "
                   f"the crop strip at every pixel (pHash, then the verifier's crop tile rule; with no pHash "
-                  f"match, the tiles near the centre if an edge tile differs)", "",
+                  f"match, the tiles near the center if an edge tile differs)", "",
                   f"Every {s['sample']}th frame of every clip.", "",
                   "| Rendition | pHash passes | Verifier accepts |", "|---|---|---|"]
         for rname, v in s["renditions"].items():

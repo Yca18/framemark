@@ -27,7 +27,7 @@
 | other_clips | 0 | 2160000 | 0.00e+00 |
 | tiles_other_clips | 0 | 21600 | 0.00e+00 |
 
-## Format 4 as shipped: the middle 70% of the 9:16 crop, searched on the crop strip at every pixel (pHash, then the verifier's crop tile rule; with no pHash match, the tiles near the centre if an edge tile differs)
+## Format 4 as shipped: the middle 70% of the 9:16 crop, searched on the crop strip at every pixel (pHash, then the verifier's crop tile rule; with no pHash match, the tiles near the center if an edge tile differs)
 
 Every 5th frame of every clip.
 
