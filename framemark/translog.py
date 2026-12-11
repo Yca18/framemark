@@ -53,7 +53,7 @@ class MerkleTree:
     """In-memory Merkle tree over a list of leaf hashes.
 
     Subtree hashes over ``[start, end)`` never change once ``end`` is within the
-    tree (the log is append-only), so they are memoised.
+    tree (the log is append-only), so they are memoized.
     """
 
     def __init__(self, leaf_hashes: Sequence[bytes] = ()) -> None:

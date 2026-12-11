@@ -190,7 +190,7 @@ def well_known(domain: str, key: str, output: str | None) -> None:
 @click.option("--segment-frames", default=30, show_default=True,
               help="Frames per signed segment (segment styles only).")
 @click.option("--crops/--no-crops", default=None,
-              help="Segment styles: also sign each frame's centre crop window (manifest format 4), so "
+              help="Segment styles: also sign each frame's center crop window (manifest format 4), so "
                    "a vertical (9:16) or square re-cut of this video verifies as CROPPED (amber) "
                    "instead of failing, and can be found by its frames. On by default for landscape "
                    "or square sources at least 720 px tall; adds about 5 ms and 100 bytes per frame.")

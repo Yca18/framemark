@@ -1,7 +1,7 @@
 """How far the crop window's interior tiles drift on honest 9:16 crops vs. face-sized swaps.
 
 Behind ``segments.CROP_INTERIOR_WORST`` / ``CROP_INTERIOR_REST`` (docs/bench/crops.md, "Verifier
-rule"). Signs the crop window of 150 frames of a 720p clip, re-cuts them to a centred 9:16 crop
+rule"). Signs the crop window of 150 frames of a 720p clip, re-cuts them to a centered 9:16 crop
 (honest, or with a swapped rectangle in the middle), re-encodes, finds the window at its best
 pixel offset on the received frame's crop strip (as the verifier does), and reports the worst
 and second-worst interior tile distance per frame.

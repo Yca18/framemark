@@ -120,7 +120,7 @@ class LookupResult:
         return self.state.settled(self._now()).under_policy(self.trusted_attesters) if self.state else None
 
     def identity(self) -> dict | None:
-        """Display name and assurance level, honouring the client's trusted attesters."""
+        """Display name and assurance level, honoring the client's trusted attesters."""
         state = self.current()
         return state.identity(set(self.trusted_attesters), now=self._now(), policy=self.policy) if state else None
 

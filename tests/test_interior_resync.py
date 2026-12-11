@@ -141,7 +141,7 @@ def test_real_codec_drop_resyncs_and_a_changed_interior_fails(tmp_path):
 
 # -- the YouTube capture ---------------------------------------------------------------------
 # A front-trimmed copy on YouTube: capture starts at signed frame 150 (30 in the fixture) in a
-# near-still shot. Several neighbours were within the pHash threshold; the re-sync took the
+# near-still shot. Several neighbors were within the pHash threshold; the re-sync took the
 # lower of two equally near ones whose tiles passed (backwards), the stream stuck there while
 # playback moved on, and a few frames later it jumped ahead: a false discontinuity.
 

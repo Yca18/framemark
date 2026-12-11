@@ -164,7 +164,7 @@ def test_replayed_record_is_rejected_by_prev():
 def test_add_key_with_forged_authorising_signature_is_rejected():
     log, new, forger = Log(), CreatorKey.generate(), CreatorKey.generate()
     sub = make_add_key(CID, log.key, new, prev=log.head)
-    log.reject(_forge(sub, _kid(log.key), forger), "invalid signature by the authorising key")
+    log.reject(_forge(sub, _kid(log.key), forger), "invalid signature by the authorizing key")
 
 
 def test_add_key_not_signed_by_the_new_key_is_rejected():

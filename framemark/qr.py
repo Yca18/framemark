@@ -37,7 +37,7 @@ _MIN_DECODE_SIZE = 500  # OpenCV QR detection is unreliable below this threshold
 def decode_from_qr(image: Image.Image) -> FrameSignature:
     img = image.convert("RGB")
 
-    # Upscale small images using nearest-neighbour to preserve sharp module edges.
+    # Upscale small images using nearest-neighbor to preserve sharp module edges.
     if min(img.size) < _MIN_DECODE_SIZE:
         scale = _MIN_DECODE_SIZE / min(img.size)
         img = img.resize(
@@ -125,7 +125,7 @@ def extract_qr_region(
 def decode_qr_payload(image: Image.Image) -> "FrameSignature | VideoSeal":
     """Decode any framemark QR payload, returning either a FrameSignature or VideoSeal.
 
-    Raises QRDecodeError if no QR is found or the payload is unrecognised.
+    Raises QRDecodeError if no QR is found or the payload is unrecognized.
     """
     img = image.convert("RGB")
     if min(img.size) < _MIN_DECODE_SIZE:

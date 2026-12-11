@@ -1,9 +1,9 @@
 """Does the frame index find vertical crops from their pixels? (roadmap #24, P7 phase 2)
 
 For each clip (300 frames at 1280x720, signed with crop hashes), re-cut to 9:16 at a few offsets
-from centre and trims, re-encoded at CRF 26:
+from center and trims, re-encoded at CRF 26:
 
-* bucket survival: share of frames whose centre-window bucket equals the signed window's, and
+* bucket survival: share of frames whose center-window bucket equals the signed window's, and
   the nearest indexed frame's (every ``frame_index.FRAME_STEP``-th);
 * lookup: how many of the ``QUERY_FRAMES`` query frames hit the right manifest in order
   (``frame_index.rank`` needs ``MIN_MATCHES``).

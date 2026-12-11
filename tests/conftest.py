@@ -10,7 +10,7 @@ def pytest_configure(config):
     defaults.PRODUCTION_LOG_KEY = None
     defaults.PRODUCTION_ALIASES = ()
 
-    # Second line of defence: the CLI's HTTP helpers refuse the production URLs outright.
+    # Second line of defense: the CLI's HTTP helpers refuse the production URLs outright.
     production = (defaults.SHIPPED_REGISTRY, *defaults.SHIPPED_ALIASES)
 
     def guard(fn):

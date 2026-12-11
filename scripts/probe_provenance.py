@@ -12,7 +12,7 @@ For every frame of VIDEO it reports
   manifest's threshold of *some* signed frame (the "derived from a known-signed video" test)
   and the median nearest distance.
 
-Analysis only; it does not change any verification behaviour.
+Analysis only; it does not change any verification behavior.
 
     python scripts/probe_provenance.py VIDEO --manifest A.segments.json --manifest B.segments.json
 """

@@ -20,19 +20,19 @@ follow-ups are tracked on the project's [roadmap](../ROADMAP.md). They are
 the owner's call.
 
 *Update 2026-11-29: P1 ("Signed by", not "Verified") and P2 (lookalike warnings at verify
-time) are implemented; the "current behaviour" below describes the code before them.*
+time) are implemented; the "current behavior" below describes the code before them.*
 
 ## Summary
 
-| # | Risk | Current behaviour (tested) | Recommended change | Effort |
+| # | Risk | Current behavior (tested) | Recommended change | Effort |
 |---|---|---|---|---|
 | 1a | Someone strips the marker and re-signs a creator's video under their own registered name | Fully works. The copy shows `PASS` / `TRUSTED — signed by a1ice.test` in the CLI and a green **✓ Verified** in the player and viewer, with no hint of the original signer. Works for every style; the fragile per-frame ones (QR, pixelcode) sometimes need a retry | Say "Signed by X" and never "Verified" or "authentic". Make the signer's name and assurance level the headline | S |
 | 1b | Re-signing under a lookalike name (`a1ice.test` for `alice.test`) | The registry knows they look alike (`framemark lookup` warns), but `framemark verify`, the player and the viewer **never show the warning** | Show `similar_creators` at verify time, with both names spelled out | S |
 | 1c | A re-signed copy of a known signed video | Not flagged. A re-encoded re-sign still matches the original manifest's pHashes on 100 % of frames, so a "derived from" check is possible. Any crop (even 24 px) or rescale breaks the match (median 52–112 bits apart, threshold 12) | Phase 1 (done): an opt-in registry index of manifest fingerprints, used to show "first signed by X on <date>". Phase 2 (done): a position-free frame index that also catches a clip of a longer video. A cropped re-sign still isn't flagged. Honest re-publishers sign a "derived from" record (#24, done) | M (phase 1), L (phase 2) |
 | 1d | The previous signer's in-picture marks after a re-sign | dctmark, edgestrip and QR are **overwritten** by the second signature: 0 frames still carry A's tag. Signing no longer draws a visible creator badge (it was removed in December 2026; it was never verified) | Detect a second, foreign tag and warn | S–M |
 | 2 | A registered creator signs a deepfake | Can't be prevented. Nothing in the UI says the content is *true*, but "✓ Verified" invites that reading. There is no abuse flag, rate limit or probation | Policy (§2): wording, assurance levels shown first, provenance claims (captured / edited / generated), a public `flag` record with due process, rate limits, 30-day probation for new identities | S (wording) to L (flags) |
-| 3 | Ordinary people filming events won't register | Signing needs a registered identity, a CLI or the hosted service, and ffmpeg. Unsigned video shows "No framemark signature" in grey, which is neutral | Read C2PA Content Credentials from capture devices (Pixel 10 photos, Sony cameras incl. video, Leica) as a second source of "captured on a device". Add anonymous device-attested keys (`device:` identities). Never label unsigned footage as fake | M (C2PA read), L (capture app) |
-| 4a | Platform letterboxing or "fill" cropping | 1080-wide re-encodes pass 100 % (dctmark, edgestrip, phash). **Letterboxing into 9:16 fails 100 %** (the bars change every pHash). Removing the bars makes it pass 100 % again, and verifiers now do that themselves (P6, done). Centre-cropping to 9:16 failed 100 %; with manifest format 4 (the default from 720p) it verifies as "cropped" (amber) | ~~Detect and remove letterbox and pillarbox bars before verifying~~ (done, `framemark/bars.py`). ~~Sign the centre crop window~~ (done, #24, `docs/bench/crops.md`) | S / M–L |
+| 3 | Ordinary people filming events won't register | Signing needs a registered identity, a CLI or the hosted service, and ffmpeg. Unsigned video shows "No framemark signature" in gray, which is neutral | Read C2PA Content Credentials from capture devices (Pixel 10 photos, Sony cameras incl. video, Leica) as a second source of "captured on a device". Add anonymous device-attested keys (`device:` identities). Never label unsigned footage as fake | M (C2PA read), L (capture app) |
+| 4a | Platform letterboxing or "fill" cropping | 1080-wide re-encodes pass 100 % (dctmark, edgestrip, phash). **Letterboxing into 9:16 fails 100 %** (the bars change every pHash). Removing the bars makes it pass 100 % again, and verifiers now do that themselves (P6, done). Center-cropping to 9:16 failed 100 %; with manifest format 4 (the default from 720p) it verifies as "cropped" (amber) | ~~Detect and remove letterbox and pillarbox bars before verifying~~ (done, `framemark/bars.py`). ~~Sign the center crop window~~ (done, #24, `docs/bench/crops.md`) | S / M–L |
 | 4b | Verifying what's on a phone screen | A full-screen recording fails. Cropped back to the video rectangle it passes 150/150, even scaled to 360p. **With app UI drawn over the picture it fails 150/150** (the full-frame pHash moves 54 bits); 62–75 % of 4×4 tile hashes still match | Lead with a **share-sheet "verify this link"** app (needs manifests served by `video_tag`) and a browser extension. A screen-recording verifier is possible on Android (MediaProjection) and only as a user-started broadcast on iOS. Treat it as a later experiment | M (share sheet), L (screen) |
 
 Effort: S = days, M = 1–3 weeks, L = more than a month or depends on others.
@@ -240,7 +240,7 @@ framemark has none of these claims today. A manifest says only who signed and wh
 ### Recommended policy (proposed: the owner decides)
 
 1. **Wording (do now).** The headline is **"Signed by <name>"**, followed by the assurance
-   level, e.g. "Signed by Example News Ltd · verified organisation" or "Signed by
+   level, e.g. "Signed by Example News Ltd · verified organization" or "Signed by
    @dallas on Twitch · account verified". Never "Verified", "Authentic", "Real" or
    "Genuine". A broken signature says "Changed since signing" or "Not signed by
    <name>", not "Fake". The player's "✗ Tampered / not from creator" is acceptable, though
@@ -251,7 +251,7 @@ framemark has none of these claims today. A manifest says only who signed and wh
    `generated` (AI-generated or heavily AI-edited), using the IPTC terms so a C2PA export
    maps one to one. The UI shows it next to the name: "Signed by X · says: AI-generated".
    It is a claim, and the UI says so. A `captured` claim that the creator's device
-   attested (§3) is shown as such ("captured on an attested device"). Others are labelled
+   attested (§3) is shown as such ("captured on an attested device"). Others are labeled
    "creator's claim".
 3. **Assurance first.** Show `organization` / `person` attestations prominently and make
    `domain` / `account` visibly weaker ("controls a1ice.test"). Players with a trust policy
@@ -304,7 +304,7 @@ camera**, without anyone deciding to "use framemark".
 | **Samsung Galaxy S25** (2025) | C2PA only on images **edited with Samsung's AI tools** | Unedited captures carry none [G2] (secondary source) |
 | **Qualcomm + Truepic** | Snapdragon 8 Gen 3 (2023) can sign captures and AI images in the TEE | A platform capability; phone makers must turn it on [G3] (secondary source) |
 | **Leica** M11-P (2023) | First camera with built-in Content Credentials | [G4] |
-| **Sony** Camera Authenticity Solution | C2PA, **including MP4 video** since late 2025 (α1 II, α9 III, α7 IV/V, FX3, …), with 3D depth data against "photo of a screen" fakes | Paid licence, pro cameras; excludes 8K and high-bitrate modes [G5] |
+| **Sony** Camera Authenticity Solution | C2PA, **including MP4 video** since late 2025 (α1 II, α9 III, α7 IV/V, FX3, …), with 3D depth data against "photo of a screen" fakes | Paid license, pro cameras; excludes 8K and high-bitrate modes [G5] |
 | **Nikon** Z6III | C2PA, **suspended** in Sept 2025: an exploit let it sign a composite, and Nikon revoked every certificate. Many validators don't check revocation | A warning about trusting device keys without revocation checks [G6] (secondary source) |
 | **Apple** | **No C2PA.** Its own "Apple Reference Image" (iPhone 18 Pro, announced 2026-09-09): an opt-in mode where the sensor signs pixels and Private Cloud Compute develops a reference image; viewing APIs in iOS 27 | Photos; not in China, and capture not in the EU at launch [G7] |
 
@@ -351,8 +351,8 @@ Recommendations:
    passkey and a rate limit is enough for "the same person posted these 40 videos from the
    flood". Show "new, unverified" during probation (§2).
 4. **Unsigned is neutral, always.** Almost all footage will be unsigned for years. The UI
-   says "No signature" in grey, never "unverified" in red and never "fake". The player
-   already does this (`hud.py`: `unsigned` → "No framemark signature", grey). Keep it, and
+   says "No signature" in gray, never "unverified" in red and never "fake". The player
+   already does this (`hud.py`: `unsigned` → "No framemark signature", gray). Keep it, and
    put it in the design rules. A missing signature is the normal case, not evidence.
 
 **Now vs later.** framemark alone can do: C2PA reading, the capture app, `device:` and
@@ -429,12 +429,12 @@ framemark verify tiktok_letterbox.mp4 -s as_signed.segments.json
 | `tiktok_letterbox` | Landscape video letterboxed into 1080×1920, 2.5 Mbit/s H.264 |
 | `tiktok_unpad` | The same file with the black bars cropped off again, as a bar-aware verifier would do |
 | `ig_landscape` | 1080 px wide, 2 Mbit/s |
-| `reels_fill` | Centre-cropped to 9:16 ("fill screen") and scaled to 1080×1920 |
+| `reels_fill` | Center-cropped to 9:16 ("fill screen") and scaled to 1080×1920 |
 | `screencap` | The TikTok frame shown on a 1170×2532 phone screen with app chrome in the bars, screen-recorded at 6 Mbit/s |
 | `screencap_overlay` | The same, with like/share buttons and a caption drawn **over the picture** |
 | `screencap_crop` | `screencap` with the video rectangle cropped out (the verifier knows where the video is) |
 | `screencap_overlay_crop` | `screencap_overlay` cropped the same way: UI still covers part of the picture |
-| `screencap_small` | `screencap_crop` scaled to 360 px high, as a memory-limited capture extension would analyse it |
+| `screencap_small` | `screencap_crop` scaled to 360 px high, as a memory-limited capture extension would analyze it |
 
 The bitrates are approximations. TikTok and Instagram don't publish their encoder
 settings; Meta describes its Reels pipeline (a fast AVC encode on upload, better AVC, VP9 or AV1
@@ -461,8 +461,8 @@ What it shows:
   that adds or removes picture area changes every hash:
   * Letterboxing failed on 100 % of frames. Verifiers now detect and crop uniform bars
     first (P6, `framemark/bars.py`), as `tiktok_unpad` did by hand.
-  * Centre-crop "fill" fails 100 % with these formats. Manifest format 4, now the default
-    for landscape sources from 720p, also signs the centre crop window, and such a crop
+  * Center-crop "fill" fails 100 % with these formats. Manifest format 4, now the default
+    for landscape sources from 720p, also signs the center crop window, and such a crop
     verifies as "cropped" in amber (#24; `scripts/bench_crops.py`). Exporting in 9:16 before
     signing still gives a full green result.
   * A screen recording fails as a whole, and passes once cropped to the video rectangle.
@@ -540,7 +540,7 @@ What it shows:
 * **dctmark's tag fades at phone bitrates, and grain makes it worse.** The frames still
   verify, because the verifier falls back to aligning each frame by its pHash, which must
   still match the signed one. But that fallback is weaker at pinning exact frame order on
-  slow footage, where neighbouring frames have near-identical pHashes. Creators who expect
+  slow footage, where neighboring frames have near-identical pHashes. Creators who expect
   heavy platform compression and want the frame order checked should prefer `edgestrip`.
 * **Not measured here:** real phone footage (the clip is an upscale with synthetic grain),
   HDR, variable frame rate, rotation metadata, and the platforms' real encoder settings,
@@ -579,7 +579,7 @@ Checked 2026-11-29. Items marked *(secondary)* aren't confirmed by a primary sou
 
 **Android**
 - [D1] Media projection (per-session consent, status bar chip) — https://developer.android.com/media/grow/media-projection
-- [D2] Android 14 behaviour changes (mediaProjection foreground service, no consent reuse) — https://developer.android.com/about/versions/14/behavior-changes-14
+- [D2] Android 14 behavior changes (mediaProjection foreground service, no consent reuse) — https://developer.android.com/about/versions/14/behavior-changes-14
 - [D3] Android 15 features (app screen sharing, screen recording detection) — https://developer.android.com/about/versions/15/features
 - [D4] FLAG_SECURE — https://developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_SECURE
 - [D5] Key attestation — https://developer.android.com/privacy-and-security/security-key-attestation ; privacy fields — https://source.android.com/docs/security/features/keystore/attestation

@@ -1,4 +1,4 @@
-"""Reason code -> label/colour mapping shared by the player, viewer and monitor.
+"""Reason code -> label/color mapping shared by the player, viewer and monitor.
 
 Pure functions only: no tkinter window is opened, so these run headless in CI.
 """

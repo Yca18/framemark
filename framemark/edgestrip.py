@@ -14,7 +14,7 @@ bar or a letterbox would be anyway.  The band is divided into
 ``2 * TAG_BITS`` equal cells in *normalized* x coordinates, so the layout
 scales with the frame and needs no knowledge of the original resolution.
 Each bit is Manchester-coded as a (high, low) or (low, high) pair of cells,
-which makes decoding a local comparison of two neighbouring cells —
+which makes decoding a local comparison of two neighboring cells —
 immune to any global brightness/contrast change the codec introduces, no
 threshold calibration needed.
 

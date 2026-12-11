@@ -322,7 +322,7 @@ def make_registry_check(url: str, log_key_b64: str | None = None, bundles=()):
 class IdentityDisplay:
     """How a UI should present an identity check result.
 
-    ``level`` picks the colour: ``verified`` (green), ``suspicious`` (amber, a lookalike domain or a
+    ``level`` picks the color: ``verified`` (green), ``suspicious`` (amber, a lookalike domain or a
     registry name that looks like another registered creator's),
     ``verified_at_signing`` (amber: trusted anchored video, identity not currently verified),
     ``warning`` (amber: partly unverified, e.g. a retired key without an anchor),
@@ -336,7 +336,7 @@ class IdentityDisplay:
 
 
 def describe_identity(result: DomainVerifyResult) -> IdentityDisplay:
-    """Shared reason code -> label/colour mapping for the player, viewer and monitor."""
+    """Shared reason code -> label/color mapping for the player, viewer and monitor."""
     shown = _describe_identity(result)
     found = result.first_signed
     if found is None or shown.level in ("untrusted", "unverified"):

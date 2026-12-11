@@ -206,7 +206,7 @@ def test_no_record_no_check(clip, source):
     assert _check(clip, source) is None
 
 
-def test_check_result_serialises(keys, clip, source):
+def test_check_result_serializes(keys, clip, source):
     m, _ = _signed(keys, clip, source)
     d = _check(m, source).to_dict()
     assert d["status"] == "match" and d["kind"] == "clip" and d["level"] == "neutral"

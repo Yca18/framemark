@@ -172,7 +172,7 @@ def test_central_edit_fails(key, frames270):
 
 
 def small_swap(rgb: np.ndarray, other: np.ndarray) -> np.ndarray:
-    """A face-sized edit: the centre 20 % x 20 % replaced (roadmap #16)."""
+    """A face-sized edit: the center 20 % x 20 % replaced (roadmap #16)."""
     out = rgb.copy()
     h, w = out.shape[:2]
     y0, y1, x0, x1 = int(h * .4), int(h * .6), int(w * .4), int(w * .6)
@@ -211,14 +211,14 @@ def test_face_sized_central_swap(key, apollo, tiles):
 def _black_tile(rgb: np.ndarray, r: int = 2, c: int = 2) -> np.ndarray:
     out = rgb.copy()
     h, w = out.shape[:2]
-    my, mx = h // 40, w // 40      # a little past the tile, so resampling sees one flat colour
+    my, mx = h // 40, w // 40      # a little past the tile, so resampling sees one flat color
     out[h * r // 4 - my:h * (r + 1) // 4 + my, w * c // 4 - mx:w * (c + 1) // 4 + mx] = 0
     return out
 
 
 @pytest.mark.parametrize("flat", [True, False], ids=["flat-tile", "textured-tile"])
 def test_flat_interior_tile_is_not_compared(key, frames270, flat):
-    """A flat (one-colour) tile has no structure: its pHash bits are float rounding noise and
+    """A flat (one-color) tile has no structure: its pHash bits are float rounding noise and
     differ between machines and encoders (CI's x86 libx264 vs. macOS), so the interior check
     skips tiles that are flat in the frame being verified.  A textured tile is still compared.
     Simulated by signing a tile hash with every bit flipped for tile 10 (row 2, col 2)."""

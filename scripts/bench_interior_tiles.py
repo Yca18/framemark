@@ -10,7 +10,7 @@ runs ``SegmentStreamVerifier`` end to end (letterbox crop, alignment, tile fallb
 * honest renditions: libx264 at several CRFs, 720p/480p/360p/240p/180p downscales, YouTube-like caps, a
   pillarboxed 1080x1920 copy (bars cropped by the verifier), and edge overlays (captions,
   buttons, a top bar) re-encoded at 480p;
-* attacks: the centre 20 % x 20 %, 30 % x 30 % and 30 % x 40 % replaced with another frame, and the
+* attacks: the center 20 % x 20 %, 30 % x 30 % and 30 % x 40 % replaced with another frame, and the
   20 % swap downscaled to 360p, 240p and 180p.
 
 Run it on both encoders that matter: macOS (arm64) and CI's Ubuntu x86_64 libx264 (e.g. in
@@ -64,8 +64,8 @@ SWAPS = {"swap20": (0.4, 0.6, 0.4, 0.6), "swap30": (0.35, 0.65, 0.35, 0.65),
          "swap30x40": (0.3, 0.7, 0.35, 0.65)}
 
 # Candidate rules: (name, tile indices in a 4x4 grid, threshold, misses allowed)
-CENTRE = [5, 6, 9, 10]
-RULES = [(f"centre2x2 T={t} miss<={m}", CENTRE, t, m) for t in (11, 13, 15, 17, 19) for m in (0, 1)]
+CENTER = [5, 6, 9, 10]
+RULES = [(f"centre2x2 T={t} miss<={m}", CENTER, t, m) for t in (11, 13, 15, 17, 19) for m in (0, 1)]
 
 
 def overlay(rgb: np.ndarray, kind: str) -> np.ndarray:
@@ -153,7 +153,7 @@ def run(args) -> dict:
             m = measure(manifest, fr[:n])
             m["kind"] = kind
             m["rules"] = {r[0]: score(m, *r[1:]) for r in RULES}
-            worst = [max(d[i] for i in CENTRE) for s, d in zip(m["_statuses"], m["_dists"])
+            worst = [max(d[i] for i in CENTER) for s, d in zip(m["_statuses"], m["_dists"])
                      if s == sg.OK and d is not None]
             # Honest: the largest worst-interior-tile distance on full-pHash-OK frames (must stay
             # under the threshold).  Attack: the smallest (must stay over it).
@@ -161,7 +161,7 @@ def run(args) -> dict:
             m["centre_worst_min"] = min(worst, default=None)
             res["renditions"][name] = m
             print(name, "full-only", m["full_only"], "shipped", m["status"],
-                  "centre worst", m["centre_worst_min"], m["centre_worst_max"], f"tile {m['tile_ms']:.2f} ms", flush=True)
+                  "center worst", m["centre_worst_min"], m["centre_worst_max"], f"tile {m['tile_ms']:.2f} ms", flush=True)
 
         add("master", "honest", ref)
         for name, (scale, extra) in HONEST.items():

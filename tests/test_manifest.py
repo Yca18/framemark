@@ -30,7 +30,7 @@ def manifest_and_key():
 
 
 # ---------------------------------------------------------------------------
-# Frame-level verification (unchanged behaviour)
+# Frame-level verification (unchanged behavior)
 # ---------------------------------------------------------------------------
 
 def test_verify_all_valid(manifest_and_key):
