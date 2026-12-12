@@ -14,6 +14,9 @@ mirror the way it reads the registry: the transport answers the registry's API f
 files, computing inclusion and consistency proofs locally, and the client checks them all
 against the signed head.  A mirror is untrusted storage: it can withhold or lag, never forge.
 
+``FallbackGet`` (``with_fallback``) puts a mirror behind a registry: reads go to the registry,
+and to the mirror only when the registry fails (roadmap #26, D6).
+
 Layout (``MIRROR_FORMAT``)::
 
     mirror.json               format, origin, log key, page size, tree size, source, synced_at
@@ -199,7 +202,12 @@ def sync_mirror(registry_url: str, out_dir: str | Path, log_public_key_b64: str,
         _write(out / _page_name(n), {"start": n * PAGE_SIZE, "entries": entries[n * PAGE_SIZE:(n + 1) * PAGE_SIZE]})
     if witnessed is not None:
         _write(out / "witnessed.json", witnessed.to_dict())
-    tags_synced = _sync_manifests(get, base, out) if manifests else 0
+    if manifests:
+        from .buckets import anchored_seals, lookup_chars
+        chars = lookup_chars(anchored_seals(b64d(e["leaf_b64"]) for e in entries))
+        tags_synced = _sync_manifests(get, base, out, chars)
+    else:
+        tags_synced = 0
     _write(out / "checkpoint.json", cp.to_dict())           # last: readers see a complete mirror
     _write(out / "mirror.json", {"format": MIRROR_FORMAT, "origin": cp.origin,
                                  "log_public_key_b64": log_public_key_b64, "page_size": PAGE_SIZE,
@@ -213,9 +221,10 @@ MANIFEST_TAGS_FORMAT = "framemark-manifest-tags/1"
 MANIFEST_PAGES = 4096        # per tag: 8 manifests a page on the registry
 
 
-def _sync_manifests(get: HttpGet, base: str, out: Path) -> int:
-    """Copy the tags whose manifest count changed since the last sync.  A registry without a
-    manifest store (404) is skipped.  Returns how many tags were rewritten."""
+def _sync_manifests(get: HttpGet, base: str, out: Path, chars: int = 0) -> int:
+    """Copy the tags whose manifest count changed since the last sync, and the buckets of
+    ``chars`` digits that hold them (see ``_write_buckets``).  A registry without a manifest
+    store (404) is skipped.  Returns how many tags were rewritten."""
     from .manifest_lookup import LIST_FORMAT, parse_candidates, parse_tag, tag_hex, tag_path
 
     listing = _get(get, base + "/v1/manifests", "manifest tags", missing_ok=True)
@@ -223,9 +232,10 @@ def _sync_manifests(get: HttpGet, base: str, out: Path) -> int:
         return 0
     index_path = out / "manifests.json"
     try:
-        have = json.loads(index_path.read_text()).get("tags", {})
+        index = json.loads(index_path.read_text())
+        have, had_chars = index.get("tags", {}), index.get("bucket_chars")
     except (OSError, ValueError, AttributeError):
-        have = {}
+        have, had_chars = {}, None
     tags = listing.get("tags")
     synced = 0
     changed: set[str] = set()
@@ -250,9 +260,11 @@ def _sync_manifests(get: HttpGet, base: str, out: Path) -> int:
         have[text] = count
         synced += 1
         changed.add(text)
-    if changed or not (out / bucket_path_for("")).exists():
-        _write_buckets(out, have, changed)
-    _write(index_path, {"format": MANIFEST_TAGS_FORMAT, "tags": have})
+    if had_chars != chars:                    # a new level (or a first sync): every bucket of it
+        _write_buckets(out, have, set(have), chars, prune=True)
+    elif changed:
+        _write_buckets(out, have, changed, chars)
+    _write(index_path, {"format": MANIFEST_TAGS_FORMAT, "tags": have, "bucket_chars": chars})
     return synced
 
 
@@ -262,8 +274,15 @@ def bucket_path_for(prefix: str) -> str:
     return bucket_path(prefix).lstrip("/")
 
 
-def _write_buckets(out: Path, tags: dict[str, int], changed: set[str]) -> None:
-    """Rewrite the bucket files that contain a changed tag, from the per-tag files."""
+def _write_buckets(out: Path, tags: dict[str, int], changed: set[str], chars: int = 0, *,
+                   prune: bool = False) -> None:
+    """Rewrite the buckets of ``chars`` hex digits that contain a changed tag, from the per-tag
+    files.  Only that level is kept: it is the one clients ask for, since they size their
+    prefix from the same signed anchor count (``buckets.lookup_chars``).  Writing every level
+    would store each manifest four more times, and the everything-bucket grows without limit.
+    A client whose copy of the log is behind may ask for a coarser level it no longer finds;
+    the fallback then reports the registry's own failure, never "no manifest".  With 4 digits
+    (the whole tag) the per-tag files are the buckets.  ``prune`` drops the other levels."""
     from .manifest_lookup import LIST_FORMAT, parse_tag
 
     def manifests_of(text: str) -> list[dict]:
@@ -272,7 +291,17 @@ def _write_buckets(out: Path, tags: dict[str, int], changed: set[str]) -> None:
         except (OSError, ValueError, AttributeError, TypeError):
             return []
 
-    prefixes = {""} | {t[:n] for t in changed for n in (1, 2, 3)}
+    from .buckets import FULL_CHARS
+
+    if prune:
+        folder = out / bucket_path_for("0").rsplit("/", 1)[0]
+        keep = {Path(bucket_path_for(t[:chars])).name for t in tags} if chars < FULL_CHARS else set()
+        for f in (folder.iterdir() if folder.is_dir() else []):
+            if f.is_file() and f.name not in keep:
+                f.unlink()
+    if chars >= FULL_CHARS:
+        return
+    prefixes = {t[:chars] for t in changed}
     for p in sorted(prefixes):
         members = sorted(t for t in tags if t.startswith(p))
         _write(out / bucket_path_for(p), {"format": LIST_FORMAT, "bucket": p,
@@ -482,3 +511,67 @@ class MirrorTransport:
             data = self._fetch(path_for(tag), optional=True)
             return (200, data) if data is not None else (404, {"detail": "no manifests for this tag"})
         return 404, {"detail": "not served by a mirror"}
+
+
+class FallbackGet:
+    """An ``http_get`` that reads from the registry, and from its static mirror when the registry
+    doesn't answer: a connection error, a timeout or a 5xx (roadmap #26, D6).
+
+    Only the mirror's 200 answers are used. Anything else (a 404, a path the mirror doesn't
+    serve, a mirror that is itself down) gives back the registry's own failure, so a mirror that
+    lags never turns into a negative answer ("not registered", "no manifest"): the caller sees
+    "unavailable", as it would without a mirror. A mirror's 200 is verified by the client exactly
+    like the registry's (signed head, proofs, manifest signatures). After a failure the registry
+    is skipped for ``retry_after`` seconds, so an outage costs one timeout, not one per read.
+
+    ``used_mirror`` is set once an answer came from the mirror."""
+
+    def __init__(self, primary: HttpGet, registry_url: str, mirror: "str | HttpGet", *,
+                 retry_after: float = 60.0, clock: Callable[[], float] = time.time) -> None:
+        self.primary = primary
+        self.registry = registry_url.rstrip("/")
+        if isinstance(mirror, str):
+            transport = MirrorTransport(mirror, clock=clock)
+            self.mirror_url, self._mirror = transport.base_url, transport
+        else:                            # an http_get answering mirror URLs (tests)
+            self.mirror_url, self._mirror = getattr(mirror, "base_url", "mirror:"), mirror
+        self._retry_after = retry_after
+        self._clock = clock
+        self._down_until = 0.0
+        self.used_mirror = False
+
+    def __call__(self, url: str) -> tuple[int, bytes]:
+        failure: Exception | tuple[int, bytes]
+        if self._clock() >= self._down_until:
+            try:
+                status, body = self.primary(url)
+            except Exception as exc:     # connection refused, DNS, TLS, timeout
+                failure = exc
+            else:
+                if status < 500:
+                    return status, body
+                failure = (status, body)
+            self._down_until = self._clock() + self._retry_after
+        else:
+            failure = OSError(f"{self.registry} failed in the last {self._retry_after:.0f} s")
+        if url == self.registry or url.startswith(self.registry + "/") or url.startswith(self.registry + "?"):
+            try:
+                status, body = self._mirror(self.mirror_url + url[len(self.registry):])
+            except Exception:            # the mirror is down too, or its files don't parse
+                status, body = 0, b""
+            if status == 200:
+                self.used_mirror = True
+                return status, body
+        if isinstance(failure, tuple):
+            return failure
+        raise failure
+
+
+def with_fallback(registry_url: str, get: HttpGet) -> HttpGet:
+    """``get`` behind ``FallbackGet`` when ``registry_url`` has a fallback mirror
+    (``defaults.fallback_mirror``: the production mirror for the production registry, or
+    FRAMEMARK_FALLBACK_MIRROR), else ``get`` itself."""
+    from .defaults import fallback_mirror
+
+    mirror = fallback_mirror(registry_url)
+    return FallbackGet(get, registry_url, mirror) if mirror else get
