@@ -28,11 +28,12 @@ providers, two mirrors synced at least hourly, and a quarterly archive snapshot.
 three witnesses have cosigned for 30 days, the CLI and SDK default to `min_witnesses=2` with
 the witness keys pinned. If you'd like to run a witness or a mirror, open an issue.
 
-### 20. Browser extension: Chrome Web Store listing *(planned)*
+### 20. Browser extension: Chrome Web Store listing *(done: submitted 2026-12-12, in review)*
 
-An extension that verifies framemark videos on YouTube, TikTok and Instagram as people watch
-them is built and works unpacked. Next is the Chrome Web Store listing. It can't verify
-DRM-protected video, and phones need P9.
+The extension checks framemark videos as people watch them, on any site the user turns it on
+for: a badge on the player's edge, kept up to date while the video plays, and the verdict in
+its toolbar popup. It was submitted to the Chrome Web Store on 2026-12-12 and is in Google's
+review. It can't verify DRM-protected video, and phones need P9.
 
 ### 23. Flag unsigned uploads from creators who always sign *(proposed)*
 
