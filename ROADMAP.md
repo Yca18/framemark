@@ -95,6 +95,29 @@ default by the end of 2027.
 - **Open:** `cryptography` and WebCrypto support for ML-DSA; signature size (about 3.3 KB
   each, so larger segments or one hybrid signature over the chain); SLH-DSA for long-lived keys.
 
+### 30. Audio: sign and check the soundtrack too *(proposed, later)*
+
+framemark signs the picture only. A signed video whose soundtrack was replaced, with a cloned
+voice dubbed over a real speech, a line cut out or words spliced in, still verifies: every
+frame matches. "Real footage, fake voice" is a common and cheap manipulation, so this gap
+matters more as framemark is used for speeches and news.
+
+- **What to sign:** a perceptual audio fingerprint per segment (for example spectral-peak or
+  band-energy hashes over short windows), alongside the frame hashes in the same manifest,
+  so one seal covers both. It must survive what platforms do to audio: AAC or Opus
+  re-encoding, resampling, loudness normalization, mono downmix.
+- **What to check:** that the audio matches what was signed, and stays in sync with the
+  frames (a shifted or swapped track is a change too). A mismatch would be its own verdict
+  ("the picture matches; the sound was changed"), not folded into the picture's.
+- **Where:** the CLI and SDK first (whole files); then the extension, reading the playing
+  audio through Web Audio, which has its own limits (cross-origin media, muted tabs).
+- **Open:** how robust audio fingerprints are against deliberate edits that keep them
+  matching; music and background noise under speech; videos whose audio is legitimately
+  replaced (translations, dubbing), which may want a derived record like #24; and the
+  signing cost on long recordings.
+- **Until then:** the verdict covers the picture, not the sound. The docs should say so
+  wherever they list what framemark checks.
+
 ## Proposed from the threat-model review
 
 From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is decided.
