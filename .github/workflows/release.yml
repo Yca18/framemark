@@ -47,6 +47,11 @@ jobs:
           twine check --strict dist/*
 
       - name: Smoke-test the wheel in a clean venv
+        # No registry: the smoke test checks the package, not production. With the built-in
+        # default (registry.framemark.io), sign tries to anchor the made-up example.com and
+        # verify's registry check overrides the pinned -k key (UNTRUSTED, exit 1).
+        env:
+          FRAMEMARK_REGISTRY_URL: "off"
         run: |
           python -m venv /tmp/wheel-venv
           /tmp/wheel-venv/bin/pip install dist/*.whl
