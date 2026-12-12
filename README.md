@@ -15,7 +15,7 @@ re-shuffled it since.**
 
 framemark is an open-source tool and Python library for **signing video frame by frame** and
 **checking those signatures wherever the video ends up**: after a re-upload to YouTube, a
-re-encode, a resize, or a copy passed around by hand. Creators sign with a key tied to an
+re-encode, a resize, or being shared and reposted from app to app. Creators sign with a key tied to an
 identity they proved (a domain they control), and anyone can check a copy with the CLI, the
 bundled players, or the SDK. Results say **"Signed by example.com"**, or show what changed.
 
