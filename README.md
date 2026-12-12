@@ -307,6 +307,8 @@ to the creator named, whose identity was proved and current when the video was a
 
 **Known limits:**
 
+- **Picture only.** framemark signs and checks the frames, not the sound: a signed video with a
+  replaced or dubbed soundtrack still verifies. Signing the audio is roadmap #30.
 - **Re-signing.** Anyone can sign a copy of someone else's video under their own name. The
   signature then correctly names the re-signer. "First signed by X on <date>" (in amber) flags
   footage anchored earlier by someone else, including a clip cut from a longer video, but a

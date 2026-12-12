@@ -19,6 +19,9 @@ in order, with nothing cut from the end.
 - **Intact:** every frame is bound to a signed manifest. Cuts, inserted frames, trims
   and a re-signed copy all show up.
 
+It covers the **picture only, not the sound**: a signed video with a replaced or dubbed
+soundtrack still verifies (signing the audio is roadmap #30).
+
 It does **not** prove the video is true, unedited before you signed it, or that you
 filmed it. A signature says "this came from example.test". Whether to believe
 example.test is up to the viewer. That's why results say "Signed by X", never
