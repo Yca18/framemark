@@ -55,7 +55,10 @@ class LocalLogTransport:
         self.registry = registry_url.rstrip("/")
         self.dir = Path(cache_dir).expanduser()
         self._key = log_public_key_b64
-        self._net = http_get or _urllib_get
+        if http_get is None:            # the production registry's mirror when it is down (#26)
+            from .mirror import with_fallback
+            http_get = with_fallback(self.registry, _urllib_get)
+        self._net = http_get
         self._max_age = max_age
         self._clock = clock
         self._mirror = MirrorTransport(str(self.dir), max_age=max_age, clock=clock)

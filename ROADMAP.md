@@ -58,8 +58,10 @@ keys under one identity. Signing from a keychain key must stay byte-compatible.
   sized from the verifier's own verified copy of the log, and filter locally. The CLI, SDK and
   players check keys against that copy, so verifying a video doesn't name its creator
   (trust-registry §4.18). Proof bundles were already embedded by default.
-- **Availability** *(next)*: serve the static mirror layout, which already carries the
-  buckets, from object storage behind a CDN, as a built-in fallback for reads.
+- **Availability** *(built, deploying)*: the CLI, SDK and browser extension fall back to a
+  static mirror of the registry, published hourly to GitHub Pages at `mirror.framemark.io`,
+  when the registry doesn't answer (trust-registry §4.18). Verifying keeps working through an
+  outage; writes still need the registry.
 
 ### 27. framemark as C2PA's durable binding *(proposed)*
 

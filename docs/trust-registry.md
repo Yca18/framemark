@@ -1726,10 +1726,29 @@ need the latest entry and name a creator the user typed anyway.
 status and time (`framemark_api/access_log.py` in the platform): no tag, prefix, query or client
 address. The host's HTTP logs are outside the app.
 
+**Fallback to a static mirror (D6).** The production registry's mirror is published hourly by
+`framemark mirror sync` to GitHub Pages at `https://mirror.framemark.io`
+(`defaults.SHIPPED_MIRROR`; the job is in the public `Yca18/framemark-mirror` repo). The CLI and
+SDK read the registry first and the mirror only when the registry fails: a connection error, a
+timeout or a 5xx (`mirror.FallbackGet`, used by `RegistryClient`, the local log copy and the
+CLI). Then:
+
+- Only the mirror's 200 answers are used. A 404 from the mirror, a path it doesn't serve (the
+  frame index and "first signed by" lookups) or a mirror that is down gives back the registry's
+  own failure, so a mirror that lags never becomes "not registered" or "no manifest".
+- Its answers are verified exactly like the registry's, so it needs no trust: it can lag (up to
+  an hour, plus the time since the registry last signed a head, which `log_stale` bounds) but
+  not forge. A client whose copy of the log is newer than the mirror keeps its copy.
+- After a failure the registry is skipped for a minute, so an outage costs one timeout.
+- `FRAMEMARK_FALLBACK_MIRROR` sets another mirror (for any registry) or `off`. Other registries
+  have no fallback unless it is set.
+- The mirror keeps only the bucket level clients ask for (`buckets.lookup_chars` of the signed
+  anchor count) plus one file per tag, so each manifest is stored twice.
+
+Writes (register, anchor, publish) still need the registry.
+
 **What's left.** Bucket lookups still show that someone at an address checked *some* video in a
-bucket, at a time. A static copy on object storage behind a CDN (the mirror layout above, which
-already carries the buckets) would keep reads working when the app server is down and move this
-record to the CDN's logs. It needs hosting and isn't deployed yet.
+bucket, at a time; during an outage that record is in the mirror host's logs instead.
 
 ## 5. Phased milestones
 

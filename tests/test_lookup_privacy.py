@@ -161,16 +161,33 @@ def test_mirror_sync_writes_buckets_that_the_transport_serves(tmp_path, manifest
         tag = path.rsplit("/", 1)[1]
         return 200, json.dumps({"format": LIST_FORMAT, "manifests": by_tag.get(tag, []), "next": None}).encode()
 
-    assert _sync_manifests(get, SRC, tmp_path) == len(by_tag)
+    # A small store: clients fetch everything (0 digits), so that is the only bucket written.
+    assert _sync_manifests(get, SRC, tmp_path, 0) == len(by_tag)
     every = json.loads((tmp_path / bucket_path_for("")).read_text())
     assert {seal_hash(m).hex() for m in manifests} == {
         seal_hash(type(manifests[0]).from_dict(d)).hex() for d in every["manifests"]}
     t = tag_hex(manifests[0].video_tag)
-    one = json.loads((tmp_path / bucket_path_for(t[:1])).read_text())
-    from framemark.segments import SegmentManifest
-    assert one["manifests"] and all(tag_hex(SegmentManifest.from_dict(d).video_tag).startswith(t[:1])
-                                    for d in one["manifests"])
+    assert not (tmp_path / bucket_path_for(t[:1])).exists()      # not a level clients ask for
     got = fetch_candidates(str(tmp_path), manifests[0].video_tag, chars=0)
     assert seal_hash(manifests[0]).hex() in {seal_hash(m).hex() for m in got}
     # An HTTP mirror serves the same files at the same paths.
     assert len(MirrorTransport(str(tmp_path))._fetch(bucket_path_for(""))["manifests"]) == len(manifests)
+
+    # The store grew past 16 x 20: clients now send one digit. The whole level is written,
+    # even with no new tags, and the everything-bucket is dropped (it would grow without limit).
+    assert _sync_manifests(get, SRC, tmp_path, 1) == 0
+    assert not (tmp_path / bucket_path_for("")).exists()
+    one = json.loads((tmp_path / bucket_path_for(t[:1])).read_text())
+    from framemark.segments import SegmentManifest
+    assert one["manifests"] and all(tag_hex(SegmentManifest.from_dict(d).video_tag).startswith(t[:1])
+                                    for d in one["manifests"])
+    got = fetch_candidates(str(tmp_path), manifests[0].video_tag, chars=1)
+    assert seal_hash(manifests[0]).hex() in {seal_hash(m).hex() for m in got}
+    levels = {len(f.name) for f in (tmp_path / bucket_path_for("0")).parent.iterdir()}
+    assert levels == {1}
+
+    # Four digits is the whole tag: the per-tag files serve it, and no bucket files remain.
+    _sync_manifests(get, SRC, tmp_path, 4)
+    assert not any((tmp_path / bucket_path_for("0")).parent.iterdir())
+    got = fetch_candidates(str(tmp_path), manifests[0].video_tag, chars=4)
+    assert seal_hash(manifests[0]).hex() in {seal_hash(m).hex() for m in got}

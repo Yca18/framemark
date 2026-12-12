@@ -174,7 +174,10 @@ class RegistryClient:
         self.base_url = base_url.rstrip("/")
         self._log_key = CreatorPublicKey.from_base64(log_public_key_b64)
         self._origin = origin
-        self._http_get = http_get or _urllib_get
+        if http_get is None:            # the production registry reads from its mirror when down (#26)
+            from .mirror import with_fallback
+            http_get = with_fallback(self.base_url, _urllib_get)
+        self._http_get = http_get
         self._ttl = cache_ttl
         self._cache_path = Path(os.path.expanduser(str(cache_path))) if cache_path else None
         self._witness_keys = list(witness_keys)

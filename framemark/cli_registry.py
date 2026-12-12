@@ -125,12 +125,14 @@ def _client(registry: str, log_key: str | None, mirror: bool = False, *, offline
     else:
         attesters = [a for a in os.environ.get("FRAMEMARK_TRUSTED_ATTESTERS", "").split(",") if a]
     from . import local_log as _local
+    from .mirror import with_fallback
+    get = with_fallback(registry, _http_get)      # the registry's mirror when it is down (#26)
     if local_log and _local.enabled():
         # Key checks from a verified local copy of the log: verifying names no creator (#26).
         return RegistryClient.with_local_log(registry, log_key, _local.default_cache_dir(registry),
-                                             http_get=_http_get, trusted_attesters=attesters,
+                                             http_get=get, trusted_attesters=attesters,
                                              cache_path=_home() / "registry-cache.json", clock=_now_ts)
-    return RegistryClient(registry, log_key, http_get=_http_get, trusted_attesters=attesters,
+    return RegistryClient(registry, log_key, http_get=get, trusted_attesters=attesters,
                           cache_path=_home() / "registry-cache.json", clock=_now_ts)
 
 
