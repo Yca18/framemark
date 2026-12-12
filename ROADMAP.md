@@ -51,17 +51,18 @@ Proposed: `framemark keygen` stores keys in the OS keychain (Secure Enclave, Win
 libsecret) by default; a recovery key registered at sign-up and kept offline; and per-device
 keys under one identity. Signing from a keychain key must stay byte-compatible.
 
-### 26. Registry availability and lookup privacy *(in progress)*
+### 26. Registry availability and lookup privacy *(done)*
 
 - **Lookup privacy** *(done)*: manifest, "first signed by" and frame index lookups send only as
   many digits of a bucket as the store size allows (everything while the registry is small),
   sized from the verifier's own verified copy of the log, and filter locally. The CLI, SDK and
   players check keys against that copy, so verifying a video doesn't name its creator
   (trust-registry §4.18). Proof bundles were already embedded by default.
-- **Availability** *(built, deploying)*: the CLI, SDK and browser extension fall back to a
+- **Availability** *(done, 0.2.0)*: the CLI, SDK and browser extension fall back to a
   static mirror of the registry, published hourly to GitHub Pages at `mirror.framemark.io`,
   when the registry doesn't answer (trust-registry §4.18). Verifying keeps working through an
-  outage; writes still need the registry.
+  outage; writes still need the registry. An uptime check watches the registry and the
+  mirror's freshness. More than one registry server is still to come.
 
 ### 27. framemark as C2PA's durable binding *(proposed)*
 
