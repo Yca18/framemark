@@ -131,19 +131,19 @@ ffmpeg isn't a Python package, so install it with your system's package manager:
 | Debian / Ubuntu | `sudo apt install ffmpeg` | `sudo apt install pipx` |
 | Windows | `winget install Gyan.FFmpeg` | `py -m pip install --user pipx` |
 
-Then install the CLI and players from this repository:
+Then install the CLI and players from [PyPI](https://pypi.org/project/framemark/):
 
 ```bash
-pipx install git+https://github.com/Yca18/framemark.git
+pipx install framemark
 framemark --help
 ```
 
-The first PyPI release is on its way; after it, `pipx install framemark` works too, and
-`pipx upgrade framemark` updates it. To use framemark as a library, `pip install` it into
-your project's virtualenv the same way.
+`pipx upgrade framemark` updates it. To use framemark as a library, `pip install framemark`
+into your project's virtualenv. For the latest unreleased code:
+`pipx install git+https://github.com/Yca18/framemark.git`.
 
 This installs `framemark` (the CLI), `framemark-player`, `framemark-viewer` and
-`framemark-debugger`. With the `c2pa` extra (`pipx install "framemark[c2pa] @ git+https://github.com/Yca18/framemark.git"`),
+`framemark-debugger`. With the `c2pa` extra (`pipx install "framemark[c2pa]"`),
 signed videos also carry a C2PA Content Credentials record.
 
 ## Quickstart for creators

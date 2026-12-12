@@ -42,14 +42,14 @@ Check it: `ffmpeg -version`.
 `sudo apt install pipx`, or `py -m pip install --user pipx` on Windows):
 
 ```bash
-pipx install git+https://github.com/Yca18/framemark.git
+pipx install framemark
 framemark --help
 ```
 
-This installs `framemark`, `framemark-player`, `framemark-viewer` and `framemark-debugger`.
-Once the first PyPI release is out, `pipx install framemark` works too and `pipx upgrade
-framemark` updates it. If pipx picks a Python older than 3.11, point it at a newer one:
-`pipx install --python python3.13 git+https://github.com/Yca18/framemark.git`.
+This installs `framemark`, `framemark-player`, `framemark-viewer` and `framemark-debugger`
+from [PyPI](https://pypi.org/project/framemark/); `pipx upgrade framemark` updates it. If
+pipx picks a Python older than 3.11, point it at a newer one:
+`pipx install --python python3.13 framemark`.
 
 **Or from source**, to read the code or run the tests:
 
