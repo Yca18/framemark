@@ -44,7 +44,9 @@ In the repo, open **Settings → Environments → New environment**:
 
 - `pypi`: add yourself under **Required reviewers**, so every publish waits for
   your approval. Under **Deployment branches and tags**, choose **Selected branches
-  and tags** and add the tag rule `v*`.
+  and tags** and add a rule with **Ref type: Tag** and the pattern `v*`. A *branch* rule
+  named `v*` never matches a tag: the first 0.1.0 run failed on exactly that, with "Tag
+  "v0.1.0" is not allowed to deploy to pypi due to environment protection rules".
 - `testpypi` (only if you did step 2): no protection rules needed.
 
 ## Cutting a release

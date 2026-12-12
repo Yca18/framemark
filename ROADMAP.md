@@ -12,12 +12,11 @@ welcome as issues.
 
 ## Now
 
-### 12. First release on PyPI *(planned)*
+### 12. First release on PyPI *(done: 0.1.0, 2026-12-12)*
 
-`framemark` isn't on PyPI yet, so install it from GitHub:
-`pipx install git+https://github.com/Yca18/framemark.git`. The release workflow is ready
-([docs/releasing.md](docs/releasing.md)); the first tag is `v0.1.0`. After that,
-`pipx install framemark` works and the docs switch to it.
+`pipx install framemark` installs it from [PyPI](https://pypi.org/project/framemark/).
+Releases are tagged `v*` and published by the release workflow with trusted publishing
+([docs/releasing.md](docs/releasing.md)).
 
 ## Next
 
