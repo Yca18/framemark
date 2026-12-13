@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>framemark</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/icon-32.png" width="22" height="22" alt="">
+    <span class="brand">frame<span>mark</span></span>
+  </header>
+
+  <!-- What the badge found on this page, or why it isn't looking (popup.js fills it in). -->
+  <section id="status" class="card status idle" aria-live="polite">
+    <p id="status-title" class="status-title">…</p>
+    <ul id="status-lines" class="status-lines"></ul>
+  </section>
+
+  <section class="card settings">
+    <div class="setting">
+      <div>
+        <p class="setting-name">Check videos on all websites</p>
+        <p class="setting-hint">Badges on signed videos as they play</p>
+      </div>
+      <label class="switch">
+        <input id="every" type="checkbox" role="switch" aria-label="Check videos on all websites">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <p id="perm-note" class="perm-note">
+      Chrome will warn that framemark can “read and change” the sites you turn it on for. It only
+      looks at the videos on a page, checks their pictures on your computer, and never reads
+      the page's text, forms or passwords.
+    </p>
+    <label class="setting site" id="site-row" hidden>
+      <input id="site" type="checkbox">
+      <span>Enabled on <strong id="site-name"></strong></span>
+    </label>
+    <p id="note" class="note" hidden></p>
+    <button id="reload" type="button" class="secondary" hidden>Reload page</button>
+  </section>
+
+  <details class="card link">
+    <summary>Check a video file link</summary>
+    <form id="url-form">
+      <div class="row">
+        <input id="url" type="url" placeholder="https://…/video.mp4" required aria-label="Video file URL">
+        <button type="submit">Check</button>
+      </div>
+    </form>
+  </details>
+
+  <footer>
+    <p>A signature shows who published a video and whether it was changed, not that what it
+      shows is true.</p>
+    <p class="links"><a href="https://www.framemark.io" target="_blank" rel="noopener">framemark.io</a>
+      · <a href="https://registry.framemark.io/privacy" target="_blank" rel="noopener">Privacy</a>
+      <span id="log"></span></p>
+  </footer>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

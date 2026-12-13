@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,7 @@ from framemark.segments import (
 from tests.test_tile_hashes import _encode, _read
 
 
+ROOT = Path(__file__).resolve().parent.parent
 PATCH = (slice(62, 118), slice(82, 158))          # inside interior tile 5 of a 240x320 frame
 
 
@@ -176,3 +178,20 @@ def test_youtube_still_opening_python(monkeypatch):
     assert [r.status for r in got] == [OK] * len(frames), [(k, r.status, r.frame_number) for k, r in enumerate(got)]
     idx = [r.frame_number for r in got]
     assert idx == sorted(idx), idx
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_youtube_still_opening_extension(tmp_path):
+    """The extension's checkSampled (seek, then frame by frame) over the same frames."""
+    m, frames = _youtube()
+    tag = [m.video_tag, 1]
+    sampled = [{"t": f["t"], "height": 480, "phash": f["phash"], "tiles": f["tiles"], "contrast": f["contrast"],
+                "tag": tag, "segment_tag": True} for f in frames]
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps({"manifests": {"yt": m.to_dict()}, "runs": [], "selections": [],
+                                "sampled": [{"name": "youtube", "manifest": "yt", "frames": sampled}]}))
+    out = subprocess.run([shutil.which("node"), str(ROOT / "extension" / "tests" / "stream.mjs"), str(path)],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)["sampled"][0]
+    assert got["counts"] == {"ok": len(frames)}, got

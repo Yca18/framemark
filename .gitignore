@@ -42,3 +42,7 @@ framemark/api/web/docs/
 backups/
 *.dump
 *.pem
+
+# Browser extension: built by extension/wasm/build.sh (CI uploads it as an artifact)
+extension/lib/verifier.wasm
+extension/lib/verifier.wasm.source-sha256

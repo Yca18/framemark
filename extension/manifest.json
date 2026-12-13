@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "framemark",
+  "short_name": "framemark",
+  "version": "0.2.1",
+  "description": "Checks framemark signatures on videos: who signed them, and whether the frames still match.",
+  "minimum_chrome_version": "137",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
+    "default_title": "framemark: who signed this video",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "scripting",
+    "offscreen",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://registry.framemark.io/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://registry.framemark.io https: blob:; media-src 'self' blob:"
+  }
+}
