@@ -1,0 +1,204 @@
+// From captured frame features to a verdict: find the manifest (embedded in the file, or by
+// the in-picture video_tag from the registry), choose the candidate that verifies, matches the
+// frames and has a trusted key, check the frames against it, and map the result through the
+// trust table. The same steps as `framemark verify --registry` on a segment-style video
+// (manifest_lookup.lookup_manifest, then check_segment_video and registry_verdict).
+//
+// Privacy (docs/trust-registry.md §4.16): the requests that depend on the video are the
+// manifest list for its 16-bit tag, shared by many videos, and only once a CRC-valid tag was
+// read on 3 or more frames; and, for a check the user started on a video with no tag (a
+// vertical crop), at most 32 16-bit buckets to the frame index (frameindex.mjs) and the
+// manifest lists for the tags it names. A manifest with a "derived from" record also asks for
+// the manifest list of the source's tag, once the video's own key is trusted. Key checks use the
+// local log mirror.
+
+import * as C from "./constants.mjs";
+import { MIN_TAG_FRAMES, revive, dominantTag } from "./capture.mjs";
+import { SegmentManifest } from "./manifest.mjs";
+import { delegationFor } from "./registry.mjs";
+import { BarSettler, chooseManifest, SampledCheck } from "./stream.mjs";
+import { fetchPaged, lookupChars } from "./buckets.mjs";
+import { fetchRows, queryFor, rank } from "./frameindex.mjs";
+import { sealDigestOf } from "./sync.mjs";
+import { hex } from "./crypto.mjs";
+import { checkDerived } from "./derived.mjs";
+import { similarCreators, verdict } from "./verdict.mjs";
+
+export const LIST_FORMAT = "framemark-manifest-list/1";
+const MAX_PAGES = 8;
+const BUCKET_PAGES = 4096;
+export { MIN_TAG_FRAMES };
+
+const tagHex = (t) => t.toString(16).padStart(4, "0");
+
+async function parseList(page, tag, out) {
+  for (const d of Array.isArray(page.manifests) ? page.manifests : []) {
+    try {
+      const m = SegmentManifest.fromDict(d);
+      if ((await m.videoTag()) === tag) out.push(m);
+    } catch {
+      // malformed entries are skipped, as parse_candidates does
+    }
+  }
+}
+
+/** manifest_lookup.fetch_candidates: parsed manifests listed for `tag` (untrusted). With
+ * `chars` < 4 (buckets.lookupChars) only that many digits of the tag are sent and the whole
+ * bucket is fetched; a registry without buckets gets nothing, never the tag. */
+export async function fetchCandidates(fetchJson, tag, chars = 4) {
+  const out = [];
+  if (chars < 4) {
+    const bucket = tagHex(tag).slice(0, chars) || "all";
+    const [status, page] = await fetchPaged(fetchJson, `/v1/manifest-buckets/${bucket}`, [], "manifests", BUCKET_PAGES);
+    if (status === 200 && page && page.format === LIST_FORMAT) await parseList(page, tag, out);
+    return out;
+  }
+  let path = `/v1/manifests/${tagHex(tag)}`;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    let status, page;
+    try {
+      [status, page] = await fetchJson(path);
+    } catch {
+      break;
+    }
+    if (status !== 200 || !page || page.format !== LIST_FORMAT) break;
+    await parseList(page, tag, out);
+    if (typeof page.next !== "string" || !/^[0-9a-f]{64}$/.test(page.next)) break;
+    path = `/v1/manifests/${tagHex(tag)}?after=${page.next}`;
+  }
+  return out;
+}
+
+/** Whether a capture began at the start of the media and reached its end, within one frame
+ * (docs/extension.md "Trims"). `media` is { duration, ended } of the <video> when capture
+ * stopped; without it (the badge watcher, tab capture) neither end is known. On YouTube the
+ * first frame presented is at media time 1/fps, hence the frame and a half of slack. */
+export function mediaEnds(frames, media, fps) {
+  if (!media || !frames.length || !(fps > 0)) return { fromStart: false, toEnd: false };
+  const slack = 1.5 / fps;
+  const fromStart = frames[0].t >= 0 && frames[0].t < slack;
+  const toEnd = media.ended === true
+    || (Number.isFinite(media.duration) && frames.at(-1).t >= media.duration - slack);
+  return { fromStart, toEnd };
+}
+
+/**
+ * rawFrames: capture.frameFeatures output. mirror: a synced LogMirror. embedded: a manifest
+ * dict read from the file itself, if any. fetchJson(path) reaches the registry. screen: the
+ * frames came from tab capture (phase 3), so a full match is reported as partial. media:
+ * { duration, ended } of the <video>, for the trim checks (mediaEnds). verifier: async () -> the
+ * WASM core, loaded only when frames carry crop strips. frameLookup: with no tag, ask the
+ * registry's frame index (only for a check the user started, never for frames a page sent).
+ */
+/** manifest_lookup.lookup_by_frames, up to the choice: the manifests the frame index ranks
+ * best for these frames, fetched by tag and matched by seal hash (untrusted until chosen). */
+export async function lookupByFrames(frames, fetchJson, chars = 4) {
+  const query = queryFor(frames);
+  const out = [];
+  for (const cand of rank(query, await fetchRows(fetchJson, query, chars))) {
+    for (const m of await fetchCandidates(fetchJson, cand.videoTag, chars)) {
+      if (hex(await sealDigestOf(m)) === cand.sealHash) out.push(m);
+    }
+  }
+  return out;
+}
+
+export async function checkFrames(rawFrames, opts) {
+  return (await checkFramesSession(rawFrames, opts)).verdict;
+}
+
+/** checkFrames, plus the session a video's later frames are checked against (continueSession,
+ * docs/design-20-continuous-badges.md D3): the chosen manifest, its key status and identity,
+ * and the frame checker's place in the signed video. ``session`` is null unless a manifest was
+ * chosen. */
+export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedded = null, now = Date.now(), screen = false,
+  media = null, verifier = null, frameLookup = false }) {
+  const none = (v) => ({ verdict: v, session: null });
+  if (!rawFrames.length) return none(verdict({ kind: "unreadable" }));
+  const core = verifier && rawFrames.some((f) => f && f.strip) ? await verifier() : null;
+  const frames = rawFrames.map((f) => revive(f, core));
+  let candidates = [], tag;
+  let fromFile = false;
+  // How much of each bucket a lookup reveals: from the verified log copy's size (#26).
+  const chars = lookupChars(mirror && Number.isInteger(mirror.anchorSeals) && mirror.size > 0 ? mirror.anchorSeals : null);
+  if (embedded) {
+    try {
+      const m = SegmentManifest.fromDict(embedded);
+      candidates = [m];
+      tag = await m.videoTag();
+      fromFile = true;
+    } catch {
+      candidates = [];
+    }
+  }
+  if (!candidates.length) {
+    tag = dominantTag(rawFrames, MIN_TAG_FRAMES);
+    if (tag === null && frameLookup) {
+      candidates = await lookupByFrames(frames, fetchJson, chars);
+      if (!candidates.length) return none(verdict({ kind: "no_signature" }));
+    } else if (tag === null) {
+      return none(verdict({ kind: "no_signature" }));
+    } else {
+      candidates = await fetchCandidates(fetchJson, tag, chars);
+    }
+    if (!candidates.length) {
+      return none(verdict({ kind: "no_signature",
+        message: "A framemark tag is in the picture, but the registry has no manifest for it, so it can't be checked." }));
+    }
+  }
+
+  const statusOf = async (m) => mirror.keyStatus(m.creatorId, m.publicKeyB64, await sealDigestOf(m), { now });
+  const trusted = async (m) => {
+    const [status] = await statusOf(m);
+    return C.TRUSTED_STATUSES.includes(status) || C.WARNING_STATUSES.includes(status);
+  };
+  const opts = { embedded: fromFile };
+  let m = await chooseManifest(frames, candidates, tag, { ...opts, keyOk: trusted });
+  if (m === null) {
+    // Something verifies and matches, but its key isn't trusted: say so (red) rather than
+    // "no signature". Its creator name is whatever the signer claimed.
+    m = await chooseManifest(frames, candidates, tag, opts);
+    if (m === null) {
+      return none(verdict({ kind: "no_signature",
+        message: tag === null
+          ? "No framemark tag is in the picture, and no signed manifest the registry's frame index named matches these frames."
+          : "A framemark tag is in the picture, but no signed manifest matches these frames." }));
+    }
+  }
+  const [status, anchor] = await statusOf(m);
+  const vtag = await m.videoTag();
+  const bars = new BarSettler(m);
+  const checked = bars.settle(frames);
+  const sampled = new SampledCheck(m, vtag).add(checked);
+  const check = sampled.result(screen ? {} : mediaEnds(checked, media, m.fps));
+  const state = mirror.state(m.creatorId);
+  const seconds = sampled.seconds;
+  const derived = m.derived && C.TRUSTED_STATUSES.includes(status) ? await checkDerived(m, {
+    fetch: async (srcTag, sealHash) => {
+      for (const c of await fetchCandidates(fetchJson, srcTag, chars)) if (hex(await sealDigestOf(c)) === sealHash) return c;
+      return null;
+    },
+    keyOk: async (s) => C.TRUSTED_STATUSES.includes((await statusOf(s))[0]),
+  }) : null;
+  const facts = {
+    manifest: m, status, anchor, screen, derived,
+    identity: mirror.identity(m.creatorId, { now }),
+    similar: similarCreators(m.creatorId, mirror.states.keys()),
+    delegation: state ? delegationFor(state, m.publicKeyB64) : null,
+  };
+  return {
+    verdict: verdict({ kind: "checked", ...facts, check, seconds }),
+    session: { tag: vtag, facts, bars, sampled, core },
+  };
+}
+
+/** Check a later stretch of a video's frames against its session (no lookups, no new choice of
+ * manifest) and return the verdict for everything checked so far. */
+export async function continueSession(session, rawFrames, { verifier = null } = {}) {
+  if (!rawFrames.length) return null;
+  const core = session.core ?? (verifier && rawFrames.some((f) => f && f.strip) ? await verifier() : null);
+  session.core = core;
+  const frames = session.bars.settle(rawFrames.map((f) => revive(f, core)));
+  session.sampled.add(frames);
+  return verdict({ kind: "checked", ...session.facts, check: session.sampled.result(), seconds: session.sampled.seconds });
+}

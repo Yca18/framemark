@@ -1,0 +1,53 @@
+{
+ "tag": {
+  "video_tag": 48879,
+  "frame_number": 7
+ },
+ "frames": [
+  {
+   "name": "apollo_480p_a",
+   "width": 854,
+   "height": 480
+  },
+  {
+   "name": "apollo_480p_b",
+   "width": 854,
+   "height": 480
+  },
+  {
+   "name": "apollo_480p_c_unmarked",
+   "width": 854,
+   "height": 480
+  },
+  {
+   "name": "apollo_1080x1920_bars",
+   "width": 1080,
+   "height": 1920
+  },
+  {
+   "name": "apollo_1280x720_pillarbox",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "name": "apollo_1024x576",
+   "width": 1024,
+   "height": 576
+  },
+  {
+   "name": "flat_grey_640x360",
+   "width": 640,
+   "height": 360
+  },
+  {
+   "name": "black_854x480",
+   "width": 854,
+   "height": 480
+  },
+  {
+   "name": "dark_apollo_854x480",
+   "width": 854,
+   "height": 480
+  }
+ ]
+}

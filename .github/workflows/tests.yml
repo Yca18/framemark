@@ -32,14 +32,44 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # ffmpeg: signing and re-encode tests. A slow package mirror once hung this step for
-      # 15+ minutes: capped attempts with retries (.github/scripts/apt-install.sh).
-      - name: Install ffmpeg
+      # ffmpeg: signing and re-encode tests. clang + lld: the browser extension's WASM core,
+      # which tests/test_extension_parity.py builds from source and compares with Python in
+      # node. A slow package mirror once hung this step for 15+ minutes: capped attempts with
+      # retries (.github/scripts/apt-install.sh).
+      - name: Install ffmpeg, clang and lld
         timeout-minutes: 15
-        run: .github/scripts/apt-install.sh ffmpeg
+        run: .github/scripts/apt-install.sh ffmpeg clang lld
+
+      # The extension's tests run its modules in Node (docs/extension.md, "Tests").
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Install framemark
         run: pip install -e ".[dev]"
 
       - name: Run tests
+        env:
+          FRAMEMARK_REQUIRE_WASM: "1"     # a missing WASM build fails instead of skipping
         run: pytest -q -ra
+
+  extension:
+    # The extension's WASM core built from source, and the Chrome Web Store zip built from it
+    # (reproducible: compare it with the store's copy, docs/extension.md).
+    name: extension zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang and lld
+        timeout-minutes: 15
+        run: .github/scripts/apt-install.sh clang lld
+      - name: Build the WASM core
+        run: extension/wasm/build.sh
+      # Fails if watch.js is stale or the WASM wasn't built from this source.
+      - name: Package the extension
+        run: python3 extension/tools/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zip
+          path: dist/framemark-extension-*.zip

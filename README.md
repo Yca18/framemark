@@ -117,8 +117,8 @@ Two tampered copies of Earth A, which should fail:
 Each one carries its framemark tag through YouTube's re-encode, so a verifier can find the
 signed manifest in the registry and check the frames: the eight signed videos should read
 "Signed by identity.framemark.io", and the two tampered copies "Changed since signing".
-A browser extension that checks videos like these as they play is on its way to the Chrome
-Web Store.
+The [framemark Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) checks videos like these as they play. Its
+code is in [`extension/`](extension/) ([how it works](docs/extension.md)).
 
 ## Install
 
