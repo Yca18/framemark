@@ -79,6 +79,34 @@ re-checked after a day. Proposed: witnesses run their own domain check for each 
 entry before cosigning, so a verifier that requires witnesses trusts a new identity only once
 an independent party has seen the proof.
 
+### 32. Catch small local edits: lip-sync and changed details *(proposed)*
+
+Frame hashes have to tolerate re-encoding, so they also tolerate some small edits confined to
+one part of the picture: a re-synced mouth, a changed number or caption. That's the heart of a
+deepfake of a real, signed video, especially with new audio (#30). Proposed: finer checks where
+edits matter most (faces and text, located at signing), and, once #30 signs audio, checking
+mouth movement against the sound. Each must still pass a YouTube re-encode without false
+alarms, measured on the example videos first. Open: the cost in manifest size and per-frame
+CPU, which the browser extension has a tight budget for.
+
+### 33. Identity beyond DNS: more identity authorities *(proposed)*
+
+A proved domain says "controls bbc-news-live.com", not "is the BBC". Viewers read names, not
+proofs, so lookalike domains can fool them, as with web certificates that only prove a domain.
+Lookalike and confusable names are already flagged. Proposed: identity authorities beyond DNS,
+each named in the verdict: organization verification (the legal entity, shown so people read
+it), press and government credentials, platform accounts, and attested capture devices (P8).
+Several independent authorities, each logged and witnessed (#29, #14), so no single operator
+decides who is who. Open: the record format for an authority's attestation, and a verdict
+line that shows which authority vouched, readable at a glance.
+
+### 35. Say "doesn't match what X signed" *(proposed)*
+
+A real tag copied onto another video finds the real manifest; the frames don't match, and the
+verdict reads "Changed since signing" next to the real creator's name. That can read as "X
+published an altered video". Proposed: every surface (CLI, players, extension) says the frames
+don't match what X signed, and never implies X published this copy.
+
 ## Later
 
 ### 28. Post-quantum signatures: ML-DSA next to Ed25519 *(planned for 2027)*
@@ -121,6 +149,42 @@ matters more as framemark is used for speeches and news.
   signing cost on long recordings.
 - **Until then:** the verdict covers the picture, not the sound. The docs should say so
   wherever they list what framemark checks.
+
+### 34. Excerpts and mixed signers *(proposed, later)*
+
+A news excerpt or compilation holds stretches signed by different creators, or a fair excerpt
+of one, and today it can read "changed" or "can't check". If fair excerpts read as tampering,
+viewers learn to ignore warnings. Signed "derived from" (#24) is built: the clip's maker signs
+it and names the source ranges. Left: one verdict for a video with several signers, and wording
+that makes a fair excerpt read as one.
+
+## Open objections
+
+The objections a skeptical reviewer raises, and where we stand. None breaks the design: the
+signatures and the trust model hold. Most are about what a signature means to a viewer and how
+it reaches them, and they ease with adoption or better techniques. More are welcome as issues.
+
+- **C2PA already exists, with the industry behind it.** framemark is meant to complement it:
+  C2PA's Content Credentials are stripped when video is uploaded, and framemark's in-picture
+  binding survives that (#27, P8).
+- **Most people watch video in phone apps.** Checks run in desktop Chrome today. Showing them
+  in the apps follows adoption, as HTTPS did in browsers; meanwhile P9, and signing by default
+  in the tools that make video.
+- **A forger just doesn't sign.** An unsigned video means little until people expect
+  signatures from the sources they trust, like HTTP before HTTPS. Meanwhile #23 flags an
+  unsigned upload from a creator who always signs.
+- **Small local edits and new audio make the classic deepfake.** The verdict covers the picture
+  today, not the sound (#30), and very small edits are the hardest to catch (#32).
+- **Fair excerpts can read as tampering.** Signed "derived from" (#24) is built; one verdict for
+  mixed signers is #34.
+- **A domain is weak identity for viewers.** Lookalike domains fool people. Identity beyond DNS
+  is #33.
+- **One registry operator.** Every answer is checked on the client, so the operator can withhold
+  but not forge. Independent witnesses and mirrors (#14) and more identity authorities (#33)
+  spread the rest over time.
+- **Smaller:** a stolen key signs fakes until it's revoked (#25); re-filming a screen loses the
+  signature, which leaves the copy unsigned, never falsely signed; a copied tag needs the
+  wording in #35.
 
 ## Proposed from the threat-model review
 
