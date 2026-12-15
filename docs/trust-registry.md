@@ -324,7 +324,8 @@ own key.
   from the bare domain to its `www.` host (`example.com` → `www.example.com`), which hosts
   such as Squarespace and Wix apply to every request. Redirects anywhere else (another domain,
   another subdomain, plain HTTP) are refused, so a site can't hand the proof to a third party
-  (`registry._redirect_allowed`).
+  (`registry._redirect_allowed`). The whole fetch, redirects included, gets 8 seconds and
+  64 KiB: a server that answers a byte at a time can't hold the registry past that.
 
 The proof is bound to the key, not to a nonce: the record is also signed by that key, so a
 copied TXT record is useless without the private key, and the per-creator hash chain
