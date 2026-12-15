@@ -46,6 +46,8 @@ const INTERIOR_FLAT_STD = 2.0;
 const INTERIOR_MIN_HEIGHT = 240;
 const INTERIOR_MAX_MISSES = 0;
 const RESYNC_FRAMES = 2;
+const PHASH_SOFT = Object.freeze({"256": [400.0, 96, 0]});
+const TILE_SOFT = Object.freeze({"64": [60.0, 32, 24]});
 const TILE_MIN_SHARE = 0.5;
 const CROP_NARROWER = 0.97;
 const CROP_LOCK_PX = 3;
@@ -281,18 +283,40 @@ class Verifier {
     return bytesToBigInt(new Uint8Array(this.x.memory.buffer, f.out, bits / 8));
   }
 
-  /** segments.tile_hashes_and_contrast: { hashes: BigInt[], contrast: number[] }. */
+  /** segments.phash_and_mask: { hash, mask } as BigInts; mask has every bit set where the
+   * size has no PHASH_SOFT entry (v1's 64-bit pHash). */
+  phashMask(frame, bits = 256) {
+    const side = bits === 256 ? 16 : bits === 64 ? 8 : 0;
+    if (!side) throw new FrameError("bits must be 256 or 64");
+    const [margin, cap, minLow] = PHASH_SOFT[bits] ?? [0, 0, 0];
+    const f = this._put(frame, 2 * bits / 8);
+    const maskPtr = f.out + bits / 8;
+    this._check(this.x.fm_phash_mask(f.ptr, f.stride, f.ch, f.w, f.h, side, margin, cap, minLow, f.out, maskPtr));
+    const mem = this.x.memory.buffer;
+    return {
+      hash: bytesToBigInt(new Uint8Array(mem, f.out, bits / 8)),
+      mask: bytesToBigInt(new Uint8Array(mem, maskPtr, bits / 8)),
+    };
+  }
+
+  /** segments.tile_hashes_contrast_masks: { hashes: BigInt[], contrast: number[], masks: BigInt[] }. */
   tiles(frame, grid = 4, bits = 64) {
     const n = grid * grid, hb = bits / 8;
-    const f = this._put(frame, n * hb + 16 + n * 8);
-    const stdPtr = (f.out + n * hb + 15) & ~15;
-    this._check(this.x.fm_tiles(f.ptr, f.stride, f.ch, f.w, f.h, grid, bits, f.out, stdPtr));
+    const [margin, cap, minLow] = TILE_SOFT[bits] ?? [0, 0, 0];
+    const f = this._put(frame, 2 * n * hb + 16 + n * 8);
+    const maskPtr = f.out + n * hb;
+    const stdPtr = (maskPtr + n * hb + 15) & ~15;
+    this._check(this.x.fm_tiles_mask(f.ptr, f.stride, f.ch, f.w, f.h, grid, bits, margin, cap, minLow,
+      f.out, stdPtr, maskPtr));
     const mem = this.x.memory.buffer;
-    const raw = new Uint8Array(mem, f.out, n * hb);
-    const hashes = [];
-    for (let i = 0; i < n; i++) hashes.push(bytesToBigInt(raw.subarray(i * hb, (i + 1) * hb)));
+    const raw = new Uint8Array(mem, f.out, n * hb), rawMask = new Uint8Array(mem, maskPtr, n * hb);
+    const hashes = [], masks = [];
+    for (let i = 0; i < n; i++) {
+      hashes.push(bytesToBigInt(raw.subarray(i * hb, (i + 1) * hb)));
+      masks.push(bytesToBigInt(rawMask.subarray(i * hb, (i + 1) * hb)));
+    }
     const contrast = Array.from(new Float64Array(mem.slice(stdPtr, stdPtr + n * 8)));
-    return { hashes, contrast };
+    return { hashes, contrast, masks };
   }
 
   /**
@@ -632,8 +656,8 @@ function readTag(verifier, acc, frame) {
 
 function features(verifier, acc, frame, t) {
   const [tag, segmentTag] = readTag(verifier, acc, frame);
-  const ph = verifier.phash(frame, 256);
-  const { hashes, contrast } = verifier.tiles(frame, TILE_GRID, TILE_BITS);
+  const { hash: ph, mask: phMask } = verifier.phashMask(frame, 256);
+  const { hashes, contrast, masks } = verifier.tiles(frame, TILE_GRID, TILE_BITS);
   let strip = null, stripWidth = null;
   if (frame.width < STRIP_MAX_ASPECT * frame.height) {
     const st = verifier.cropStrip(frame);
@@ -646,7 +670,9 @@ function features(verifier, acc, frame, t) {
     strip,
     strip_width: stripWidth,
     phash: ph.toString(16).padStart(64, "0"),
+    phash_mask: phMask.toString(16).padStart(64, "0"),
     tiles: hashes.map((h) => h.toString(16).padStart(TILE_BITS / 4, "0")),
+    tile_masks: masks.map((h) => h.toString(16).padStart(TILE_BITS / 4, "0")),
     tile_grid: TILE_GRID,
     tile_bits: TILE_BITS,
     contrast,
@@ -784,9 +810,17 @@ function revive(f, verifier = null) {
         if (bits !== 256) throw new Error("only 256-bit pHashes were computed");
         return big(f.phash);
       },
+      // segments.confident_mask of each hash; a frame captured without masks counts every bit.
+      phashMask(bits) {
+        if (bits !== 256) throw new Error("only 256-bit pHashes were computed");
+        return { hash: big(f.phash), mask: typeof f.phash_mask === "string" ? big(f.phash_mask) : (1n << 256n) - 1n };
+      },
       tiles(grid, bits) {
         if (grid !== f.tile_grid || bits !== f.tile_bits) throw new Error("tile layout not computed");
-        return { hashes: f.tiles.map(big), contrast: f.contrast };
+        const all = (1n << BigInt(bits)) - 1n;
+        const masks = Array.isArray(f.tile_masks) && f.tile_masks.length === f.tiles.length
+          ? f.tile_masks.map(big) : f.tiles.map(() => all);
+        return { hashes: f.tiles.map(big), contrast: f.contrast, masks };
       },
     },
   };

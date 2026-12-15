@@ -5,8 +5,11 @@
 // both. Keep in step with framemark/segments.py.
 //
 // A frame is passed as a "features" object for the already cropped picture:
-//   { width, height, phash(bits) -> BigInt, tiles(grid, bits) -> { hashes: BigInt[], contrast: number[] },
+//   { width, height, phash(bits) -> BigInt, phashMask?(bits) -> { hash, mask },
+//     tiles(grid, bits) -> { hashes: BigInt[], contrast: number[], masks?: BigInt[] },
 //     strip: null | { width, window(x, w) -> { phash(bits), tiles(grid, bits) } } }
+// The masks are segments.confident_mask: the bits the verifier counts. Without them every bit
+// counts (strip windows: the crop path doesn't skip bits, as in segments.py).
 // so the WASM work is only done when a check needs it (tiles only for v3, and only on some frames).
 // `strip` is the frame's segments.crop_strip, for v4's crop search (frames narrower than 16:9).
 
@@ -40,6 +43,24 @@ export function hamming(a, b) {
     x >>= 32n;
   }
   return n;
+}
+
+/** segments.masked_hamming: bits that differ, counting only those set in `mask`. */
+export function maskedHamming(a, b, mask) {
+  return hamming((a ^ b) & mask, 0n);
+}
+
+const allBits = (bits) => (1n << BigInt(bits)) - 1n;
+
+/** The frame's full pHash and confident_mask (segments.phash_and_mask). */
+function hashAndMask(frame, bits) {
+  return frame.phashMask ? frame.phashMask(bits) : { hash: frame.phash(bits), mask: allBits(bits) };
+}
+
+/** segments.tile_hashes_contrast_masks */
+function tilesOf(frame, grid, bits) {
+  const t = frame.tiles(grid, bits);
+  return { hashes: t.hashes, contrast: t.contrast, masks: t.masks ?? t.hashes.map(() => allBits(bits)) };
 }
 
 /** Python's round() for x.5 (to even) as int(round(v)) */
@@ -105,6 +126,7 @@ export class SegmentStreamVerifier {
     this.failures = 0;
     this.partials = 0;
     this.foreign = 0;
+    this._frame = [0n, 0n];              // the frame being checked: [pHash, confident_mask]
   }
 
   _toWords(p) {
@@ -116,17 +138,19 @@ export class SegmentStreamVerifier {
     return w;
   }
 
-  _distance(q, i, table = this._ph) {
+  _distance(q, i, table = this._ph, m = null) {
     let d = 0;
     const o = i * this._words;
-    for (let k = 0; k < this._words; k++) d += popcount32((table[o + k] ^ q[k]) >>> 0);
+    if (m === null) for (let k = 0; k < this._words; k++) d += popcount32((table[o + k] ^ q[k]) >>> 0);
+    else for (let k = 0; k < this._words; k++) d += popcount32(((table[o + k] ^ q[k]) & m[k]) >>> 0);
     return d;
   }
 
-  /** `table`: the signed hashes to search (the full-frame ones, or the crop path's). */
-  _align(ph, bounds = null, table = this._ph) {
+  /** `table`: the signed hashes to search (the full-frame ones, or the crop path's). `mask`:
+   * the bits of `ph` to count (confident_mask; null: all). */
+  _align(ph, bounds = null, table = this._ph, mask = null) {
     const n = table.length / this._words;
-    const q = this._toWords(ph);
+    const q = this._toWords(ph), m = mask === null ? null : this._toWords(mask);
     const expected = this.lastIndex === null ? 0 : this.lastIndex + 1;
     let lo = Math.max(0, expected - this._window), hi = Math.min(n, expected + this._window + 1);
     let searches = [[lo, hi], [0, n]];
@@ -140,7 +164,7 @@ export class SegmentStreamVerifier {
       let best = Infinity;
       const d = [];
       for (let i = a; i < b; i++) {
-        d.push(this._distance(q, i, table));
+        d.push(this._distance(q, i, table, m));
         if (d[d.length - 1] < best) best = d[d.length - 1];
       }
       if (best <= this._threshold) {
@@ -149,7 +173,7 @@ export class SegmentStreamVerifier {
           if (d[i] === best && (idx === null || Math.abs(a + i - expected) < Math.abs(idx - expected))) idx = a + i;
         }
         if (lo <= expected && expected < hi && expected < n) {
-          const de = this._distance(q, expected, table);
+          const de = this._distance(q, expected, table, m);
           if (de <= this._threshold) return [expected, de];
         }
         return [idx, best];
@@ -274,17 +298,17 @@ export class SegmentStreamVerifier {
    * whose pHash also matches are tried, nearest first (segments.py _interior_check). */
   _interiorCheck(frame, r, before, beforeMax) {
     const grid = this.manifest.tileGrid;
-    const { hashes: got, contrast } = frame.tiles(grid, this.manifest.tileBits);
+    const { hashes: got, contrast, masks } = tilesOf(frame, grid, this.manifest.tileBits);
     const t = this.manifest.tileThreshold, ti = INTERIOR_THRESHOLDS[this.manifest.tileBits];
     const inner = interiorTiles(grid).filter((i) => contrast[i] >= C.INTERIOR_FLAT_STD);
     const passes = (idx) => {
       const ref = this._tiles[idx];
-      return inner.filter((i) => hamming(got[i], ref[i]) > ti).length <= C.INTERIOR_MAX_MISSES;
+      return inner.filter((i) => maskedHamming(got[i], ref[i], masks[i]) > ti).length <= C.INTERIOR_MAX_MISSES;
     };
     const share = (idx) => {
       const ref = this._tiles[idx];
       let matched = 0;
-      for (let i = 0; i < Math.min(got.length, ref.length); i++) if (hamming(got[i], ref[i]) <= t) matched++;
+      for (let i = 0; i < Math.min(got.length, ref.length); i++) if (maskedHamming(got[i], ref[i], masks[i]) <= t) matched++;
       return matched / ref.length;
     };
     const f = r.frameNumber;
@@ -293,12 +317,12 @@ export class SegmentStreamVerifier {
       return r;
     }
     if (r.method !== "tag") {
-      const n = this._ints.length, ph = frame.phash(this._bits);
+      const n = this._ints.length, [ph, fm] = this._frame;
       const expected = before === null ? 0 : before + 1;
       // The best pHash match whose tiles pass, nearest the expected position on ties (as _align).
       const near = [];
       for (let i = Math.max(0, f - C.RESYNC_FRAMES); i < Math.min(n, f + C.RESYNC_FRAMES + 1); i++) {
-        if (i !== f) near.push([hamming(ph, this._ints[i]), Math.abs(i - expected), i]);
+        if (i !== f) near.push([maskedHamming(ph, this._ints[i], fm), Math.abs(i - expected), i]);
       }
       near.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
       for (const [dist, , idx] of near) {
@@ -334,7 +358,7 @@ export class SegmentStreamVerifier {
       cands.sort((x, y) => Math.abs(x - expected) - Math.abs(y - expected));      // stable, as sorted()
     }
     const grid = this.manifest.tileGrid;
-    const { hashes: got, contrast } = frame.tiles(grid, this.manifest.tileBits);
+    const { hashes: got, contrast, masks } = tilesOf(frame, grid, this.manifest.tileBits);
     const t = this.manifest.tileThreshold;
     const flat = new Set(interiorTiles(grid).filter((i) => contrast[i] < C.INTERIOR_FLAT_STD));
     let best = null;
@@ -342,14 +366,14 @@ export class SegmentStreamVerifier {
       if (idx === null || !(idx >= 0 && idx < n)) continue;
       const ref = this._tiles[idx];
       const matches = [];
-      for (let k = 0; k < Math.min(got.length, ref.length); k++) matches.push(flat.has(k) || hamming(got[k], ref[k]) <= t);
+      for (let k = 0; k < Math.min(got.length, ref.length); k++) matches.push(flat.has(k) || maskedHamming(got[k], ref[k], masks[k]) <= t);
       const v = tileVerdict(matches, grid);
       if (best === null || v.share > best.share) best = v;
       if (!v.partial) continue;
       this.lastIndex = idx;
       this.maxIndex = Math.max(this.maxIndex, idx);
       this.failures -= 1;
-      const dist = hamming(frame.phash(this._bits), this._ints[idx]);
+      const dist = maskedHamming(this._frame[0], this._ints[idx], this._frame[1]);
       if (idx !== expected && !this._sameContent(idx, expected)) {
         this.failures += 1;
         return fc(DISCONTINUITY, idx, dist, "tiles", v.share);
@@ -362,7 +386,9 @@ export class SegmentStreamVerifier {
   }
 
   _checkFull(frame, tag, phash, segmentTag) {
-    const ph = phash === null ? frame.phash(this._bits) : phash;
+    // Only a frame with pixels gets a confident_mask: a bare pHash counts every bit.
+    const { hash: ph, mask } = phash === null ? hashAndMask(frame, this._bits) : { hash: phash, mask: allBits(this._bits) };
+    this._frame = [ph, mask];
     this.checked += 1;
     const n = this._ints.length;
     const expected = this.lastIndex === null ? 0 : this.lastIndex + 1;
@@ -378,15 +404,15 @@ export class SegmentStreamVerifier {
     let idx, dist, method;
     if (tag !== null && segmentTag) {
       const seg = this.manifest.segments[tag.frameNumber];
-      const de = expected < n ? hamming(ph, this._ints[expected]) : null;
+      const de = expected < n ? maskedHamming(ph, this._ints[expected], mask) : null;
       if (de !== null && de <= this._threshold) {
         [idx, dist] = [expected, de];
       } else {
-        [idx, dist] = this._align(ph, [seg.firstFrame, seg.firstFrame + seg.phashes.length]);
+        [idx, dist] = this._align(ph, [seg.firstFrame, seg.firstFrame + seg.phashes.length], this._ph, mask);
       }
       method = "segment-tag";
       if (idx === null) {
-        [idx, dist] = this._align(ph);
+        [idx, dist] = this._align(ph, null, this._ph, mask);
         method = "phash";
       }
       if (idx === null) {
@@ -396,14 +422,14 @@ export class SegmentStreamVerifier {
       }
     } else if (tag !== null && tag.frameNumber < n) {
       [idx, method] = [tag.frameNumber, "tag"];
-      dist = hamming(ph, this._ints[idx]);
+      dist = maskedHamming(ph, this._ints[idx], mask);
       if (dist > this._threshold) {
         this.failures += 1;
         this.lastIndex = idx;
         return fc(CONTENT_MISMATCH, idx, dist, method);
       }
     } else {
-      [idx, dist] = this._align(ph);
+      [idx, dist] = this._align(ph, null, this._ph, mask);
       method = "phash";
       if (idx === null) {
         this.failures += 1;
@@ -433,17 +459,17 @@ export class SegmentStreamVerifier {
    * early, so the cut that followed read as a jump (YouTube #1, 2026-12-04). Not _align, which
    * prefers the expected index (0 here) whenever it is within threshold: in a still opening
    * that put a capture starting at frame 3 on frame 0. */
-  seek(phash, segTag = null, near = null) {
+  seek(phash, segTag = null, near = null, mask = null) {
     let [lo, hi] = [0, this._ints.length];
     if (segTag !== null && segTag.videoTag === this._vtag && segTag.frameNumber < this.manifest.segments.length) {
       const seg = this.manifest.segments[segTag.frameNumber];
       [lo, hi] = [seg.firstFrame, seg.firstFrame + seg.phashes.length];
     }
-    const q = this._toWords(phash);
+    const q = this._toWords(phash), m = mask === null ? null : this._toWords(mask);
     let idx = null, best = Infinity;
     const far = (i) => (near === null ? 0 : Math.abs(i - near));
     for (let i = lo; i < hi; i++) {
-      const d = this._distance(q, i);
+      const d = this._distance(q, i, this._ph, m);
       if (d < best || (d === best && far(i) < far(idx))) [idx, best] = [i, d];
     }
     if (best > this._threshold) idx = null;
@@ -547,7 +573,8 @@ export class SampledCheck {
     for (const f of frames) {
       const gap = this.prevT === null ? null : Math.round((f.t - this.prevT) * m.fps);
       if (gap === null || gap <= 0 || gap > m.fps * 5) {
-        this.sv.seek(f.features.phash(m.hashBits), f.segmentTag ? f.tag : null, Math.round(f.t * m.fps));
+        const { hash, mask } = hashAndMask(f.features, m.hashBits);
+        this.sv.seek(hash, f.segmentTag ? f.tag : null, Math.round(f.t * m.fps), mask);
       } else if (gap > 1) {
         this.sv.skip(gap - 1);
       }

@@ -439,6 +439,61 @@ Known limits: an edit smaller than a face (a few % of the frame), one on the out
 one that paints a whole interior tile flat, or any edit in a copy under 240 rows can still pass
 the interior check. Edits on the outer ring read as amber at best.
 
+### Low-confidence bits: near-blank footage
+
+A pHash bit says whether one DCT coefficient is above or below the median of its block. Where
+the picture is nearly blank (glare, a dark sky, a bright dot on black) many coefficients sit
+close to the median, and any re-encode flips their bits. Honest copies of NASA's Artemis I
+launch footage drifted 10–18 bits on the full pHash in the dark sky after liftoff and 10–22 on
+an interior tile in sun glare, and every one of the 18 re-encodes below failed.
+
+So the verifier doesn't count a bit whose coefficient, **in the frame being checked**, is within a
+margin of its block's median (`segments.confident_mask`):
+
+- **Full pHash** (`PHASH_SOFT[256]`): margin 400, at most **96** of the 256 bits skipped.
+- **Tiles** (`TILE_SOFT[64]`): margin 60, at most **32** of 64 bits skipped, and only when at
+  least **24** of the tile's coefficients are within the margin. Any small change flips the
+  near-median bits first, an edit as much as a re-encode. Skipping them on every tile let 19 %
+  of face-swapped Apollo frames pass the interior check, because those tiles drift 16–20 bits,
+  just over the limit. A tile with fewer near-median coefficients is textured, and textured
+  tiles count every bit as before. (A grey-std cutoff in place of the count didn't work:
+  Apollo's dark interior tiles have std 4–20, the same as the Artemis glare.)
+
+The bits nearest the median are skipped first, ties to the lower index. Thresholds are
+unchanged. Margins are in each hash's own DCT units. The signed hashes and the manifest format
+are unchanged too, so **videos already signed benefit**. v1's 64-bit pHash, 16-bit tiles, the crop
+path (format v4) and a caller passing only a precomputed pHash count every bit. The extension
+computes the same masks in WASM (`fm_phash_mask`, `fm_tiles_mask`), and
+`tests/test_extension_parity.py` checks they are bit for bit the same.
+
+**Whole videos** (`scripts/bench_soft_bits.py`). Each clip is signed with a throwaway key in
+both styles, re-encoded with libx264 (short side 1080 at CRF 23, 720 at CRF 28 and 480 at
+CRF 30), and attacked: `swap20` replaces the center 20 %×20 % with the picture 10 s later, and
+`blur30` blurs the center 30 %×30 %. Each copy is then verified as `framemark verify` does. The
+table shows frames not ok; raw results are in `docs/bench/soft-bits.json` and
+`soft-bits-main.json`. Run on macOS arm64.
+
+| clip (1,499 frames; Apollo 600) | honest copies, before → after | swap20, before → after | blur30, before → after |
+|---|---|---|---|
+| Artemis launch, 1920×1080 | 6–133 → **0** (all 6 fail → pass) | 1,498 → 1,494–1,496 (fail) | 21–38 → 0 |
+| Artemis pad, 1080×1920 | 1–58 → **0** (all 6 fail → pass) | 1,497–1,498 → 1,497 (fail) | 37–85 → 0 |
+| Artemis Banana Creek, 1080×1920 | 115–719 → **0** (all 6 fail → pass) | 1,498 → 1,498 (fail) | 235–377 → 0 |
+| Apollo sample | 0 → 0 | 369–383 → 361–364 (fail) | 0–1 → 0–1 |
+
+Before this change, the Artemis blur copies failed only on the same near-blank frames that
+failed the honest copies, so they were never caught on their own. **A blurred center isn't
+detected, before or after**: blur removes fine detail, which a pHash mostly ignores (Apollo:
+0 frames flagged before and after). Swapped Apollo frames are flagged slightly less often
+(about 2–5 % fewer); every swapped video still fails.
+
+**Face-sized swaps** (`scripts/bench_interior_tiles.py`, 720p master, 150 frames; raw results in
+`docs/bench/interior-720p-150f-soft-bits.json` and `-linux-x86.json`). On macOS every
+swap20/swap30/swap30x40 frame at 240 rows and above still fails, as before. On CI's x86
+libx264, 1 of 150 swap20 frames at 720p now passes; the video still fails. Below 240 rows,
+where only the full pHash is checked, 140 of 150 swap20 frames pass (125 before; x86: 143
+against 121). Honest renditions are unchanged, except that one frame of the `topbar` overlay
+reads ok instead of amber, and the CRF 35 copy's one false discontinuity on macOS is gone.
+
 ## Vertical and square crops (format v4)
 
 Most landscape video is re-posted as a center-cropped 9:16 (Shorts, Reels, TikTok) or 1:1 copy,
@@ -796,6 +851,10 @@ Raw results for the table above: `docs/bench/markers-720p-300f.{json,md}`.
 
 Interior tiles: `.venv/bin/python scripts/bench_interior_tiles.py --frames 150 --height 1080 --json docs/bench/interior-1080p-150f.json`
 (and `--height 720`; a few minutes each).
+
+Low-confidence bits: `.venv/bin/python scripts/bench_soft_bits.py --out /tmp/softbits clip.mp4 ... --json docs/bench/soft-bits.json`
+(the Artemis clips are cut from NASA's "Artemis I Isolated Launch Views", Kennedy Space Center;
+about a minute per 1,500 frames for each sign and verify).
 
 Encoders: `.venv/bin/python scripts/bench_markers.py --schemes dctmark --preset veryfast` (or
 `--encoder videotoolbox --vt-quality 85`), ~3 min each.

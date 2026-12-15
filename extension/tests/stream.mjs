@@ -32,7 +32,12 @@ function features(f) {
       if (bits !== 256) throw new Error("fixture has 256-bit pHashes only");
       return big(f.phash);
     },
-    tiles: () => ({ hashes: f.tiles.map(big), contrast: f.contrast }),
+    // Frames recorded before confident masks (fixtures) have none: every bit counts.
+    ...(f.phash_mask ? { phashMask: (bits) => {
+      if (bits !== 256) throw new Error("fixture has 256-bit pHashes only");
+      return { hash: big(f.phash), mask: big(f.phash_mask) };
+    } } : {}),
+    tiles: () => ({ hashes: f.tiles.map(big), contrast: f.contrast, ...(f.tile_masks ? { masks: f.tile_masks.map(big) } : {}) }),
   };
 }
 

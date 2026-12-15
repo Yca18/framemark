@@ -81,6 +81,11 @@ compares:
 - every hash bit whose coefficient is clear of the median (more than 1e-6 relative) exactly.
   The only bits exempt are the ones Python itself decides by rounding: flat areas, which
   `segments.INTERIOR_FLAT_STD` already skips because they differ between machines;
+- every bit of each hash's `segments.confident_mask` (which bits the verifier counts,
+  `fm_phash_mask` / `fm_tiles_mask`) exactly, except where Python's own choice comes down to
+  rounding: a coefficient's distance to the median within 1e-6 of the margin, or of the
+  distance where the cap cuts off (on a flat frame, every distance is rounding), or where such a
+  distance decides whether a hash has enough near-median coefficients to skip any;
 - dctmark soft bits to within 1e-3, every sign that isn't within 1e-3 of zero, and the
   decoded tag exactly;
 - bars, flatness, tile contrast, and `BarCropper` / `TagAccumulator` over frame sequences,

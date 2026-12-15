@@ -1,0 +1,500 @@
+[
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "dctmark",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "dctmark",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "dctmark",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1496,
+  "counts": {
+   "ok": 3,
+   "no_match": 1481,
+   "content_mismatch": 8,
+   "discontinuity": 7
+  },
+  "clip": "artemis-launch",
+  "style": "dctmark",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "dctmark",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "edgestrip",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "edgestrip",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "edgestrip",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1494,
+  "counts": {
+   "ok": 5,
+   "content_mismatch": 1494
+  },
+  "clip": "artemis-launch",
+  "style": "edgestrip",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-launch",
+  "style": "edgestrip",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "dctmark",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "dctmark",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "dctmark",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1497,
+  "counts": {
+   "ok": 2,
+   "no_match": 1489,
+   "content_mismatch": 5,
+   "discontinuity": 3
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "dctmark",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "dctmark",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "edgestrip",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "edgestrip",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "edgestrip",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1497,
+  "counts": {
+   "ok": 2,
+   "content_mismatch": 1496,
+   "partial": 1
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "edgestrip",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-pad",
+  "style": "edgestrip",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "dctmark",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "dctmark",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "dctmark",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1498,
+  "counts": {
+   "ok": 1,
+   "no_match": 1422,
+   "content_mismatch": 65,
+   "discontinuity": 11
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "dctmark",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "dctmark",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "edgestrip",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "edgestrip",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "edgestrip",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 1499,
+  "not_ok": 1498,
+  "counts": {
+   "ok": 1,
+   "content_mismatch": 1498
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "edgestrip",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 1499,
+  "not_ok": 0,
+  "counts": {
+   "ok": 1499
+  },
+  "clip": "artemis-vertical-banana-creek",
+  "style": "edgestrip",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "dctmark",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "dctmark",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "dctmark",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 600,
+  "not_ok": 364,
+  "counts": {
+   "content_mismatch": 213,
+   "discontinuity": 18,
+   "ok": 236,
+   "no_match": 133
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "dctmark",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "dctmark",
+  "rendition": "blur30",
+  "kind": "attack"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "edgestrip",
+  "rendition": "1080",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "edgestrip",
+  "rendition": "720",
+  "kind": "honest"
+ },
+ {
+  "verdict": "PASS",
+  "frames": 600,
+  "not_ok": 0,
+  "counts": {
+   "ok": 600
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "edgestrip",
+  "rendition": "480",
+  "kind": "honest"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 600,
+  "not_ok": 361,
+  "counts": {
+   "content_mismatch": 361,
+   "ok": 239
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "edgestrip",
+  "rendition": "swap20",
+  "kind": "attack"
+ },
+ {
+  "verdict": "FAIL",
+  "frames": 600,
+  "not_ok": 1,
+  "counts": {
+   "ok": 599,
+   "content_mismatch": 1
+  },
+  "clip": "apollo11_one_small_step",
+  "style": "edgestrip",
+  "rendition": "blur30",
+  "kind": "attack"
+ }
+]

@@ -161,16 +161,17 @@ def _youtube():
 
 def test_youtube_still_opening_python(monkeypatch):
     """Python's verifier, placed where the extension's seek puts it, over the real frames
-    (their hashes stand in for pixels)."""
+    (their hashes stand in for pixels; the fixture has no confident_mask, so every bit counts)."""
     import framemark.segments as seg
 
     m, frames = _youtube()
     by_id = {}
     for k, f in enumerate(frames):
         by_id[k] = (int(f["phash"], 16), [int(t, 16) for t in f["tiles"]], f["contrast"])
-    monkeypatch.setattr(seg, "compute_phash", lambda rgb, bits=256: by_id[int(rgb[0, 0, 0])][0])
-    monkeypatch.setattr(seg, "tile_hashes_and_contrast",
-                        lambda rgb, grid=4, bits=64: by_id[int(rgb[0, 0, 0])][1:])
+    monkeypatch.setattr(seg, "phash_and_mask",
+                        lambda rgb, bits=256: (by_id[int(rgb[0, 0, 0])][0], (1 << bits) - 1))
+    monkeypatch.setattr(seg, "tile_hashes_contrast_masks",
+                        lambda rgb, grid=4, bits=64: (*by_id[int(rgb[0, 0, 0])][1:], [(1 << bits) - 1] * grid ** 2))
     sv = SegmentStreamVerifier(m, autocrop=False)
     sv.last_index = 29
     got = [sv.check(np.full((480, 1, 1), k, np.uint8), FrameTag(m.video_tag, 1), segment_tag=True, cropped=True)
