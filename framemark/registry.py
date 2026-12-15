@@ -43,6 +43,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1500,14 +1501,68 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def default_http_get(url: str, timeout: float = 5.0) -> tuple[int, bytes]:
-    opener = urllib.request.build_opener(_NoRedirect)
+WELL_KNOWN_MAX_BYTES = 64 * 1024
+# For the whole fetch. ``timeout`` alone bounds each socket read, so a server sending a byte every
+# few seconds (in its headers or its body) could hold a registry worker, and one of its few
+# slow-request slots, for hours.
+WELL_KNOWN_DEADLINE = 8.0
+
+
+def default_http_get(url: str, timeout: float = 5.0,
+                     deadline: float = WELL_KNOWN_DEADLINE) -> tuple[int, bytes]:
+    """GET *url* for a domain proof: at most ``WELL_KNOWN_MAX_BYTES`` of body, and *deadline*
+    seconds in all (connect, redirects, headers, body). Past it, ``TimeoutError``."""
+    import http.client
+    import socket
+
+    conns: list = []
+    expired = threading.Event()
+
+    def tracked(cls):
+        def make(host, **kw):
+            conn = cls(host, **kw)
+            conns.append(conn)
+            return conn
+        return make
+
+    class _Http(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            return self.do_open(tracked(http.client.HTTPConnection), req)
+
+    class _Https(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            return self.do_open(tracked(http.client.HTTPSConnection), req, context=self._context)
+
+    def expire() -> None:
+        # Closing the socket under a blocked read ends it at once, wherever it is waiting.
+        expired.set()
+        for conn in list(conns):
+            sock = getattr(conn, "sock", None)
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    timer = threading.Timer(deadline, expire)
+    timer.daemon = True
+    timer.start()
+    opener = urllib.request.build_opener(_NoRedirect, _Http, _Https)
     req = urllib.request.Request(url, headers={"User-Agent": "framemark-registry/1"})
     try:
-        with opener.open(req, timeout=timeout) as resp:
-            return resp.status, resp.read(64 * 1024)
+        with opener.open(req, timeout=min(timeout, deadline)) as resp:
+            body = resp.read(WELL_KNOWN_MAX_BYTES)
+            if expired.is_set():
+                raise TimeoutError(f"no complete answer within {deadline:g} s")
+            return resp.status, body
     except urllib.error.HTTPError as exc:
         return exc.code, b""
+    except (OSError, http.client.HTTPException) as exc:
+        if expired.is_set():
+            raise TimeoutError(f"no complete answer within {deadline:g} s") from exc
+        raise
+    finally:
+        timer.cancel()
 
 
 def default_txt_lookup(name: str) -> list[str]:

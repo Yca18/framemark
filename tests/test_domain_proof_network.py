@@ -281,3 +281,54 @@ def test_redirects_allowed(old, new):
 ])
 def test_redirects_refused(old, new):
     assert not registry._redirect_allowed(old, new)
+
+
+# ---------------------------------------------------------------------------
+# A slow server can't hold the fetch past its overall deadline (per-read timeouts alone don't)
+
+def _drip_server(head: bytes, body_bytes: int):
+    import socket
+    import time
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+
+    def serve():
+        conn, _ = srv.accept()
+        conn.recv(4096)
+        try:
+            for i in range(len(head)):           # headers a byte at a time, then the body
+                conn.sendall(head[i:i + 1])
+                time.sleep(0.05 if i > 20 else 0)
+            for _ in range(body_bytes):
+                conn.sendall(b"x")
+                time.sleep(0.2)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+    threading.Thread(target=serve, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.getsockname()[1]}/.well-known/framemark.json"
+
+
+@pytest.mark.parametrize("head", [
+    b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n",                              # slow body
+    b"HTTP/1.1 200 OK\r\n" + b"X-Pad: " + b"a" * 400 + b"\r\nContent-Length: 1\r\n\r\n",  # slow headers
+])
+def test_slow_server_hits_the_overall_deadline(head):
+    import time
+    srv, url = _drip_server(head, 1000)
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        default_http_get(url, timeout=2.0, deadline=1.0)   # every read is well inside 2 s
+    assert time.monotonic() - start < 3.0
+    srv.close()
+
+
+def test_slow_well_known_is_a_proof_error_not_a_hang():
+    srv, url = _drip_server(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n", 1000)
+    checker = DomainProofChecker(http_get=lambda u: default_http_get(url, timeout=2.0, deadline=1.0),
+                                 txt_lookup=lambda n: [])
+    with pytest.raises(DomainProofError, match="within 1 s"):
+        checker.check(CID, CreatorKey.generate().public_key.to_base64(), method="well-known")
+    srv.close()
