@@ -456,7 +456,7 @@ margin of its block's median (`segments.confident_mask`):
   near-median bits first, an edit as much as a re-encode. Skipping them on every tile let 19 %
   of face-swapped Apollo frames pass the interior check, because those tiles drift 16–20 bits,
   just over the limit. A tile with fewer near-median coefficients is textured, and textured
-  tiles count every bit as before. (A grey-std cutoff in place of the count didn't work:
+  tiles count every bit as before. (A gray-std cutoff in place of the count didn't work:
   Apollo's dark interior tiles have std 4–20, the same as the Artemis glare.)
 
 The bits nearest the median are skipped first, ties to the lower index. Thresholds are

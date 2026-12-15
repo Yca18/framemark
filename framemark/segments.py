@@ -105,7 +105,7 @@ def compute_phash(rgb: np.ndarray, bits: int = HASH_BITS) -> int:
 # unchanged.  Any small change flips those bits first, an edit as much as a re-encode, so a tile
 # skips bits only when at least min_low of its coefficients are within the margin (it is
 # near-blank to the hash): a textured tile, where a face swap shows, counts every bit as before.
-# Margins are in each hash's own DCT units (scipy's unnormalized DCT-II of the 64x64 grey frame
+# Margins are in each hash's own DCT units (scipy's unnormalized DCT-II of the 64x64 gray frame
 # for the full pHash; _dct_matrix of a 32x32 tile for tiles).  Hash sizes not listed (v1's
 # 64-bit pHash, 16-bit tiles) count every bit.  Numbers: scripts/bench_soft_bits.py,
 # docs/verification-markers.md.
