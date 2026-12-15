@@ -286,7 +286,7 @@ def test_redirects_refused(old, new):
 # ---------------------------------------------------------------------------
 # A slow server can't hold the fetch past its overall deadline (per-read timeouts alone don't)
 
-def _drip_server(head: bytes, body_bytes: int):
+def _drip_server(head: bytes, body_bytes: int, head_delay: float = 0.05):
     import socket
     import time
     srv = socket.socket()
@@ -299,7 +299,7 @@ def _drip_server(head: bytes, body_bytes: int):
         try:
             for i in range(len(head)):           # headers a byte at a time, then the body
                 conn.sendall(head[i:i + 1])
-                time.sleep(0.05 if i > 20 else 0)
+                time.sleep(head_delay if i > 20 else 0)
             for _ in range(body_bytes):
                 conn.sendall(b"x")
                 time.sleep(0.2)
@@ -311,13 +311,13 @@ def _drip_server(head: bytes, body_bytes: int):
     return srv, f"http://127.0.0.1:{srv.getsockname()[1]}/.well-known/framemark.json"
 
 
-@pytest.mark.parametrize("head", [
-    b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n",                              # slow body
-    b"HTTP/1.1 200 OK\r\n" + b"X-Pad: " + b"a" * 400 + b"\r\nContent-Length: 1\r\n\r\n",  # slow headers
-])
-def test_slow_server_hits_the_overall_deadline(head):
+@pytest.mark.parametrize("head,head_delay", [
+    (b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n", 0),          # headers at once, slow body
+    (b"HTTP/1.1 200 OK\r\n" + b"X-Pad: " + b"a" * 400 + b"\r\nContent-Length: 1\r\n\r\n", 0.05),  # slow headers
+], ids=["slow-body", "slow-headers"])
+def test_slow_server_hits_the_overall_deadline(head, head_delay):
     import time
-    srv, url = _drip_server(head, 1000)
+    srv, url = _drip_server(head, 1000, head_delay)
     start = time.monotonic()
     with pytest.raises(TimeoutError):
         default_http_get(url, timeout=2.0, deadline=1.0)   # every read is well inside 2 s

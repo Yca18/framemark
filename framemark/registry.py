@@ -1515,15 +1515,25 @@ def default_http_get(url: str, timeout: float = 5.0,
     import http.client
     import socket
 
-    conns: list = []
+    socks: list = []
     expired = threading.Event()
 
+    def close_now(sock) -> None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
     def tracked(cls):
-        def make(host, **kw):
-            conn = cls(host, **kw)
-            conns.append(conn)
-            return conn
-        return make
+        # Keep each socket as it connects: urllib drops ``conn.sock`` once the headers are in,
+        # and the response reads the body through its own handle on the same socket.
+        class Tracked(cls):
+            def connect(self):
+                super().connect()
+                socks.append(self.sock)
+                if expired.is_set():
+                    close_now(self.sock)
+        return Tracked
 
     class _Http(urllib.request.HTTPHandler):
         def http_open(self, req):
@@ -1536,13 +1546,8 @@ def default_http_get(url: str, timeout: float = 5.0,
     def expire() -> None:
         # Closing the socket under a blocked read ends it at once, wherever it is waiting.
         expired.set()
-        for conn in list(conns):
-            sock = getattr(conn, "sock", None)
-            if sock is not None:
-                try:
-                    sock.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
+        for sock in list(socks):
+            close_now(sock)
 
     timer = threading.Timer(deadline, expire)
     timer.daemon = True
