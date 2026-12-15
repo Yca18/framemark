@@ -48,8 +48,8 @@ function readTag(verifier, acc, frame) {
 
 function features(verifier, acc, frame, t) {
   const [tag, segmentTag] = readTag(verifier, acc, frame);
-  const ph = verifier.phash(frame, 256);
-  const { hashes, contrast } = verifier.tiles(frame, TILE_GRID, TILE_BITS);
+  const { hash: ph, mask: phMask } = verifier.phashMask(frame, 256);
+  const { hashes, contrast, masks } = verifier.tiles(frame, TILE_GRID, TILE_BITS);
   let strip = null, stripWidth = null;
   if (frame.width < STRIP_MAX_ASPECT * frame.height) {
     const st = verifier.cropStrip(frame);
@@ -62,7 +62,9 @@ function features(verifier, acc, frame, t) {
     strip,
     strip_width: stripWidth,
     phash: ph.toString(16).padStart(64, "0"),
+    phash_mask: phMask.toString(16).padStart(64, "0"),
     tiles: hashes.map((h) => h.toString(16).padStart(TILE_BITS / 4, "0")),
+    tile_masks: masks.map((h) => h.toString(16).padStart(TILE_BITS / 4, "0")),
     tile_grid: TILE_GRID,
     tile_bits: TILE_BITS,
     contrast,
@@ -200,9 +202,17 @@ export function revive(f, verifier = null) {
         if (bits !== 256) throw new Error("only 256-bit pHashes were computed");
         return big(f.phash);
       },
+      // segments.confident_mask of each hash; a frame captured without masks counts every bit.
+      phashMask(bits) {
+        if (bits !== 256) throw new Error("only 256-bit pHashes were computed");
+        return { hash: big(f.phash), mask: typeof f.phash_mask === "string" ? big(f.phash_mask) : (1n << 256n) - 1n };
+      },
       tiles(grid, bits) {
         if (grid !== f.tile_grid || bits !== f.tile_bits) throw new Error("tile layout not computed");
-        return { hashes: f.tiles.map(big), contrast: f.contrast };
+        const all = (1n << BigInt(bits)) - 1n;
+        const masks = Array.isArray(f.tile_masks) && f.tile_masks.length === f.tiles.length
+          ? f.tile_masks.map(big) : f.tiles.map(() => all);
+        return { hashes: f.tiles.map(big), contrast: f.contrast, masks };
       },
     },
   };

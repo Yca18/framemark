@@ -26,7 +26,8 @@ from framemark.keys import CreatorKey
 from framemark.manifest_lookup import select_manifest
 from framemark.segments import (
     CROP_WORK_HEIGHT, SegmentManifest, SegmentStreamVerifier, compute_crop_hashes, compute_phash,
-    compute_tile_hashes, crop_strip, crop_window_width, tile_hashes_and_contrast,
+    compute_tile_hashes, crop_strip, crop_window_width, phash_and_mask, tile_hashes_and_contrast,
+    tile_hashes_contrast_masks,
 )
 from framemark.segment_playback import SegmentVideoCheck
 
@@ -86,9 +87,11 @@ def _manifest(key, cid, vid, frames, tiles=True, crops=False):
 
 
 def _feat(rgb, tag=None, seg=False, strip=False):
-    hashes, contrast = tile_hashes_and_contrast(rgb)
-    out = {"rgb": rgb, "width": int(rgb.shape[1]), "height": int(rgb.shape[0]), "phash": f"{compute_phash(rgb):064x}",
-           "tiles": [f"{x:016x}" for x in hashes], "contrast": contrast,
+    hashes, contrast, masks = tile_hashes_contrast_masks(rgb)
+    ph, ph_mask = phash_and_mask(rgb)
+    out = {"rgb": rgb, "width": int(rgb.shape[1]), "height": int(rgb.shape[0]), "phash": f"{ph:064x}",
+           "phash_mask": f"{ph_mask:064x}", "tiles": [f"{x:016x}" for x in hashes],
+           "tile_masks": [f"{x:016x}" for x in masks], "contrast": contrast,
            "tag": None if tag is None else [tag.video_tag, tag.frame_number], "segment_tag": seg}
     if strip:      # every window of the crop strip, as the WASM core would hash them
         st, iw = crop_strip(rgb), crop_window_width(CROP_WORK_HEIGHT)

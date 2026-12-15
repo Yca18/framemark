@@ -16,7 +16,10 @@ Server and clients must reach the same verdict from the same inputs, so this pin
 
 Only one kind of bit is exempt: a hash bit whose DCT coefficient is within float rounding of
 the median. Those bits are noise in Python too (they differ between machines: see
-``segments.INTERIOR_FLAT_STD``), which is why flat tiles are skipped when verifying.
+``segments.INTERIOR_FLAT_STD``), which is why flat tiles are skipped when verifying. Likewise a
+bit of a confident_mask (the bits the verifier counts) whose coefficient's gap to the median is
+within rounding of the margin, or, when more bits than the cap are near the median, of the gap
+where the cap cuts them off: on a flat frame every gap is rounding, so which bits are skipped is.
 """
 
 from __future__ import annotations
@@ -77,19 +80,41 @@ def _decided(coefs: np.ndarray) -> np.ndarray:
     return np.abs(coefs - med) > NOISE * max(1.0, float(np.abs(coefs).max()))
 
 
-def _phash_decided(rgb: np.ndarray, side: int) -> np.ndarray:
+def _mask_decided(coefs: np.ndarray, soft: tuple[float, int, int]) -> np.ndarray:
+    """Which bits of segments.confident_mask over these coefficients are decided by the
+    picture: not within rounding of the margin, nor of the gap where the cap cuts off. If a
+    gap within rounding of the margin decides whether min_low is reached, none are."""
+    margin, cap, min_low = soft
+    tol = NOISE * max(1.0, float(np.abs(coefs).max()))
+    gap = np.abs(coefs - np.median(coefs))
+    ok = np.abs(gap - margin) > tol
+    if (gap < margin - tol).sum() < min_low <= (gap < margin + tol).sum():
+        return np.zeros(coefs.size, dtype=bool)
+    low = np.sort(gap[gap < margin])
+    if len(low) > cap:
+        ok &= np.abs(gap - (low[cap - 1] + low[cap]) / 2) > tol
+    return ok
+
+
+def _phash_coefs(rgb: np.ndarray, side: int) -> np.ndarray:
     img = Image.fromarray(np.ascontiguousarray(rgb)).convert("L").resize(
         (side * 4, side * 4), Image.Resampling.LANCZOS)
-    d = scipy.fftpack.dct(scipy.fftpack.dct(np.asarray(img), axis=0), axis=1)[:side, :side]
-    return _decided(d.reshape(-1))
+    return scipy.fftpack.dct(scipy.fftpack.dct(np.asarray(img), axis=0), axis=1)[:side, :side].reshape(-1)
 
 
-def _tiles_decided(rgb: np.ndarray, bits: int) -> list[np.ndarray]:
+def _phash_decided(rgb: np.ndarray, side: int) -> np.ndarray:
+    return _decided(_phash_coefs(rgb, side))
+
+
+def _tiles_coefs(rgb: np.ndarray, bits: int) -> np.ndarray:
     blocks = segments._tile_blocks(rgb, 4, bits)
     side = {64: 8, 16: 4}[bits]
     c = segments._dct_matrix(blocks.shape[1])
-    d = (c @ blocks @ c.T)[:, :side, :side].reshape(len(blocks), -1)
-    return [_decided(row) for row in d]
+    return (c @ blocks @ c.T)[:, :side, :side].reshape(len(blocks), -1)
+
+
+def _tiles_decided(rgb: np.ndarray, bits: int) -> list[np.ndarray]:
+    return [_decided(row) for row in _tiles_coefs(rgb, bits)]
 
 
 def _bits(value: int, n: int) -> np.ndarray:
@@ -99,7 +124,7 @@ def _bits(value: int, n: int) -> np.ndarray:
 def reference(rgb: np.ndarray) -> dict:
     crop = bars.detect_bars(rgb)
     pic = rgb if crop is None else crop.apply(rgb)
-    tiles, contrast = segments.tile_hashes_and_contrast(pic)
+    tiles, contrast, tile_masks = segments.tile_hashes_contrast_masks(pic)
     soft = dctmark.soft_bits(pic) if pic.shape[0] >= 288 and pic.shape[1] >= 512 else None
     tag = None if soft is None else dctmark.FrameTag.from_bits((soft > 0).astype(np.uint8))
     return {
@@ -107,10 +132,14 @@ def reference(rgb: np.ndarray) -> dict:
         "bars": None if crop is None else [crop.top, crop.bottom, crop.left, crop.right],
         "phash256": segments.compute_phash(pic, 256),
         "phash256_decided": _phash_decided(pic, 16),
+        "phash256_mask": segments.phash_and_mask(pic, 256)[1],
+        "phash256_mask_decided": _mask_decided(_phash_coefs(pic, 16), segments.PHASH_SOFT[256]),
         "phash64": segments.compute_phash(pic, 64),
         "phash64_decided": _phash_decided(pic, 8),
         "tiles": tiles,
         "tiles_decided": _tiles_decided(pic, 64),
+        "tiles_mask": tile_masks,
+        "tiles_mask_decided": [_mask_decided(row, segments.TILE_SOFT[64]) for row in _tiles_coefs(pic, 64)],
         "tiles16": segments.compute_tile_hashes(pic, 4, 16),
         "tiles16_decided": _tiles_decided(pic, 16),
         "contrast": contrast,
@@ -130,8 +159,12 @@ def assert_matches(name: str, ref: dict, got: dict) -> None:
     assert got["bars"] == ref["bars"], name
     _same_bits(name, "phash256", ref["phash256"], got["phash256"], 256, ref["phash256_decided"])
     _same_bits(name, "phash64", ref["phash64"], got["phash64"], 64, ref["phash64_decided"])
+    _same_bits(name, "phash256 mask", ref["phash256_mask"], got["phash256_mask"], 256,
+               ref["phash256_mask_decided"])
     for i in range(16):
         _same_bits(name, f"tile {i}", ref["tiles"][i], got["tiles"][i], 64, ref["tiles_decided"][i])
+        _same_bits(name, f"tile {i} mask", ref["tiles_mask"][i], got["tiles_mask"][i], 64,
+                   ref["tiles_mask_decided"][i])
         _same_bits(name, f"tile16 {i}", ref["tiles16"][i], got["tiles16"][i], 16, ref["tiles16_decided"][i])
     assert got["contrast"] == pytest.approx(ref["contrast"], abs=1e-9), name
     if ref["soft"] is None:
@@ -252,6 +285,19 @@ def _native_describe(lib, rgb: np.ndarray) -> dict:
         assert lib.fm_phash(ptr, w * 3, 3, pw, ph, side, o) == 0
         return int.from_bytes(bytes(o), "big")
 
+    def phash_mask():
+        o, m = (ctypes.c_uint8 * 32)(), (ctypes.c_uint8 * 32)()
+        margin, cap, low = segments.PHASH_SOFT[256]
+        assert lib.fm_phash_mask(ptr, w * 3, 3, pw, ph, 16, ctypes.c_double(margin), cap, low, o, m) == 0
+        return int.from_bytes(bytes(o), "big"), int.from_bytes(bytes(m), "big")
+
+    def tile_masks():
+        o, s, m = (ctypes.c_uint8 * 128)(), (ctypes.c_double * 16)(), (ctypes.c_uint8 * 128)()
+        margin, cap, low = segments.TILE_SOFT[64]
+        assert lib.fm_tiles_mask(ptr, w * 3, 3, pw, ph, 4, 64, ctypes.c_double(margin), cap, low, o, s, m) == 0
+        return ([int.from_bytes(bytes(o)[i * 8:(i + 1) * 8], "big") for i in range(16)],
+                [int.from_bytes(bytes(m)[i * 8:(i + 1) * 8], "big") for i in range(16)])
+
     def tiles(bits):
         o, s = (ctypes.c_uint8 * (16 * bits // 8))(), (ctypes.c_double * 16)()
         assert lib.fm_tiles(ptr, w * 3, 3, pw, ph, 4, bits, o, s) == 0
@@ -266,11 +312,14 @@ def _native_describe(lib, rgb: np.ndarray) -> dict:
         t = dctmark.FrameTag.from_bits((np.asarray(soft) > 0).astype(np.uint8))
         tag = None if t is None else [t.video_tag, t.frame_number]
     t64, contrast = tiles(64)
+    ph256, ph256_mask = phash_mask()
+    t64m, t64_masks = tile_masks()
+    assert ph256 == phash(16) and t64m == t64          # the _mask exports hash the same
     return {
         "flat": lib.fm_is_flat(buf.ctypes.data_as(P), w * 3, 3, w, h) == 1,
         "bars": list(out4) if found == 1 else None,
-        "phash256": phash(16), "phash64": phash(8),
-        "tiles": t64, "tiles16": tiles(16)[0], "contrast": contrast,
+        "phash256": phash(16), "phash64": phash(8), "phash256_mask": ph256_mask,
+        "tiles": t64, "tiles16": tiles(16)[0], "contrast": contrast, "tiles_mask": t64_masks,
         "soft": soft, "tag": tag,
     }
 
@@ -529,6 +578,7 @@ def _from_js(d: dict) -> dict:
         "bars": None if b is None else [b["top"], b["bottom"], b["left"], b["right"]],
         "phash256": int(d["phash256"], 16), "phash64": int(d["phash64"], 16),
         "tiles": [int(t, 16) for t in d["tiles"]], "tiles16": [int(t, 16) for t in d["tiles16"]],
+        "phash256_mask": int(d["phash256_mask"], 16), "tiles_mask": [int(t, 16) for t in d["tiles_mask"]],
         "contrast": d["contrast"], "soft": d["soft"],
         "tag": None if d["tag"] is None else [d["tag"]["videoTag"], d["tag"]["frameNumber"]],
     }

@@ -2,7 +2,7 @@
 // export reproduces from the Python core). Used by the service worker, the offscreen
 // document, the content script and the node parity test (tests/test_extension_parity.py).
 
-import { CROP_STRIP_ROWS, CROP_WORK_HEIGHT } from "./constants.mjs";
+import { CROP_STRIP_ROWS, CROP_WORK_HEIGHT, PHASH_SOFT, TILE_SOFT } from "./constants.mjs";
 
 const ERRORS = { [-1]: "bad frame arguments", [-2]: "frame too large", [-3]: "frame too small" };
 
@@ -76,18 +76,40 @@ export class Verifier {
     return bytesToBigInt(new Uint8Array(this.x.memory.buffer, f.out, bits / 8));
   }
 
-  /** segments.tile_hashes_and_contrast: { hashes: BigInt[], contrast: number[] }. */
+  /** segments.phash_and_mask: { hash, mask } as BigInts; mask has every bit set where the
+   * size has no PHASH_SOFT entry (v1's 64-bit pHash). */
+  phashMask(frame, bits = 256) {
+    const side = bits === 256 ? 16 : bits === 64 ? 8 : 0;
+    if (!side) throw new FrameError("bits must be 256 or 64");
+    const [margin, cap, minLow] = PHASH_SOFT[bits] ?? [0, 0, 0];
+    const f = this._put(frame, 2 * bits / 8);
+    const maskPtr = f.out + bits / 8;
+    this._check(this.x.fm_phash_mask(f.ptr, f.stride, f.ch, f.w, f.h, side, margin, cap, minLow, f.out, maskPtr));
+    const mem = this.x.memory.buffer;
+    return {
+      hash: bytesToBigInt(new Uint8Array(mem, f.out, bits / 8)),
+      mask: bytesToBigInt(new Uint8Array(mem, maskPtr, bits / 8)),
+    };
+  }
+
+  /** segments.tile_hashes_contrast_masks: { hashes: BigInt[], contrast: number[], masks: BigInt[] }. */
   tiles(frame, grid = 4, bits = 64) {
     const n = grid * grid, hb = bits / 8;
-    const f = this._put(frame, n * hb + 16 + n * 8);
-    const stdPtr = (f.out + n * hb + 15) & ~15;
-    this._check(this.x.fm_tiles(f.ptr, f.stride, f.ch, f.w, f.h, grid, bits, f.out, stdPtr));
+    const [margin, cap, minLow] = TILE_SOFT[bits] ?? [0, 0, 0];
+    const f = this._put(frame, 2 * n * hb + 16 + n * 8);
+    const maskPtr = f.out + n * hb;
+    const stdPtr = (maskPtr + n * hb + 15) & ~15;
+    this._check(this.x.fm_tiles_mask(f.ptr, f.stride, f.ch, f.w, f.h, grid, bits, margin, cap, minLow,
+      f.out, stdPtr, maskPtr));
     const mem = this.x.memory.buffer;
-    const raw = new Uint8Array(mem, f.out, n * hb);
-    const hashes = [];
-    for (let i = 0; i < n; i++) hashes.push(bytesToBigInt(raw.subarray(i * hb, (i + 1) * hb)));
+    const raw = new Uint8Array(mem, f.out, n * hb), rawMask = new Uint8Array(mem, maskPtr, n * hb);
+    const hashes = [], masks = [];
+    for (let i = 0; i < n; i++) {
+      hashes.push(bytesToBigInt(raw.subarray(i * hb, (i + 1) * hb)));
+      masks.push(bytesToBigInt(rawMask.subarray(i * hb, (i + 1) * hb)));
+    }
     const contrast = Array.from(new Float64Array(mem.slice(stdPtr, stdPtr + n * 8)));
-    return { hashes, contrast };
+    return { hashes, contrast, masks };
   }
 
   /**

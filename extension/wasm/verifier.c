@@ -9,6 +9,8 @@
  *   fm_phash       imagehash.phash(hash_size=16 or 8): Pillow convert("L"), Pillow Lanczos
  *                  resize (fixed point), DCT-II as scipy.fftpack computes it, median.
  *   fm_tiles       segments.tile_hashes_and_contrast: one Lanczos resize, per-tile DCT.
+ *   fm_phash_mask  segments.phash_and_mask and tile_hashes_contrast_masks: the same hashes
+ *   fm_tiles_mask  plus, per hash, segments.confident_mask (the bits the verifier counts).
  *   fm_detect_bars bars.detect_bars, and fm_is_flat bars._flat. BarCropper's state machine
  *                  is in JS (lib/bars.mjs).
  *   fm_crop_strip  segments.crop_strip: convert("L"), Lanczos to (width, 128). The crop search
@@ -342,10 +344,40 @@ static void pack_bits(const double *v, int n, double med, uint8_t *out) {
         if (v[i] > med) out[i >> 3] |= (uint8_t)(0x80u >> (i & 7));
 }
 
+/* segments.confident_mask: every bit set except up to `cap` whose coefficient is within
+ * `margin` of the median, smallest gap first, then lowest index (a stable sort, as numpy's
+ * argsort(kind="stable") over the indices in order); all bits if fewer than `min_low` are.
+ * margin <= 0 or cap <= 0: all bits. */
+static void pack_mask(const double *v, int n, double med, double margin, int cap, int min_low,
+                      uint8_t *out) {
+    for (int i = 0; i < n / 8; i++) out[i] = 0xff;
+    if (margin <= 0.0 || cap <= 0) return;
+    int idx[256], m = 0;
+    double gap[256];
+    for (int i = 0; i < n; i++) {
+        double g = v[i] - med;
+        if (g < 0) g = -g;
+        if (g < margin) { idx[m] = i; gap[m] = g; m++; }
+    }
+    if (m < min_low) return;
+    if (m > cap) {
+        for (int i = 1; i < m; i++) {           /* insertion sort by gap: stable */
+            double gv = gap[i];
+            int iv = idx[i], j = i - 1;
+            while (j >= 0 && gap[j] > gv) { gap[j + 1] = gap[j]; idx[j + 1] = idx[j]; j--; }
+            gap[j + 1] = gv;
+            idx[j + 1] = iv;
+        }
+        m = cap;
+    }
+    for (int k = 0; k < m; k++) out[idx[k] >> 3] &= (uint8_t)~(0x80u >> (idx[k] & 7));
+}
+
 /* imagehash.phash(Image.fromarray(rgb), hash_size): hash_size 16 (256 bits, formats v2/v3)
- * or 8 (64 bits, format v1). out: hash_size^2/8 bytes, big-endian like int(str(hash), 16). */
-EXPORT int fm_phash(const uint8_t *px, int stride, int channels, int w, int h,
-                    int hash_size, uint8_t *out) {
+ * or 8 (64 bits, format v1). out: hash_size^2/8 bytes, big-endian like int(str(hash), 16).
+ * out_mask (fm_phash_mask; may be 0): the same size, confident_mask(margin, cap, min_low). */
+static int phash_impl(const uint8_t *px, int stride, int channels, int w, int h, int hash_size,
+                      double margin, int cap, int min_low, uint8_t *out, uint8_t *out_mask) {
     arena_top = 0;
     int rc = check_frame_or_grey(stride, channels, w, h);
     if (rc) return rc;
@@ -369,14 +401,30 @@ EXPORT int fm_phash(const uint8_t *px, int stride, int channels, int w, int h,
             d[k * hash_size + l] = s;
         }
     int bits = hash_size * hash_size;
-    pack_bits(d, bits, median(d, bits, scratch), out);
+    double med = median(d, bits, scratch);
+    pack_bits(d, bits, med, out);
+    if (out_mask) pack_mask(d, bits, med, margin, cap, min_low, out_mask);
     return FM_OK;
 }
 
+EXPORT int fm_phash(const uint8_t *px, int stride, int channels, int w, int h,
+                    int hash_size, uint8_t *out) {
+    return phash_impl(px, stride, channels, w, h, hash_size, 0.0, 0, 0, out, 0);
+}
+
+EXPORT int fm_phash_mask(const uint8_t *px, int stride, int channels, int w, int h,
+                         int hash_size, double margin, int cap, int min_low, uint8_t *out,
+                         uint8_t *out_mask) {
+    return phash_impl(px, stride, channels, w, h, hash_size, margin, cap, min_low, out, out_mask);
+}
+
 /* segments.tile_hashes_and_contrast(rgb, grid, bits). out_hashes: grid^2 * bits/8 bytes
- * (each tile big-endian, row-major from the top left); out_std: grid^2 doubles. */
-EXPORT int fm_tiles(const uint8_t *px, int stride, int channels, int w, int h,
-                    int grid, int bits, uint8_t *out_hashes, double *out_std) {
+ * (each tile big-endian, row-major from the top left); out_std: grid^2 doubles.
+ * out_masks (fm_tiles_mask; may be 0): laid out as out_hashes, confident_mask(margin, cap,
+ * min_low). */
+static int tiles_impl(const uint8_t *px, int stride, int channels, int w, int h, int grid,
+                      int bits, double margin, int cap, int min_low, uint8_t *out_hashes,
+                      double *out_std, uint8_t *out_masks) {
     arena_top = 0;
     int rc = check_frame_or_grey(stride, channels, w, h);
     if (rc) return rc;
@@ -401,7 +449,8 @@ EXPORT int fm_tiles(const uint8_t *px, int stride, int channels, int w, int h,
                 for (int c = 0; c < tpx; c++) s += a[k * tpx + c] * C[l * tpx + c];
                 d[k * side + l] = s;
             }
-        pack_bits(d, side * side, median(d, side * side, scratch), out_hashes + t * (bits / 8));
+        double med = median(d, side * side, scratch);
+        pack_bits(d, side * side, med, out_hashes + t * (bits / 8));
         double sum = 0.0, sq = 0.0;
         for (int r = 0; r < tpx; r++)
             for (int c = 0; c < tpx; c++) sum += blk[r * n + c];
@@ -412,8 +461,21 @@ EXPORT int fm_tiles(const uint8_t *px, int stride, int channels, int w, int h,
                 sq += dv * dv;
             }
         out_std[t] = fm_sqrt(sq / (tpx * tpx));
+        if (out_masks) pack_mask(d, side * side, med, margin, cap, min_low, out_masks + t * (bits / 8));
     }
     return FM_OK;
+}
+
+EXPORT int fm_tiles(const uint8_t *px, int stride, int channels, int w, int h,
+                    int grid, int bits, uint8_t *out_hashes, double *out_std) {
+    return tiles_impl(px, stride, channels, w, h, grid, bits, 0.0, 0, 0, out_hashes, out_std, 0);
+}
+
+EXPORT int fm_tiles_mask(const uint8_t *px, int stride, int channels, int w, int h, int grid,
+                         int bits, double margin, int cap, int min_low, uint8_t *out_hashes,
+                         double *out_std, uint8_t *out_masks) {
+    return tiles_impl(px, stride, channels, w, h, grid, bits, margin, cap, min_low, out_hashes,
+                      out_std, out_masks);
 }
 
 /* segments.crop_strip(rgb): grey, Lanczos to (ow, oh) = (round(w * 720 / h), 128); the caller

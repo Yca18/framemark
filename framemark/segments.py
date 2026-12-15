@@ -95,6 +95,70 @@ def compute_phash(rgb: np.ndarray, bits: int = HASH_BITS) -> int:
     return int(str(imagehash.phash(Image.fromarray(rgb), hash_size=side)), 16)
 
 
+# -- low-confidence bits (docs/verification-markers.md "Low-confidence bits") -----------------
+# A pHash bit says whether one DCT coefficient is above or below the median of its block. Where
+# the picture is nearly blank (glare, a dark sky, a bright dot on black) many coefficients sit
+# close to the median, and any re-encode flips their bits: honest copies of the Artemis I launch
+# drifted 10-22 bits on such frames and failed.  The verifier therefore doesn't count a bit whose
+# coefficient, in the frame being checked, is within a margin of the median: at most a cap of
+# bits per hash, nearest the median first.  The signed hashes and the manifest format are
+# unchanged.  Any small change flips those bits first, an edit as much as a re-encode, so a tile
+# skips bits only when at least min_low of its coefficients are within the margin (it is
+# near-blank to the hash): a textured tile, where a face swap shows, counts every bit as before.
+# Margins are in each hash's own DCT units (scipy's unnormalized DCT-II of the 64x64 gray frame
+# for the full pHash; _dct_matrix of a 32x32 tile for tiles).  Hash sizes not listed (v1's
+# 64-bit pHash, 16-bit tiles) count every bit.  Numbers: scripts/bench_soft_bits.py,
+# docs/verification-markers.md.
+PHASH_SOFT = {256: (400.0, 96, 0)}  # full pHash bits -> (margin, cap, min_low)
+TILE_SOFT = {64: (60.0, 32, 24)}    # tile hash bits -> (margin, cap, min_low)
+
+
+def confident_mask(coefs: np.ndarray, soft: tuple[float, int, int] | None) -> int:
+    """The bits of a hash made from *coefs* (one row: a block's low-frequency coefficients, in
+    hash bit order) that the verifier counts: all but up to *cap* whose coefficient is within
+    *margin* of the median, smallest gap first, then lowest index; all of them if fewer than
+    *min_low* are.  *soft*: (margin, cap, min_low) from PHASH_SOFT or TILE_SOFT; None counts
+    every bit."""
+    n = coefs.size
+    full = (1 << n) - 1
+    if soft is None:
+        return full
+    margin, cap, min_low = soft
+    gap = np.abs(coefs - np.median(coefs))
+    low = np.nonzero(gap < margin)[0]
+    if len(low) < min_low:
+        return full
+    if len(low) > cap:
+        low = low[np.argsort(gap[low], kind="stable")[:cap]]
+    for i in low:
+        full &= ~(1 << (n - 1 - int(i)))
+    return full
+
+
+def _bits_of(on: np.ndarray) -> int:
+    v = 0
+    for b in on:
+        v = (v << 1) | int(b)
+    return v
+
+
+def phash_and_mask(rgb: np.ndarray, bits: int = HASH_BITS) -> tuple[int, int]:
+    """:func:`compute_phash` and its :func:`confident_mask`, from one resize and DCT (the same
+    steps as imagehash.phash; tests check the hash is identical)."""
+    if bits not in PHASH_SOFT:
+        return compute_phash(rgb, bits), (1 << bits) - 1
+    from scipy.fftpack import dct
+    side = {64: 8, 256: 16}[bits]
+    px = np.asarray(Image.fromarray(rgb).convert("L").resize((side * 4, side * 4), Image.Resampling.LANCZOS))
+    low = dct(dct(px, axis=0), axis=1)[:side, :side].reshape(-1)
+    return _bits_of(low > np.median(low)), confident_mask(low, PHASH_SOFT[bits])
+
+
+def masked_hamming(a: int, b: int, mask: int) -> int:
+    """Bits that differ between *a* and *b*, counting only those set in *mask*."""
+    return ((a ^ b) & mask).bit_count()
+
+
 # -- tile hashes (format v3, docs/verification-markers.md "Tile hashes") ----------------------
 # A grid of small pHashes, one per tile, so a frame with app UI drawn over its edges (captions,
 # a button column) can still be shown to match everywhere else.  Grid, tile size, threshold and
@@ -178,10 +242,16 @@ def _tile_blocks(rgb: np.ndarray, grid: int, bits: int) -> np.ndarray:
     return a.reshape(grid * grid, px, px)
 
 
-def _hash_blocks(blocks: np.ndarray, bits: int) -> list[int]:
+def _block_coefs(blocks: np.ndarray, bits: int) -> np.ndarray:
+    """Each block's low-frequency DCT coefficients, one row per block, in hash bit order."""
     px, side = blocks.shape[1], {64: 8, 16: 4}[bits]
     c = _dct_matrix(px)
-    d = (c @ blocks @ c.T)[:, :side, :side].reshape(len(blocks), side * side)
+    return (c @ blocks @ c.T)[:, :side, :side].reshape(len(blocks), side * side)
+
+
+def _hash_blocks(blocks: np.ndarray, bits: int, d: np.ndarray | None = None) -> list[int]:
+    side = {64: 8, 16: 4}[bits]
+    d = _block_coefs(blocks, bits) if d is None else d
     on = d > np.median(d, axis=1, keepdims=True)
     weights = 1 << np.arange(side * side - 1, -1, -1, dtype=object)
     return [int(np.dot(row.astype(object), weights)) for row in on]
@@ -203,6 +273,15 @@ def tile_hashes_and_contrast(rgb: np.ndarray, grid: int = TILE_GRID,
     the same resize, for :data:`INTERIOR_FLAT_STD`."""
     b = _tile_blocks(rgb, grid, bits)
     return _hash_blocks(b, bits), b.reshape(len(b), -1).std(axis=1).tolist()
+
+
+def tile_hashes_contrast_masks(rgb: np.ndarray, grid: int = TILE_GRID, bits: int = TILE_BITS
+                               ) -> tuple[list[int], list[float], list[int]]:
+    """:func:`tile_hashes_and_contrast` plus each tile's :func:`confident_mask`."""
+    b = _tile_blocks(rgb, grid, bits)
+    d = _block_coefs(b, bits)
+    return (_hash_blocks(b, bits, d), b.reshape(len(b), -1).std(axis=1).tolist(),
+            [confident_mask(row, TILE_SOFT.get(bits)) for row in d])
 
 
 @dataclass
@@ -849,6 +928,9 @@ class SegmentStreamVerifier:
         # Frames whose in-frame tag belongs to another video or signer (a re-signed copy:
         # docs/threat-model-adoption.md §1).  Counted only; it never changes a frame's status.
         self.foreign = 0
+        # The frame being checked: its full pHash and which of its bits count (confident_mask),
+        # set by _check_full and reused by the tile checks that follow on the same frame.
+        self._frame: tuple[int, int] = (0, 0)
 
     def crop(self, rgb: np.ndarray) -> np.ndarray:
         """*rgb* without platform bars. Call once per frame, in order, before decoding an
@@ -883,16 +965,21 @@ class SegmentStreamVerifier:
         """"cropped N px bars (…)" once bars are found, else ""."""
         return self.cropper.describe() if self.cropper is not None else ""
 
-    def _distances(self, ph: int, lo: int, hi: int, table: np.ndarray | None = None) -> np.ndarray:
+    def _distances(self, ph: int, lo: int, hi: int, table: np.ndarray | None = None,
+                   mask: int | None = None) -> np.ndarray:
         table = self._ph if table is None else table
         q = np.frombuffer(ph.to_bytes(table.shape[1], "big"), dtype=np.uint8)
-        return np.unpackbits(np.bitwise_xor(table[lo:hi], q), axis=1).sum(axis=1)
+        x = np.bitwise_xor(table[lo:hi], q)
+        if mask is not None:
+            x &= np.frombuffer(mask.to_bytes(table.shape[1], "big"), dtype=np.uint8)
+        return np.unpackbits(x, axis=1).sum(axis=1)
 
     def _align(self, ph: int, bounds: tuple[int, int] | None = None,
-               table: np.ndarray | None = None) -> tuple[int | None, int | None]:
+               table: np.ndarray | None = None, mask: int | None = None) -> tuple[int | None, int | None]:
         """Best pHash match near the expected index; *bounds* restricts the search
         (a segment tag pins the frame to one segment's range).  *table*: the signed hashes to
-        search (default the full-frame ones; the crop path passes the crop-window ones)."""
+        search (default the full-frame ones; the crop path passes the crop-window ones).
+        *mask*: the bits of *ph* to count (confident_mask; default all)."""
         table = self._ph if table is None else table
         n = len(table)
         expected = 0 if self.last_index is None else self.last_index + 1
@@ -904,7 +991,7 @@ class SegmentStreamVerifier:
         for a, b in searches:                    # local window first, then wider
             if a >= b:
                 continue
-            d = self._distances(ph, a, b, table)
+            d = self._distances(ph, a, b, table, mask)
             best = int(d.min())
             if best <= self._threshold:
                 cands = np.nonzero(d == best)[0] + a
@@ -912,7 +999,7 @@ class SegmentStreamVerifier:
                 # Prefer the expected index whenever it is also within threshold
                 # (static scenes: many frames share a pHash).
                 if lo <= expected < hi and expected < n:
-                    de = int(self._distances(ph, expected, expected + 1, table)[0])
+                    de = int(self._distances(ph, expected, expected + 1, table, mask)[0])
                     if de <= self._threshold:
                         idx, best = expected, de
                 return idx, best
@@ -1073,29 +1160,29 @@ class SegmentStreamVerifier:
         are tried, nearest first: in a still shot alignment can sit a frame off (*before* is
         the position before this frame). A frame placed by an exact frame tag isn't moved."""
         grid = self.manifest.tile_grid
-        got, contrast = tile_hashes_and_contrast(rgb, grid, self.manifest.tile_bits)
+        got, contrast, masks = tile_hashes_contrast_masks(rgb, grid, self.manifest.tile_bits)
         t, ti = self.manifest.tile_threshold, INTERIOR_THRESHOLDS[self.manifest.tile_bits]
         inner = [i for i in interior_tiles(grid) if contrast[i] >= INTERIOR_FLAT_STD]
 
         def passes(idx: int) -> bool:
             ref = self._tiles[idx]
-            return sum(hamming(got[i], ref[i]) > ti for i in inner) <= INTERIOR_MAX_MISSES
+            return sum(masked_hamming(got[i], ref[i], masks[i]) > ti for i in inner) <= INTERIOR_MAX_MISSES
 
         def share(idx: int) -> float:
             ref = self._tiles[idx]
-            return sum(hamming(a, b) <= t for a, b in zip(got, ref)) / len(ref)
+            return sum(masked_hamming(a, b, m) <= t for a, b, m in zip(got, ref, masks)) / len(ref)
 
         f = fc.frame_number
         if passes(f):
             fc.tile_share = share(f)
             return fc
         if fc.method != "tag":
-            n, ph = len(self._ints), compute_phash(rgb, self._bits)
+            n, (ph, fm) = len(self._ints), self._frame
             expected = 0 if before[0] is None else before[0] + 1
             # The best pHash match whose tiles pass, nearest the expected position on ties (as
             # _align). Nearest-to-N-then-lowest picked a frame behind playback in a still shot,
             # stuck there, and later jumped ahead: a false discontinuity on YouTube.
-            near = [(hamming(ph, self._ints[i]), abs(i - expected), i)
+            near = [(masked_hamming(ph, self._ints[i], fm), abs(i - expected), i)
                     for i in range(max(0, f - RESYNC_FRAMES), min(n, f + RESYNC_FRAMES + 1)) if i != f]
             for dist, _, idx in sorted(near):
                 if dist > self._threshold or not passes(idx):
@@ -1126,7 +1213,7 @@ class SegmentStreamVerifier:
                 lo, hi = max(lo, seg.first_frame), min(hi, seg.first_frame + len(seg.phashes))
             cands = sorted(range(lo, hi), key=lambda i: abs(i - expected))
         grid = self.manifest.tile_grid
-        got, contrast = tile_hashes_and_contrast(rgb, grid, self.manifest.tile_bits)
+        got, contrast, masks = tile_hashes_contrast_masks(rgb, grid, self.manifest.tile_bits)
         t = self.manifest.tile_threshold
         # Flat interior tiles carry no signal (INTERIOR_FLAT_STD); they don't block a PARTIAL.
         # Only interior ones: counting flat edge tiles as matches would raise the share for
@@ -1136,7 +1223,7 @@ class SegmentStreamVerifier:
         for idx in cands:
             if idx is None or not 0 <= idx < n:
                 continue
-            v = tile_verdict([k in flat or hamming(a, b) <= t
+            v = tile_verdict([k in flat or masked_hamming(a, b, masks[k]) <= t
                               for k, (a, b) in enumerate(zip(got, self._tiles[idx]))], grid)
             if best is None or v.share > best.share:
                 best = v
@@ -1145,7 +1232,7 @@ class SegmentStreamVerifier:
             self.last_index = idx
             self.max_index = max(self.max_index, idx)
             self.failures -= 1                      # _check_full counted it as a failure
-            dist = hamming(compute_phash(rgb, self._bits), self._ints[idx])
+            dist = masked_hamming(self._frame[0], self._ints[idx], self._frame[1])
             if idx != expected and not self._same_content(idx, expected):
                 self.failures += 1
                 return FrameCheck(DISCONTINUITY, idx, dist, "tiles", v.share)
@@ -1156,7 +1243,10 @@ class SegmentStreamVerifier:
 
     def _check_full(self, rgb: np.ndarray, tag: FrameTag | None, phash: int | None,
                     segment_tag: bool) -> FrameCheck:
-        ph = compute_phash(rgb, self._bits) if phash is None else phash
+        # Only a frame with pixels gets a confident_mask: a bare pHash (manifest_lookup) counts
+        # every bit, which can only be stricter.
+        ph, mask = phash_and_mask(rgb, self._bits) if phash is None else (phash, (1 << self._bits) - 1)
+        self._frame = (ph, mask)
         self.checked += 1
         expected = 0 if self.last_index is None else self.last_index + 1
         if tag is not None and tag.video_tag != self._vtag:
@@ -1175,14 +1265,15 @@ class SegmentStreamVerifier:
             # The expected next frame always wins when it matches: the tag is
             # for (re)synchronizing, not for overriding a consistent stream.
             seg = self.manifest.segments[tag.frame_number]
-            de = (hamming(ph, self._ints[expected]) if expected < len(self._ph) else None)
+            de = (masked_hamming(ph, self._ints[expected], mask) if expected < len(self._ph) else None)
             if de is not None and de <= self._threshold:
                 idx, dist = expected, de
             else:
-                idx, dist = self._align(ph, (seg.first_frame, seg.first_frame + len(seg.phashes)))
+                idx, dist = self._align(ph, (seg.first_frame, seg.first_frame + len(seg.phashes)),
+                                        mask=mask)
             method = "segment-tag"
             if idx is None:
-                idx, dist = self._align(ph)
+                idx, dist = self._align(ph, mask=mask)
                 method = "phash"
             if idx is None:
                 self.failures += 1
@@ -1190,13 +1281,13 @@ class SegmentStreamVerifier:
                 return FrameCheck(NO_MATCH, None, None, method)
         elif tag is not None and tag.frame_number < len(self._ph):
             idx, method = tag.frame_number, "tag"
-            dist = hamming(ph, self._ints[idx])
+            dist = masked_hamming(ph, self._ints[idx], mask)
             if dist > self._threshold:
                 self.failures += 1
                 self.last_index = idx
                 return FrameCheck(CONTENT_MISMATCH, idx, dist, method)
         else:
-            idx, dist = self._align(ph)
+            idx, dist = self._align(ph, mask=mask)
             method = "phash"
             if idx is None:
                 self.failures += 1

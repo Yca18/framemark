@@ -42,10 +42,14 @@ function describe(fr) {
     height: fr.height - bars.top - bars.bottom, stride: fr.width * fr.channels } : fr;
   const soft = v.softBits(cropped);
   const tiles = v.tiles(cropped);
+  const pm = v.phashMask(cropped, 256);
+  if (pm.hash !== v.phash(cropped, 256)) throw new Error("phashMask and phash disagree");
   return {
     flat: v.isFlat(fr),
     bars,
     phash256: hx(v.phash(cropped, 256), 256),
+    phash256_mask: hx(pm.mask, 256),
+    tiles_mask: tiles.masks.map((t) => hx(t, 64)),
     phash64: hx(v.phash(cropped, 64), 64),
     tiles: tiles.hashes.map((t) => hx(t, 64)),
     tiles16: v.tiles(cropped, 4, 16).hashes.map((t) => hx(t, 16)),

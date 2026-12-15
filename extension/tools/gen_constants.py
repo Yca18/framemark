@@ -75,6 +75,8 @@ def render() -> str:
         "INTERIOR_MIN_HEIGHT": segments.INTERIOR_MIN_HEIGHT,
         "INTERIOR_MAX_MISSES": segments.INTERIOR_MAX_MISSES,
         "RESYNC_FRAMES": segments.RESYNC_FRAMES,
+        "PHASH_SOFT": {str(k): list(v) for k, v in segments.PHASH_SOFT.items()},
+        "TILE_SOFT": {str(k): list(v) for k, v in segments.TILE_SOFT.items()},
         "TILE_MIN_SHARE": segments.TILE_MIN_SHARE,
         "CROP_NARROWER": segments.CROP_NARROWER,
         "CROP_LOCK_PX": segments.CROP_LOCK_PX,
