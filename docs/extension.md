@@ -17,6 +17,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | Store version | Zip sha256 | Notes |
 |---|---|---|
 | 0.2.1 | `291928bc7b0e866ae6ad16e30816a3b2a992cff37d955e950847c9a96c420cfe` | Mirror fallback (roadmap #26). The first version built from this repo gives the same zip. |
+| 0.2.2 | `8eb00b95dbd03d3aae7beff84c5ca6f921f103fce7184c0fb44396c9ffd331ff` | Skips low-confidence pHash bits on near-blank frames, as the Python verifier does (verification-markers.md, "Low-confidence bits"). |
 
 ## Layout
 
