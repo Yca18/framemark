@@ -20,3 +20,19 @@ footage: real news-style video worth protecting from re-attribution and
 selective trimming. See "Local testing" in the main [README](../README.md). It's small and checked into git deliberately, as a
 base everyone gets; drop your own videos into `local_testing/input/` (which
 is gitignored) to test against anything else.
+
+## Demo videos on YouTube (not checked in)
+
+The "Earth A", "Earth B" and "Earth C" example videos on the framemark demo
+YouTube channel, signed by identity.framemark.io, are cut from one NASA
+visualization. Only the Apollo clip above is in the repo.
+
+- **Source**: "Spinning Earth with clouds, atmosphere, and night lights",
+  NASA's Scientific Visualization Studio, item 5570
+  (<https://svs.gsfc.nasa.gov/5570/>), file
+  `Earth_wAtmos_spin_02_1080p60.mp4` (1920×1080, 60 fps, 33.1 MB).
+- **License**: Public domain, made by NASA. Credit: NASA's Scientific
+  Visualization Studio. The clips have no audio, music or NASA insignia.
+- **Cuts**: 12 seconds each, starting at 5 s (A), 40 s (B) and 75 s (C), a
+  centered 1280×720 crop with audio and metadata removed, encoded as H.264 at
+  60 fps (`ffmpeg -ss <start> -t 12 -vf crop=1280:720 -an -map_metadata -1`).
