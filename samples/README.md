@@ -36,3 +36,20 @@ visualization. Only the Apollo clip above is in the repo.
 - **Cuts**: 12 seconds each, starting at 5 s (A), 40 s (B) and 75 s (C), a
   centered 1280×720 crop with audio and metadata removed, encoded as H.264 at
   60 fps (`ffmpeg -ss <start> -t 12 -vf crop=1280:720 -an -map_metadata -1`).
+
+The three Artemis I launch videos on the same channel, signed by
+identity.framemark.io, are cut from one NASA video.
+
+- **Source**: "Artemis I Isolated Launch Views", Kennedy Space Center,
+  November 16, 2022, NASA Image and Video Library item
+  `KSC-20221116-MH-AJN01-0001-Artemis_I_Isolated_Launch_Views-3314595`
+  (<https://images.nasa.gov/details/KSC-20221116-MH-AJN01-0001-Artemis_I_Isolated_Launch_Views-3314595>),
+  original 3840×2160 file.
+- **License**: Public domain, made by NASA. Credit: NASA. The clips have no
+  audio. The NASA logo appears only as painted on the rocket; the videos
+  don't suggest NASA endorses framemark.
+- **Cuts**: 25 seconds each, with audio and metadata removed, encoded as H.264:
+  - Launch: from 242 s, scaled to 1920×1080.
+  - Vertical, pad: from 242 s, a centered 9:16 crop scaled to 1080×1920.
+  - Vertical, Banana Creek: from 318 s, a centered 9:16 crop scaled to
+    1080×1920.
