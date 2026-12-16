@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "framemark",
   "short_name": "framemark",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Checks framemark signatures on videos: who signed them, and whether the frames still match.",
   "minimum_chrome_version": "137",
   "icons": {

@@ -127,6 +127,7 @@ export class SegmentStreamVerifier {
     this.partials = 0;
     this.foreign = 0;
     this._frame = [0n, 0n];              // the frame being checked: [pHash, confident_mask]
+    this._near = null;                   // a seek found no pHash: the media-time index to place by
   }
 
   _toWords(p) {
@@ -151,7 +152,7 @@ export class SegmentStreamVerifier {
   _align(ph, bounds = null, table = this._ph, mask = null) {
     const n = table.length / this._words;
     const q = this._toWords(ph), m = mask === null ? null : this._toWords(mask);
-    const expected = this.lastIndex === null ? 0 : this.lastIndex + 1;
+    const expected = this._expected();
     let lo = Math.max(0, expected - this._window), hi = Math.min(n, expected + this._window + 1);
     let searches = [[lo, hi], [0, n]];
     if (bounds !== null) {
@@ -185,10 +186,38 @@ export class SegmentStreamVerifier {
   /** SegmentStreamVerifier.check on a cropped frame. `frame` may be null with `phash` given
    * (choosing among candidate manifests): then tiles are not checked. */
   check(frame, tag = null, { phash = null, segmentTag = false } = {}) {
+    const placing = this._placing();
     if (phash === null && frame !== null && frame.strip && this._narrower(frame)) {
       const r = this.checkCropStrip(frame.strip);
-      if (r !== null) return r;
+      if (r !== null) return this._place(r, placing);
     }
+    return this._place(this._check(frame, tag, phash, segmentTag), placing);
+  }
+
+  /** After a seek whose pHash matched nothing (a logo or a caption over the picture), the stream
+   * has no position: the next frame's tiles place it near its media time instead of frame 0, as
+   * the pHash would have, and that first match is a placement, not a jump. */
+  _placing() {
+    return this._near !== null && this.lastIndex === null;
+  }
+
+  /** The frame placed the stream, or it stays unplaced for the next one. */
+  _place(r, placing) {
+    if (!placing) return r;
+    const matched = r.frameNumber !== null && r.status !== NO_MATCH && r.status !== CONTENT_MISMATCH;
+    if (matched) this._near = null;
+    else this.lastIndex = null;
+    return r;
+  }
+
+  /** The index the next frame should show: after the last one, or where a failed seek left it. */
+  _expected(last = this.lastIndex) {
+    if (last !== null) return last + 1;
+    if (this._near === null) return 0;
+    return Math.max(0, Math.min(this._ints.length - 1, this._near));
+  }
+
+  _check(frame, tag, phash, segmentTag) {
     const before = this.lastIndex, beforeMax = this.maxIndex;
     const r = this._checkFull(frame, tag, phash, segmentTag);
     if (!this._tiles.length || frame === null) return r;
@@ -215,7 +244,7 @@ export class SegmentStreamVerifier {
     if (iw > ww) return null;
     const xs = [];
     for (let x = 0; x <= ww - iw; x++) xs.push(x);
-    const expected = this.lastIndex === null ? 0 : this.lastIndex + 1;
+    const placing = this._placing(), expected = this._expected();
     const n = this._cropInts.length;
     const wins = new Map(), hashes = new Map();
     const win = (x) => {
@@ -234,7 +263,7 @@ export class SegmentStreamVerifier {
       this._cropX = x;
       this.lastIndex = idx;
       this.maxIndex = Math.max(this.maxIndex, idx);
-      if (idx !== expected && !this._sameContent(idx, expected)) {
+      if (!placing && idx !== expected && !this._sameContent(idx, expected)) {
         this.failures += 1;
         return fc(DISCONTINUITY, idx, dist, "crop", v.share);
       }
@@ -318,7 +347,7 @@ export class SegmentStreamVerifier {
     }
     if (r.method !== "tag") {
       const n = this._ints.length, [ph, fm] = this._frame;
-      const expected = before === null ? 0 : before + 1;
+      const expected = this._expected(before);
       // The best pHash match whose tiles pass, nearest the expected position on ties (as _align).
       const near = [];
       for (let i = Math.max(0, f - C.RESYNC_FRAMES); i < Math.min(n, f + C.RESYNC_FRAMES + 1); i++) {
@@ -342,16 +371,20 @@ export class SegmentStreamVerifier {
 
   _tileFallback(frame, r, last, segTag) {
     const n = this._tiles.length;
-    const expected = last === null ? 0 : last + 1;
+    const placing = last === null && this._near !== null;
+    const expected = this._expected(last);
     let cands;
     if (r.status === CONTENT_MISMATCH && r.method === "tag") {
       cands = [r.frameNumber];
     } else {
       let lo = Math.max(0, expected - this._window), hi = Math.min(n, expected + this._window + 1);
       if (segTag !== null && segTag.videoTag === this._vtag && segTag.frameNumber < this.manifest.segments.length) {
+        // Placing: the whole tagged segment, as seek searches it (media time says nothing
+        // about the signed index in a cut or shuffled copy).
         const seg = this.manifest.segments[segTag.frameNumber];
-        lo = Math.max(lo, seg.firstFrame);
-        hi = Math.min(hi, seg.firstFrame + seg.phashes.length);
+        const end = seg.firstFrame + seg.phashes.length;
+        lo = placing ? seg.firstFrame : Math.max(lo, seg.firstFrame);
+        hi = placing ? end : Math.min(hi, end);
       }
       cands = [];
       for (let i = lo; i < hi; i++) cands.push(i);
@@ -374,7 +407,7 @@ export class SegmentStreamVerifier {
       this.maxIndex = Math.max(this.maxIndex, idx);
       this.failures -= 1;
       const dist = maskedHamming(this._frame[0], this._ints[idx], this._frame[1]);
-      if (idx !== expected && !this._sameContent(idx, expected)) {
+      if (!placing && idx !== expected && !this._sameContent(idx, expected)) {
         this.failures += 1;
         return fc(DISCONTINUITY, idx, dist, "tiles", v.share);
       }
@@ -391,7 +424,7 @@ export class SegmentStreamVerifier {
     this._frame = [ph, mask];
     this.checked += 1;
     const n = this._ints.length;
-    const expected = this.lastIndex === null ? 0 : this.lastIndex + 1;
+    const expected = this._expected();
     if (tag !== null && tag.videoTag !== this._vtag) this.foreign += 1;
     if (segmentTag && tag !== null && (tag.videoTag !== this._vtag || tag.frameNumber >= this.manifest.segments.length)) {
       tag = null;
@@ -474,6 +507,7 @@ export class SegmentStreamVerifier {
     }
     if (best > this._threshold) idx = null;
     this.lastIndex = idx === null ? null : idx - 1;
+    this._near = idx === null && near !== null ? near : null;
     return idx;
   }
 
@@ -572,7 +606,8 @@ export class SampledCheck {
     const m = this.manifest;
     for (const f of frames) {
       const gap = this.prevT === null ? null : Math.round((f.t - this.prevT) * m.fps);
-      if (gap === null || gap <= 0 || gap > m.fps * 5) {
+      // Unplaced (the last seek's frame matched nothing): seek again rather than count frames.
+      if (gap === null || gap <= 0 || gap > m.fps * 5 || this.sv.lastIndex === null) {
         const { hash, mask } = hashAndMask(f.features, m.hashBits);
         this.sv.seek(hash, f.segmentTag ? f.tag : null, Math.round(f.t * m.fps), mask);
       } else if (gap > 1) {

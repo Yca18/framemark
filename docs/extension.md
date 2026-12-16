@@ -173,7 +173,12 @@ Frames from a page are a sample: playback starts anywhere, and frames are skippe
 machine is busy. `stream.checkSampled` handles that with `seek` (find the starting position)
 and `skip` (frames that went by unseen, from the media time). `seek` takes the best pHash match
 (the lowest index on ties), not the first one within threshold, so a capture that starts a few
-frames into a still opening isn't placed on frame 0. Every frame it does see is matched
+frames into a still opening isn't placed on frame 0. If no pHash matches (a logo or a caption
+over the picture), the stream stays unplaced, and the next frame whose tiles match a signed
+frame places it: in the tagged segment, else within 2 s of the frame's media time. That frame
+is a placement, not an out-of-order frame; the frames after it are checked in order as usual.
+Before 0.2.5 an unplaced stream expected frame 0, so a copy with a corner logo read red
+(one discontinuity on the first frame) where the CLI finds every frame partial. Every frame it does see is matched
 against its signed pHash exactly as the CLI does. A video counts as complete only if the
 sample reaches the last signed frame, so the popup says how much it checked. If alignment
 sits a frame or two off in a still shot, the interior check re-syncs instead of failing a
@@ -426,7 +431,8 @@ code lives, against a pinned copy of this directory.
   crops), and MP4 manifest extraction (needs ffmpeg).
 - `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
   swapped middle, a tag burned into another video) is red and names no one, amber in tab
-  capture; a shuffled video picks its manifest as the CLI does; honest copies, an empty or
+  capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly
+  matches" when the capture joins after frame 0, and a shuffle with a logo stays red; honest copies, an empty or
   unreachable registry and an invalid manifest keep their verdicts; crops and zooms lose the tag.
 - `test_extension_frameindex.py`: the frame index client's query, row parsing and ranking
   against `framemark.frame_index`.
