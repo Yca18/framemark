@@ -92,6 +92,23 @@ def test_pages_never_render_data_as_html():
         assert "innerHTML" not in path.read_text() and "insertAdjacentHTML" not in path.read_text(), path
 
 
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_verifier_loads_from_a_pending_fetch():
+    """background.js and offscreen.js pass fetch(...) itself, a promise of a Response. Until
+    0.2.3 loadVerifier sent that promise to WebAssembly.instantiate, which threw, so every check
+    the service worker ran came back grey ("Couldn't check this video")."""
+    script = (
+        f"import {{ loadVerifier }} from {json.dumps((EXT / 'lib' / 'verifier.mjs').as_uri())};"
+        # An empty module (magic + version): what's tested is how the bytes arrive, not the core.
+        "const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);"
+        "const resp = () => new Response(bytes, { headers: { 'content-type': 'application/wasm' } });"
+        "for (const src of [Promise.resolve(resp()), resp(), bytes]) await loadVerifier(src);"
+        "console.log('ok');"
+    )
+    out = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr
+
+
 @functools.cache
 def _smoke() -> dict:
     out = subprocess.run([NODE, str(EXT / "tests" / "background_smoke.mjs")], capture_output=True, text=True,

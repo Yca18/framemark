@@ -217,6 +217,9 @@ class FrameError extends Error {}
 
 /** Load the core from wasm bytes (an ArrayBuffer/Uint8Array or a Response). */
 async function loadVerifier(source) {
+  // Callers pass fetch(...) itself: a promise of a Response, which WebAssembly.instantiate
+  // rejects ("Argument 0 must be a buffer source"). Awaiting first takes either.
+  source = await source;
   const { instance } =
     source instanceof Response
       ? await WebAssembly.instantiateStreaming(source, {})
