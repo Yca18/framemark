@@ -1398,7 +1398,8 @@ function watchVideo(video, verifier) {
         }
         showVerdict(v, gen);
         if (gen !== generation) return;
-        sessionLive = ["green", "amber", "red"].includes(v?.level);
+        // final: a verdict with no session behind it (a tag no signed video matches).
+        sessionLive = ["green", "amber", "red"].includes(v?.level) && v?.final !== true;
         if (!sessionLive) {
           watcher.stop();               // nothing to keep checking against
           waiting = [];
