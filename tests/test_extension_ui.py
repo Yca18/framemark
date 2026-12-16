@@ -98,9 +98,9 @@ def test_verifier_loads_from_a_pending_fetch():
     0.2.3 loadVerifier sent that promise to WebAssembly.instantiate, which threw, so every check
     the service worker ran came back grey ("Couldn't check this video")."""
     script = (
-        "import { readFileSync } from 'node:fs';"
         f"import {{ loadVerifier }} from {json.dumps((EXT / 'lib' / 'verifier.mjs').as_uri())};"
-        f"const bytes = readFileSync({json.dumps(str(EXT / 'lib' / 'verifier.wasm'))});"
+        # An empty module (magic + version): what's tested is how the bytes arrive, not the core.
+        "const bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);"
         "const resp = () => new Response(bytes, { headers: { 'content-type': 'application/wasm' } });"
         "for (const src of [Promise.resolve(resp()), resp(), bytes]) await loadVerifier(src);"
         "console.log('ok');"
