@@ -55,6 +55,15 @@ def _swap_middle(rgb, other):
     return out
 
 
+def _logo(rgb):
+    """A small opaque logo in the top-right corner: it misses the full-frame pHash, and the tiles
+    it covers are edge tiles (a partial match, as captions are)."""
+    out = rgb.copy()
+    w = rgb.shape[1]
+    out[6:46, w - 46:w - 6] = 255
+    return out
+
+
 def _shuffled(frames, piece=5, seed=7):
     """Cut into `piece`-frame pieces and put them back in a shuffled order: [(original index, rgb)]."""
     order = list(range(0, len(frames), piece))
@@ -62,11 +71,12 @@ def _shuffled(frames, piece=5, seed=7):
     return [(i, frames[i]) for start in order for i in range(start, min(start + piece, len(frames)))]
 
 
-def _captured(seq, vt, *, step=3, count=40, tags=True, edit=None):
-    """What the badge sends: every `step`th frame of the first `count` presented, each carrying the
-    dctmark segment tag of the signed frame it shows. `seq`: [(signed index, rgb)] in play order."""
+def _captured(seq, vt, *, step=3, count=40, tags=True, edit=None, start=0):
+    """What the badge sends: every `step`th frame of the `count` presented from `start` (a viewer
+    who joined there), each carrying the dctmark segment tag of the signed frame it shows.
+    `seq`: [(signed index, rgb)] in play order."""
     out = []
-    for pos in range(0, min(count, len(seq)), step):
+    for pos in range(start, min(start + count, len(seq)), step):
         i, rgb = seq[pos]
         rgb = edit(pos, rgb) if edit else rgb
         f = _feat(_noise(rgb, pos), FrameTag(vt, i // 30) if tags else None, True)
@@ -112,9 +122,16 @@ def got(clips, tmp_path_factory):
         {"name": "re-encode", "frames": _captured(play, vt), "lists": listed},
         {"name": "captions", "frames": _captured(play, vt, edit=lambda p, f: _edges(f)), "lists": listed},
         # Crops and zooms lose the dctmark tag (test_crops_and_zooms_lose_the_dctmark_tag).
+        # A corner logo, the capture joining after frame 0 (on YouTube the first frame read is
+        # about 0.5 s in): the logo misses the pHash, so only the tiles can place the stream.
+        {"name": "corner logo", "frames": _captured(play, vt, edit=lambda p, f: _logo(f)), "lists": listed},
+        {"name": "corner logo, joined late", "frames": _captured(play, vt, edit=lambda p, f: _logo(f), start=32),
+         "lists": listed},
         {"name": "cropped, no tag", "frames": _captured(play, vt, tags=False), "lists": listed},
         # Tampered.
         {"name": "shuffled", "frames": _captured(_shuffled(clip), vt, step=2), "lists": listed},
+        {"name": "shuffled, corner logo, joined late", "lists": listed,
+         "frames": _captured(_shuffled(clip), vt, step=2, edit=lambda p, f: _logo(f), start=7)},
         {"name": "middle swapped", "frames": _captured(play, vt, edit=swapped), "lists": listed},
         {"name": "unrelated, tag burned in", "frames": _captured(list(enumerate(other)), vt), "lists": listed},
         {"name": "middle swapped, tab capture", "frames": _captured(play, vt, edit=swapped), "lists": listed,
@@ -136,6 +153,24 @@ def test_honest_copies_keep_their_verdicts(got):
     assert got["captions"]["level"] == "amber" and "Partly matches" in got["captions"]["title"]
     v = got["cropped, no tag"]
     assert (v["level"], v["title"]) == ("grey", "No framemark signature found") and v["requested"] == []
+
+
+@pytest.mark.parametrize("name", ["corner logo", "corner logo, joined late"])
+def test_a_corner_logo_partly_matches(got, name):
+    """Every frame matches by its tiles only. Joined late, the first frame used to be read as out
+    of order: the pHash couldn't place the stream, so the tiles were tried from frame 0 and the
+    match in the frame's own segment counted as a jump (red "Changed since signing"). The CLI,
+    which decodes from frame 0, finds every frame partial."""
+    v = got[name]
+    assert v["level"] == "amber" and "Partly matches" in v["title"], v
+    assert v["session"]
+
+
+def test_a_shuffle_with_a_corner_logo_stays_red(got):
+    """Placing the first frame by its tiles doesn't excuse the cuts after it."""
+    v = got["shuffled, corner logo, joined late"]
+    assert (v["level"], v["title"]) == ("red", "Changed since signing"), v
+    assert "discontinuity" in v["lines"][0], v
 
 
 def test_a_shuffled_video_picks_its_manifest_as_the_cli_does(clips, got):
