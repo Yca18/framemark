@@ -5,7 +5,8 @@
 //   amber  noted / partial / cropped / lookalike / foreign marks / retired_unanchored / tab capture /
 //          an edited or false "derived from" claim (a matching one is a neutral line)
 //   grey   no signature found, protected video, nothing could be checked
-//   red    "Changed since signing", or a key that is not trusted
+//   red    "Changed since signing" (frames that don't match, or a tag no signed video under it
+//          matches), or a key that is not trusted
 //
 // Never "authentic" or "verified": a signature says who signed these pixels, not whether
 // what they show is true (tests/test_extension_check.py checks the wording).
@@ -31,7 +32,7 @@ function plural(n, one, many = one + "s") {
 
 /**
  * Inputs (all optional except kind):
- *   kind: "checked" | "no_signature" | "protected" | "unreadable" | "error"
+ *   kind: "checked" | "no_match" | "no_signature" | "protected" | "unreadable" | "error"
  *   manifest, status (evaluate_key / keyStatus), anchor, identity (CreatorState.identity()),
  *   check (SegmentVideoCheck over the sampled frames), seconds (how much was checked),
  *   similar (lookalike creator ids), delegation, message, screen (frames from tab capture),
@@ -67,6 +68,18 @@ function verdictOf(v) {
   if (v.kind === "no_signature") {
     return { level: "grey", title: "No framemark signature found",
       lines: [v.message ?? "No signature was found in the frames checked. Most videos aren't signed; this says nothing either way."] };
+  }
+
+  if (v.kind === "no_match") {
+    // A tag is in the picture and a signed video is registered under it, but these frames match
+    // none (docs/extension.md "What the verdict says"). Tab capture sees what the page draws over
+    // the video too, so there it is amber. final: no session follows, nothing more to check.
+    const lines = ["A framemark tag is in the picture, but these frames don't match any signed video "
+      + "registered under it: the picture was changed, or the tag was copied onto another video."];
+    if (v.screen) {
+      return { level: "amber", title: "Doesn't match what was signed", final: true, lines: [...lines, SCREEN_NOTE] };
+    }
+    return { level: "red", title: "Changed since signing", final: true, lines };
   }
 
   const { manifest: m, status, check } = v;

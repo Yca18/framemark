@@ -103,6 +103,14 @@ export async function lookupByFrames(frames, fetchJson, chars = 4) {
   return out;
 }
 
+/** Whether any candidate listed under `tag` verifies (signatures, chain, seal). */
+async function anyValid(candidates, tag) {
+  for (const m of candidates) {
+    if ((await m.videoTag()) === tag && (await m.verify()).valid) return true;
+  }
+  return false;
+}
+
 export async function checkFrames(rawFrames, opts) {
   return (await checkFramesSession(rawFrames, opts)).verdict;
 }
@@ -158,6 +166,12 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
     // Something verifies and matches, but its key isn't trusted: say so (red) rather than
     // "no signature". Its creator name is whatever the signer claimed.
     m = await chooseManifest(frames, candidates, tag, opts);
+    if (m === null && !fromFile && tag !== null && await anyValid(candidates, tag)) {
+      // A tag read on MIN_TAG_FRAMES frames, a signed video registered under it, and frames that
+      // match none: what `framemark verify` calls FAIL. Red, naming no one (tags are 16 bits
+      // and anyone can burn one in); with nothing else to check against, the check ends here.
+      return none(verdict({ kind: "no_match", screen, tag }));
+    }
     if (m === null) {
       return none(verdict({ kind: "no_signature",
         message: tag === null

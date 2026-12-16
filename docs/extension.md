@@ -129,10 +129,23 @@ frame index allows only for a check the user starts; the link check still does i
    rule (`manifest_lookup.select_manifest`): 80 % of the first 90 frames' worth of media time
    (`stream.scoringSample`: a page's frames are a sparse sample, so counting 90 of them would
    reach 10 s into the video), where a frame matches if its full pHash does or its tiles make
-   it partial. An edit later in the video, or one the
-   interior tiles catch, still picks the manifest, and the check then reports it red ("Changed
-   since signing") rather than gray. An embedded manifest is used as the CLI uses one: its
+   it partial, wherever it sits in the signed video (as `content_score` checks each frame on its
+   own). An edit later in the video, one the interior tiles catch, or a video cut up and
+   shuffled still picks the manifest, and the check then reports it red ("Changed since
+   signing") rather than gray. An embedded manifest is used as the CLI uses one: its
    signatures and key are checked, not how well it matches.
+
+   **A tag but no match** (0.2.4). When the tag was read on 3 or more frames and the registry
+   lists a manifest under it that verifies, but no candidate matches the frames (the middle of
+   the picture swapped, or the tag copied onto another video), `framemark verify` says FAIL,
+   and the extension says red, "Changed since signing". It names no creator: tags are 16 bits,
+   so unrelated videos share them, and anyone can burn a tag into a fake. In tab capture it is
+   amber, since the page draws over the video. It stays gray when the registry has no
+   manifest for the tag, or none that verifies, or can't be reached: missing data isn't
+   evidence. Honest copies can't reach this: re-encodes down to 360p at CRF 35 still match,
+   and crops and zooms (even 3 %) lose the dctmark tag, so no lookup happens at all. What
+   turns red is something opaque over the middle of the picture, which is a change to what was
+   signed. The verdict carries `final: true`: there is no session to keep checking against.
 4. No tag on 3 frames, and the user started the check (the popup: tab, URL or screen): the
    worker asks the registry's frame index (`frameindex.mjs`, docs/trust-registry.md §4.15
    phase 2) for the buckets of 10 frames, fetches the few manifests it ranks best, and goes on
@@ -171,8 +184,8 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 |---|---|---|
 | green | trusted key, every checked frame matches | "Signed by *X* · *assurance level*" |
 | amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · signed by *X*" for a crop |
-| gray | no tag on 3+ frames, no manifest for the tag, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
-| red | frames that don't match ("Changed since signing"), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
+| gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
+| red | frames that don't match ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
 
 Never "authentic" or "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
@@ -410,6 +423,10 @@ code lives, against a pinned copy of this directory.
 - `test_extension_stream.py`: the stream verifier and `select_manifest` frame by frame against
   Python, crop searches included (cropped, captioned, panning, dropped, edited and unrelated
   crops), and MP4 manifest extraction (needs ffmpeg).
+- `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
+  swapped middle, a tag burned into another video) is red and names no one, amber in tab
+  capture; a shuffled video picks its manifest as the CLI does; honest copies, an empty or
+  unreachable registry and an invalid manifest keep their verdicts; crops and zooms lose the tag.
 - `test_extension_frameindex.py`: the frame index client's query, row parsing and ranking
   against `framemark.frame_index`.
 - `test_extension_ui.py`: permissions, CSP, the generated `watch.js`, the

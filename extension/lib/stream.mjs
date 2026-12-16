@@ -674,8 +674,8 @@ export function scoringSample(frames, fps) {
 /** The CLI's lookup (manifest_lookup.sample_video + select_manifest) for sampled frames: a
  * verified candidate must match MATCH_RATIO of the frames in its first SAMPLE_FRAMES frames'
  * worth of media time (scoringSample). A frame matches
- * if its full pHash does (content_score's rule, so an interior-tile failure still counts: the
- * check that follows fails it) or its tiles make it partial (captions; the CLI's pHash-only
+ * if its full pHash does (content_score's rule, so an interior-tile failure or a frame out of
+ * order still counts: the check that follows fails it) or its tiles make it partial (captions; the CLI's pHash-only
  * samples can't see that). Scoring every frame with failures counted against the manifest
  * turned an edited video into "no signature". The best score whose key `keyOk` accepts wins.
  * An `embedded` manifest is used as is, as find_manifest's is: only signatures and key count. */
@@ -696,7 +696,10 @@ export async function chooseManifest(frames, candidates, tag, { keyOk = null, mi
         continue;              // e.g. tile layout this capture didn't compute
       }
       const interior = check.failures.filter(([, r]) => r.status === CONTENT_MISMATCH && r.method === "tiles").length;
-      const good = (check.counts[OK] ?? 0) + (check.counts[PARTIAL] ?? 0) + (check.counts[CROPPED] ?? 0) + interior;
+      // A discontinuity matched a signed frame, only out of order (a cut, a shuffle): content_score
+      // checks each frame on its own, so it counts here, and the check that follows fails it.
+      const good = (check.counts[OK] ?? 0) + (check.counts[PARTIAL] ?? 0) + (check.counts[CROPPED] ?? 0) + interior
+        + (check.counts[DISCONTINUITY] ?? 0);
       score = check.checked ? good / check.checked : 0;
     }
     if (score >= minRatio) scored.push([score, m]);
