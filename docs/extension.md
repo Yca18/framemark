@@ -19,6 +19,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | 0.2.1 | `291928bc7b0e866ae6ad16e30816a3b2a992cff37d955e950847c9a96c420cfe` | Mirror fallback (roadmap #26). The first version built from this repo gives the same zip. |
 | 0.2.2 | `eee1596b6be84f390e2a0843387b5cde2771d2bed65b2be4195c4338ac71b8cf` | Skips low-confidence pHash bits on near-blank frames, as the Python verifier does (verification-markers.md, "Low-confidence bits"). |
 | 0.2.3 | `aa9635037f3b718cd1197b0fbba7bc3974b8eaff6d577dbead5c52a791429d44` | Fixes the in-page badge: the service worker's verifier never loaded, so every check came back gray and the badge stayed on "checking…". |
+| 0.2.4 | `18c8186fb766b560d6e8f4c0317a1574050a26385a21764dbe002745ef5bb0f5` | Red "Changed since signing" when a framemark tag is read but no signed video registered under it matches (amber in tab capture); out-of-order frames count when choosing a manifest, as in the CLI, so a shuffled video names its signer. |
 
 ## Layout
 
