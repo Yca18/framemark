@@ -2,7 +2,7 @@
 
 The [framemark YouTube channel](https://www.youtube.com/@framemark-io) has signed and
 deliberately tampered copies of the same public-domain clips, so you can see what the
-[Chrome extension](extension.md) shows on each. Play one with the extension installed: a
+[Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) shows on each. Play one with the extension installed: a
 signed video should show a green badge, and a tampered one a red badge.
 
 All clips are from NASA's Artemis I launch from Kennedy Space Center, November 16, 2022
@@ -15,12 +15,12 @@ picture) and edgestrip (a thin tag strip along the frame edge).
 
 | Video | Style | Link |
 |---|---|---|
-| Artemis I launch | dctmark | https://youtu.be/66LkcECnNAw |
-| Artemis I launch | edgestrip | https://youtu.be/_UZ9BWx91PA |
-| Artemis I liftoff, vertical (Short) | dctmark | https://youtube.com/shorts/rLa16jxM00Q |
-| Artemis I liftoff, vertical (Short) | edgestrip | https://youtube.com/shorts/EKt8K4DD6BA |
-| Artemis I from Banana Creek, vertical (Short) | dctmark | https://youtube.com/shorts/ixfm23L6T-4 |
-| Artemis I from Banana Creek, vertical (Short) | edgestrip | https://youtube.com/shorts/ehvYMCqip74 |
+| Artemis I launch | dctmark | [Watch](https://youtu.be/66LkcECnNAw) |
+| Artemis I launch | edgestrip | [Watch](https://youtu.be/_UZ9BWx91PA) |
+| Artemis I liftoff, vertical (Short) | dctmark | [Watch](https://youtube.com/shorts/rLa16jxM00Q) |
+| Artemis I liftoff, vertical (Short) | edgestrip | [Watch](https://youtube.com/shorts/EKt8K4DD6BA) |
+| Artemis I from Banana Creek, vertical (Short) | dctmark | [Watch](https://youtube.com/shorts/ixfm23L6T-4) |
+| Artemis I from Banana Creek, vertical (Short) | edgestrip | [Watch](https://youtube.com/shorts/ehvYMCqip74) |
 
 ## Tampered (expect red)
 
@@ -33,14 +33,14 @@ Each one is a signed video above, edited after signing in one of two ways:
 
 | Video | Style | Edit | Link |
 |---|---|---|---|
-| Artemis I launch | dctmark | center swapped | https://youtu.be/1JoCK6qD5pE |
-| Artemis I launch | edgestrip | center swapped | https://youtu.be/Bb_UxniCGEs |
-| Artemis I launch | dctmark | shuffled | https://youtu.be/STgYG3jAXDg |
-| Artemis I launch | edgestrip | shuffled | https://youtu.be/IaL1EUQMeWw |
-| Artemis I liftoff, vertical (Short) | dctmark | center swapped | https://youtube.com/shorts/9PdKA1SlK9o |
-| Artemis I liftoff, vertical (Short) | edgestrip | center swapped | https://youtube.com/shorts/dVEXZqJg7WI |
-| Artemis I liftoff, vertical (Short) | dctmark | shuffled | https://youtube.com/shorts/gNPd2zg52yM |
-| Artemis I liftoff, vertical (Short) | edgestrip | shuffled | https://youtube.com/shorts/UC7ESSB5CFU |
+| Artemis I launch | dctmark | center swapped | [Watch](https://youtu.be/1JoCK6qD5pE) |
+| Artemis I launch | edgestrip | center swapped | [Watch](https://youtu.be/Bb_UxniCGEs) |
+| Artemis I launch | dctmark | shuffled | [Watch](https://youtu.be/STgYG3jAXDg) |
+| Artemis I launch | edgestrip | shuffled | [Watch](https://youtu.be/IaL1EUQMeWw) |
+| Artemis I liftoff, vertical (Short) | dctmark | center swapped | [Watch](https://youtube.com/shorts/9PdKA1SlK9o) |
+| Artemis I liftoff, vertical (Short) | edgestrip | center swapped | [Watch](https://youtube.com/shorts/dVEXZqJg7WI) |
+| Artemis I liftoff, vertical (Short) | dctmark | shuffled | [Watch](https://youtube.com/shorts/gNPd2zg52yM) |
+| Artemis I liftoff, vertical (Short) | edgestrip | shuffled | [Watch](https://youtube.com/shorts/UC7ESSB5CFU) |
 
 ## How they were checked
 
