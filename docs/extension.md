@@ -172,15 +172,25 @@ slides the signed window across it, and a match is CROPPED (amber "Cropped · si
 About 52 KB per frame for a 9:16 frame; nothing is stored.
 
 Frames from a page are a sample: playback starts anywhere, and frames are skipped when the
-machine is busy. `stream.checkSampled` handles that with `seek` (find the starting position)
-and `skip` (frames that went by unseen, from the media time). `seek` takes the best pHash match
-(the lowest index on ties), not the first one within threshold, so a capture that starts a few
-frames into a still opening isn't placed on frame 0. If no pHash matches (a logo or a caption
+machine is busy. `stream.checkSampled` places the stream with `seek`, then expects each frame at
+its media time (shifted as placed), give or take one frame of a 30 fps player: the player's
+frame times are up to one of its frames off what it shows, and YouTube serves 480p and below at
+30 fps. That is 1 signed frame for a video signed at 30 fps or less, 2 (33 ms) at 60 fps. The
+slack is measured from the media time, not from the last match, so it can't add up: frames
+removed or repeated one at a time are a jump once the copy is further off than that, and a jump
+moves the expected position with it (a shuffle is red once per cut). `seek` takes a match
+within 2 frames of the media time if there is one (in the next segment too: a dctmark tag is
+read over several frames, so the first frames can carry the segment before), whose interior
+tiles also pass where the frame has them, else the best pHash match in the tagged segment or
+anywhere (nearest the media time on ties). In a near-still opening many frames match and the closest hash is noise: before 0.2.6
+a 720p copy of a signed launch was placed half a second early, and when the motion started the
+correction read as a cut (red). Chaining each frame from the last match also let rounding drift
+a frame at a time until a fast shot read as a jump. If no pHash matches (a logo or a caption
 over the picture), the stream stays unplaced, and the next frame whose tiles match a signed
 frame places it: in the tagged segment, else within 2 s of the frame's media time. That frame
-is a placement, not an out-of-order frame; the frames after it are checked in order as usual.
-Before 0.2.5 an unplaced stream expected frame 0, so a copy with a corner logo read red
-(one discontinuity on the first frame) where the CLI finds every frame partial. Every frame it does see is matched
+is a placement, not an out-of-order frame. Before 0.2.5 an unplaced stream expected frame 0, so
+a copy with a corner logo read red (one discontinuity on the first frame) where the CLI finds
+every frame partial. Every frame it does see is matched
 against its signed pHash exactly as the CLI does. A video counts as complete only if the
 sample reaches the last signed frame, so the popup says how much it checked. If alignment
 sits a frame or two off in a still shot, the interior check re-syncs instead of failing a
@@ -430,7 +440,10 @@ code lives, against a pinned copy of this directory.
   `parse_timestamp`, `fromisoformat` and JSON parity), and that `constants.mjs` and the bundled log key are current.
 - `test_extension_stream.py`: the stream verifier and `select_manifest` frame by frame against
   Python, crop searches included (cropped, captioned, panning, dropped, edited and unrelated
-  crops), and MP4 manifest extraction (needs ffmpeg).
+  crops), and MP4 manifest extraction (needs ffmpeg); sampled playback: a still opening placed
+  by its media time (also under a lagging segment tag), frame times a player frame off pass (a
+  30 fps rendition of a 60 fps video included), frames removed, repeated (also one at a time)
+  or reordered fail.
 - `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
   swapped middle, a tag burned into another video) is red and names no one, amber in tab
   capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly
