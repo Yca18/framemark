@@ -7,6 +7,7 @@ as the CLI because the per-frame code is checked bit for bit against the Python 
 (`tests/test_extension_parity.py`).
 
 **Install:** [framemark in the Chrome Web Store](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg).
+To try it, play one of the signed or tampered [demo videos](demo-videos.md).
 
 **Check that the store copy is this code.** The zip is reproducible
 (`tests/test_extension_package.py`): build the WASM core and the zip from the tag or commit of
