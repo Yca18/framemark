@@ -22,6 +22,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | 0.2.3 | `aa9635037f3b718cd1197b0fbba7bc3974b8eaff6d577dbead5c52a791429d44` | Fixes the in-page badge: the service worker's verifier never loaded, so every check came back gray and the badge stayed on "checking…". |
 | 0.2.4 | `18c8186fb766b560d6e8f4c0317a1574050a26385a21764dbe002745ef5bb0f5` | Red "Changed since signing" when a framemark tag is read but no signed video registered under it matches (amber in tab capture); out-of-order frames count when choosing a manifest, as in the CLI, so a shuffled video names its signer. |
 | 0.2.5 | `8ba549a3b00b680ad240cee8d6b05509bceb380e93904608f4cbeae259a0dda2` | A small opaque logo in a corner shows amber "Partly matches", not red: when the first frames can't be placed by their whole-picture hash, the first frame whose tiles match places the stream instead of counting as a cut. |
+| 0.2.7 | `8fca0189bfd166e57a5ba8700f0aca938d0f0690b27913d365c141dbefde1c49` | Signed videos played at 720p and below no longer read red: playback is placed by its media time and allowed one 30 fps player frame of timing (0.2.6, never in the store; 0.2.7 keeps a placement further off than that, for 25 and 30 fps copies). A swapped middle that hides the dctmark tag after the badge's scan reads red, not gray. |
 
 ## Layout
 
