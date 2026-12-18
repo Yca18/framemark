@@ -21,7 +21,8 @@ for (const c of cases) {
     if (path in c.lists) return [200, { format: LIST_FORMAT, video_tag: path.split("/").pop(), manifests: c.lists[path] }];
     return [404, null];
   };
-  const { verdict, session } = await checkFramesSession(c.frames, { mirror, fetchJson, screen: c.screen ?? false });
+  const { verdict, session } = await checkFramesSession(c.frames, { mirror, fetchJson, screen: c.screen ?? false,
+    tagReads: c.tag_reads ?? [] });
   out.push({ ...verdict, session: session !== null, requested });
 }
 process.stdout.write(JSON.stringify(out));

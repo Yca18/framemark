@@ -128,6 +128,9 @@ export class SegmentStreamVerifier {
     this.foreign = 0;
     this._frame = [0n, 0n];              // the frame being checked: [pHash, confident_mask]
     this._near = null;                   // a seek found no pHash: the media-time index to place by
+    // Frames a match may sit from the expected one before it counts as a jump. 0 is the CLI's
+    // rule (it sees every frame); sampled playback (SampledCheck) allows the player's timing.
+    this.slack = 0;
   }
 
   _toWords(p) {
@@ -263,7 +266,7 @@ export class SegmentStreamVerifier {
       this._cropX = x;
       this.lastIndex = idx;
       this.maxIndex = Math.max(this.maxIndex, idx);
-      if (!placing && idx !== expected && !this._sameContent(idx, expected)) {
+      if (!placing && this._jumped(idx, expected)) {
         this.failures += 1;
         return fc(DISCONTINUITY, idx, dist, "crop", v.share);
       }
@@ -323,6 +326,20 @@ export class SegmentStreamVerifier {
     return v.partial ? v : null;
   }
 
+  /** idx -> whether `frame`'s interior tiles match signed frame idx (the _interiorCheck test),
+   * or null where that check doesn't run (no tiles, no pixels, a frame too small). */
+  _interiorPasses(frame) {
+    if (!this._tiles.length || frame === null || !(frame.height >= C.INTERIOR_MIN_HEIGHT)) return null;
+    const grid = this.manifest.tileGrid;
+    const { hashes: got, contrast, masks } = tilesOf(frame, grid, this.manifest.tileBits);
+    const ti = INTERIOR_THRESHOLDS[this.manifest.tileBits];
+    const inner = interiorTiles(grid).filter((i) => contrast[i] >= C.INTERIOR_FLAT_STD);
+    return (idx) => {
+      const ref = this._tiles[idx];
+      return inner.filter((i) => maskedHamming(got[i], ref[i], masks[i]) > ti).length <= C.INTERIOR_MAX_MISSES;
+    };
+  }
+
   /** If the interior tiles don't match frame N, the signed frames up to RESYNC_FRAMES away
    * whose pHash also matches are tried, nearest first (segments.py _interior_check). */
   _interiorCheck(frame, r, before, beforeMax) {
@@ -358,7 +375,7 @@ export class SegmentStreamVerifier {
         if (dist > this._threshold || !passes(idx)) continue;
         this.lastIndex = idx;
         this.maxIndex = Math.max(beforeMax, idx);
-        if (idx !== expected && !this._sameContent(idx, expected)) {
+        if (this._jumped(idx, expected)) {
           this.failures += 1;
           return fc(DISCONTINUITY, idx, dist, r.method, share(idx));
         }
@@ -407,7 +424,7 @@ export class SegmentStreamVerifier {
       this.maxIndex = Math.max(this.maxIndex, idx);
       this.failures -= 1;
       const dist = maskedHamming(this._frame[0], this._ints[idx], this._frame[1]);
-      if (!placing && idx !== expected && !this._sameContent(idx, expected)) {
+      if (!placing && this._jumped(idx, expected)) {
         this.failures += 1;
         return fc(DISCONTINUITY, idx, dist, "tiles", v.share);
       }
@@ -472,7 +489,7 @@ export class SegmentStreamVerifier {
     }
     this.lastIndex = idx;
     this.maxIndex = Math.max(this.maxIndex, idx);
-    if (idx !== expected && !this._sameContent(idx, expected)) {
+    if (this._jumped(idx, expected)) {
       this.failures += 1;
       return fc(DISCONTINUITY, idx, dist, method);
     }
@@ -483,37 +500,52 @@ export class SegmentStreamVerifier {
 
   // -- sampled playback (extension only; not in segments.py) ----------------------------------
   // The Python verifier sees every frame from the first. A page's <video> is sampled: it starts
-  // wherever the viewer is and frames are skipped when the machine is busy. These two calls
-  // only move the expected position; every frame is still matched against its signed pHash.
+  // wherever the viewer is and frames are skipped when the machine is busy. seek places the
+  // stream; SampledCheck then expects each frame at its media time. Every frame is still matched
+  // against its signed pHash.
 
-  /** Place the stream where `phash` best matches (anywhere, or inside the tagged segment). On
-   * ties, the index nearest `near` (the frame's media time times fps), then the lowest: in a
-   * held shot many frames tie exactly, and the lowest put a capture joining at 0.3 s one frame
+  /** Place the stream: at a match near the media time if there is one (below), else where
+   * `phash` best matches (anywhere, or inside the tagged segment). On ties, the index nearest
+   * `near` (the frame's media time times fps), then the lowest: in a held shot many frames tie exactly, and the lowest put a capture joining at 0.3 s one frame
    * early, so the cut that followed read as a jump (YouTube #1, 2026-12-04). Not _align, which
    * prefers the expected index (0 here) whenever it is within threshold: in a still opening
    * that put a capture starting at frame 3 on frame 0. */
-  seek(phash, segTag = null, near = null, mask = null) {
+  seek(phash, segTag = null, near = null, mask = null, frame = null) {
     let [lo, hi] = [0, this._ints.length];
     if (segTag !== null && segTag.videoTag === this._vtag && segTag.frameNumber < this.manifest.segments.length) {
       const seg = this.manifest.segments[segTag.frameNumber];
       [lo, hi] = [seg.firstFrame, seg.firstFrame + seg.phashes.length];
     }
     const q = this._toWords(phash), m = mask === null ? null : this._toWords(mask);
-    let idx = null, best = Infinity;
     const far = (i) => (near === null ? 0 : Math.abs(i - near));
-    for (let i = lo; i < hi; i++) {
-      const d = this._distance(q, i, this._ph, m);
-      if (d < best || (d === best && far(i) < far(idx))) [idx, best] = [i, d];
-    }
-    if (best > this._threshold) idx = null;
+    const pick = (a, b, ok = null) => {
+      let idx = null, best = Infinity;
+      for (let i = Math.max(0, a); i < Math.min(this._ints.length, b); i++) {
+        const d = this._distance(q, i, this._ph, m);
+        if (ok !== null && d <= this._threshold && !ok(i)) continue;
+        if (d < best || (d === best && far(i) < far(idx))) [idx, best] = [i, d];
+      }
+      return best > this._threshold ? null : idx;
+    };
+    // A match within RESYNC_FRAMES of the media time first, then the best in the tagged segment
+    // (or anywhere). In a near-still shot many frames match and the closest hash is noise: taking
+    // it put a 720p copy of the Artemis launch half a second off its media time, and the motion
+    // that followed read as a cut. The media-time window may cross into the next segment: a
+    // dctmark tag is read over several frames, so the first frames can carry the segment before.
+    // Near the media time, a frame with interior tiles must pass them too, as every frame
+    // checked after must: where pHash can't tell still frames apart, the tiles can.
+    const passes = near === null ? null : this._interiorPasses(frame);
+    let idx = near === null ? null : pick(near - C.RESYNC_FRAMES, near + C.RESYNC_FRAMES + 1, passes ?? (() => true));
+    if (idx === null) idx = pick(lo, hi);
     this.lastIndex = idx === null ? null : idx - 1;
     this._near = idx === null && near !== null ? near : null;
     return idx;
   }
 
-  /** `n` frames went by unseen. */
-  skip(n) {
-    if (n > 0 && this.lastIndex !== null) this.lastIndex += n;
+  /** `idx` is not where the stream should be: further from `expected` than the slack allows,
+   * and not a frame that looks the same (a held shot). */
+  _jumped(idx, expected) {
+    return Math.abs(idx - expected) > this.slack && !this._sameContent(idx, expected);
   }
 
   _sameContent(a, b) {
@@ -596,6 +628,10 @@ export class SampledCheck {
     this.manifest = manifest;
     this.sv = new SegmentStreamVerifier(manifest, vtag);
     this.out = new SegmentVideoCheck();
+    // The player's frame times are off by up to one of its frames, and YouTube serves 480p and
+    // below at 30 fps: one such frame is 2 signed frames of a 60 fps video (33 ms).
+    this.sv.slack = Math.max(1, Math.round(manifest.fps / 30));
+    this.offset = null;
     this.prevT = null;
     this.firstT = null;
     this.first = null;
@@ -603,24 +639,42 @@ export class SampledCheck {
   }
 
   add(frames) {
-    const m = this.manifest;
+    const m = this.manifest, sv = this.sv;
     for (const f of frames) {
       const gap = this.prevT === null ? null : Math.round((f.t - this.prevT) * m.fps);
-      // Unplaced (the last seek's frame matched nothing): seek again rather than count frames.
-      if (gap === null || gap <= 0 || gap > m.fps * 5 || this.sv.lastIndex === null) {
+      const at = Math.round(f.t * m.fps);
+      // Unplaced (the last seek's frame matched nothing), a jump back or a long gap: seek again.
+      if (gap === null || gap <= 0 || gap > m.fps * 5 || sv.lastIndex === null || this.offset === null) {
         const { hash, mask } = hashAndMask(f.features, m.hashBits);
-        this.sv.seek(hash, f.segmentTag ? f.tag : null, Math.round(f.t * m.fps), mask);
-      } else if (gap > 1) {
-        this.sv.skip(gap - 1);
+        const idx = sv.seek(hash, f.segmentTag ? f.tag : null, at, mask, f.features);
+        this.offset = idx === null ? null : this._offset(idx, at);
+      } else {
+        // Where this frame should be: its media time, shifted as placed. Not the last match plus
+        // the gap: rounding each gap let the position drift a frame at a time unchecked.
+        sv.lastIndex = at + this.offset - 1;
       }
       this.prevT = f.t;
       if (this.firstT === null) this.firstT = f.t;
-      const r = this.sv.check(f.features, f.tag, { segmentTag: f.segmentTag });
+      const r = sv.check(f.features, f.tag, { segmentTag: f.segmentTag });
+      // Placed by this frame (after a seek that matched nothing), or moved by a counted jump:
+      // the next frames are expected from here. A match within the slack moves nothing, so
+      // frames dropped one at a time add up to a jump.
+      const matched = r.frameNumber !== null && r.status !== NO_MATCH && r.status !== CONTENT_MISMATCH
+        && r.status !== FOREIGN_TAG;
+      if (matched && (this.offset === null || r.status === DISCONTINUITY)) this.offset = this._offset(r.frameNumber, at);
       this.out.add(r);
       if (this.out.checked === 1) this.first = r.frameNumber;
       this.last = r.frameNumber;
     }
     return this;
+  }
+
+  /** Signed index minus media-time index. A placement within RESYNC_FRAMES of the media time is
+   * taken as the media time itself (a copy that plays from the start, as on YouTube): the
+   * player's frame times are off by up to a frame, and an offset learned from one of them would
+   * add that error to every frame after. */
+  _offset(idx, at) {
+    return Math.abs(idx - at) <= C.RESYNC_FRAMES ? 0 : idx - at;
   }
 
   /** Media seconds from the first frame checked to the last. */

@@ -149,6 +149,10 @@ frame index allows only for a check the user starts; the link check still does i
    and crops and zooms (even 3 %) lose the dctmark tag, so no lookup happens at all. What
    turns red is something opaque over the middle of the picture, which is a change to what was
    signed. The verdict carries `final: true`: there is no session to keep checking against.
+   The 3 reads may include the badge's scan reads, made before the frames it sends: a swapped
+   middle (youtu.be/1JoCK6qD5pE) blanks the dctmark tag for seconds at a time, so on YouTube
+   it read on the 3 scan frames of the first half second and then on 0 to 2 of the 12 frames
+   checked, which left the verdict gray.
 4. No tag on 3 frames, and the user started the check (the popup: tab, URL or screen): the
    worker asks the registry's frame index (`frameindex.mjs`, docs/trust-registry.md §4.15
    phase 2) for the buckets of 10 frames, fetches the few manifests it ranks best, and goes on
@@ -172,15 +176,25 @@ slides the signed window across it, and a match is CROPPED (amber "Cropped · si
 About 52 KB per frame for a 9:16 frame; nothing is stored.
 
 Frames from a page are a sample: playback starts anywhere, and frames are skipped when the
-machine is busy. `stream.checkSampled` handles that with `seek` (find the starting position)
-and `skip` (frames that went by unseen, from the media time). `seek` takes the best pHash match
-(the lowest index on ties), not the first one within threshold, so a capture that starts a few
-frames into a still opening isn't placed on frame 0. If no pHash matches (a logo or a caption
+machine is busy. `stream.checkSampled` places the stream with `seek`, then expects each frame at
+its media time (shifted as placed), give or take one frame of a 30 fps player: the player's
+frame times are up to one of its frames off what it shows, and YouTube serves 480p and below at
+30 fps. That is 1 signed frame for a video signed at 30 fps or less, 2 (33 ms) at 60 fps. The
+slack is measured from the media time, not from the last match, so it can't add up: frames
+removed or repeated one at a time are a jump once the copy is further off than that, and a jump
+moves the expected position with it (a shuffle is red once per cut). `seek` takes a match
+within 2 frames of the media time if there is one (in the next segment too: a dctmark tag is
+read over several frames, so the first frames can carry the segment before), whose interior
+tiles also pass where the frame has them, else the best pHash match in the tagged segment or
+anywhere (nearest the media time on ties). In a near-still opening many frames match and the closest hash is noise: before 0.2.6
+a 720p copy of a signed launch was placed half a second early, and when the motion started the
+correction read as a cut (red). Chaining each frame from the last match also let rounding drift
+a frame at a time until a fast shot read as a jump. If no pHash matches (a logo or a caption
 over the picture), the stream stays unplaced, and the next frame whose tiles match a signed
 frame places it: in the tagged segment, else within 2 s of the frame's media time. That frame
-is a placement, not an out-of-order frame; the frames after it are checked in order as usual.
-Before 0.2.5 an unplaced stream expected frame 0, so a copy with a corner logo read red
-(one discontinuity on the first frame) where the CLI finds every frame partial. Every frame it does see is matched
+is a placement, not an out-of-order frame. Before 0.2.5 an unplaced stream expected frame 0, so
+a copy with a corner logo read red (one discontinuity on the first frame) where the CLI finds
+every frame partial. Every frame it does see is matched
 against its signed pHash exactly as the CLI does. A video counts as complete only if the
 sample reaches the last signed frame, so the popup says how much it checked. If alignment
 sits a frame or two off in a still shot, the interior check re-syncs instead of failing a
@@ -295,7 +309,10 @@ one click, or YouTube, TikTok and Instagram one at a time.
   1. **Scan:** read only the tag (bars, the edgestrip strip, else dctmark soft bits and `TagAccumulator`), 4 frames per
      second of media time, for 20 s; after that, 4 s every minute.
   2. **Gate:** nothing leaves the page until one CRC-valid `video_tag` has been read on 3
-     frames. The service worker applies the same gate again on what it's sent (`checkFrames`).
+     frames. The service worker applies the same gate again on what it's sent (`checkFrames`):
+     the first frames' own tags and the scan reads that passed the gate (`tagReads`, at most 32,
+     only of the gated tag). A page could claim either equally, so this adds nothing it could
+     fake; it keeps an edit that blanks the tag right after the gate from reading as unsigned.
      The badge shows "checking…".
   3. **First verdict:** pHash and tiles too, 8 frames a second for 1.5 s. The service worker
      runs the same check as the popup (log mirror, manifest bucket for the tag), returns the
@@ -430,11 +447,16 @@ code lives, against a pinned copy of this directory.
   `parse_timestamp`, `fromisoformat` and JSON parity), and that `constants.mjs` and the bundled log key are current.
 - `test_extension_stream.py`: the stream verifier and `select_manifest` frame by frame against
   Python, crop searches included (cropped, captioned, panning, dropped, edited and unrelated
-  crops), and MP4 manifest extraction (needs ffmpeg).
+  crops), and MP4 manifest extraction (needs ffmpeg); sampled playback: a still opening placed
+  by its media time (also under a lagging segment tag), frame times a player frame off pass (a
+  30 fps rendition of a 60 fps video included), frames removed, repeated (also one at a time)
+  or reordered fail.
 - `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
   swapped middle, a tag burned into another video) is red and names no one, amber in tab
   capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly
-  matches" when the capture joins after frame 0, and a shuffle with a logo stays red; honest copies, an empty or
+  matches" when the capture joins after frame 0, and a shuffle with a logo stays red; tags read
+  only while scanning count toward the 3-read gate (red for a swapped middle, green for an
+  honest copy), and malformed or too many reads don't; honest copies, an empty or
   unreachable registry and an invalid manifest keep their verdicts; crops and zooms lose the tag.
 - `test_extension_frameindex.py`: the frame index client's query, row parsing and ranking
   against `framemark.frame_index`.
@@ -444,7 +466,8 @@ code lives, against a pinned copy of this directory.
 - `test_extension_package.py`: the store zip holds what runs and nothing else, and is
   reproducible.
 - `test_extension_derived.py`: derived-work notices against `framemark.derived`.
-- `test_extension_watch.py`: the badge watcher's privacy gate and CPU budget, the badge text and
+- `test_extension_watch.py`: the badge watcher's privacy gate (and the reads it hands on with
+  the first frames) and CPU budget, the badge text and
   element, site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
 
 After editing the modules `watch.js` is built from, run `python extension/tools/bundle.py`;

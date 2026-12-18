@@ -7,7 +7,10 @@
 //              SCAN_GIVE_UP_S only RESCAN_FOR_S windows every RESCAN_EVERY_S (idle between).
 //   first      a tag was read on MIN_TAG_FRAMES frames (the privacy gate: the service worker
 //              applies it again): onChecking(tag), then features at COLLECT_FPS for
-//              FIRST_SECONDS, then onReady(frames, tag) for the first verdict.
+//              FIRST_SECONDS, then onReady(frames, tag, reads) for the first verdict. `reads`
+//              are the scan reads that passed the gate: an edit can blank the tag right after
+//              it (a swapped middle did, for seconds), and the worker counts them with the
+//              frames' own.
 //   following  features at the following rate (followRate: MIN_FOLLOW_FPS to FOLLOW_FPS, by
 //              measured cost; frames read at most 480p tall), handed over every
 //              FOLLOW_SECONDS with onMore(frames), for as long as the video plays (D3).
@@ -49,7 +52,8 @@ export class VideoWatcher {
    * softTag(image) -> { videoTag, frameNumber } | null: a CRC-valid tag read from the frame.
    * features(image, t) -> capture.frameFeatures JSON.
    * onChecking(videoTag): the gate passed; a check is coming (the "checking" badge).
-   * onReady(frames, videoTag): the frames for the first verdict.
+   * onReady(frames, videoTag, reads): the frames for the first verdict, and the gated tag's reads
+ *   while scanning ([videoTag, frameNumber] each), which the gate counted.
    * onMore(frames): a later stretch of frames, for the session the first verdict started.
    * onUnsigned(): UNSIGNED_AFTER_S of scanning read no tag; once per source (a tag read later,
    *   in a rescan window, still calls onChecking).
@@ -74,6 +78,7 @@ export class VideoWatcher {
     this.lastSeen = null;
     this.lastRead = null;
     this.counts = new Map();
+    this.reads = [];            // [videoTag, frameNumber] read while scanning
     this.tag = null;
     this.frames = [];
     this.saidUnsigned = false;
@@ -113,6 +118,7 @@ export class VideoWatcher {
       this.windowEnd = this.nextWindow + this.rescanForS;
       this.nextWindow += this.rescanEveryS;
       this.counts = new Map();
+      this.reads = [];
       this.lastRead = null;
     }
     const fps = { scanning: this.scanFps, first: this.collectFps, following: this.followFps }[this.state];
@@ -140,9 +146,11 @@ export class VideoWatcher {
       }
       const n = (this.counts.get(tag.videoTag) ?? 0) + 1;
       this.counts.set(tag.videoTag, n);
+      this.reads.push([tag.videoTag, tag.frameNumber]);
       if (n >= this.minTagFrames) {
         this.state = "first";
         this.tag = tag.videoTag;
+        this.reads = this.reads.filter(([v]) => v === this.tag);
         this.lastRead = null;                 // collect from the next frame on
         this.onChecking(this.tag);
       }
@@ -162,7 +170,7 @@ export class VideoWatcher {
     const frames = this.frames;
     this.frames = [];
     this.state = "following";
-    this.onReady(frames, this.tag);
+    this.onReady(frames, this.tag, this.reads);
   }
 
   #more() {

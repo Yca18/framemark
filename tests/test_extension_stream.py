@@ -26,7 +26,7 @@ from framemark.keys import CreatorKey
 from framemark.manifest_lookup import select_manifest
 from framemark.segments import (
     CROP_WORK_HEIGHT, SegmentManifest, SegmentStreamVerifier, compute_crop_hashes, compute_phash,
-    compute_tile_hashes, crop_strip, crop_window_width, phash_and_mask, tile_hashes_and_contrast,
+    compute_tile_hashes, crop_strip, crop_window_width, hamming, phash_and_mask, tile_hashes_and_contrast,
     tile_hashes_contrast_masks,
 )
 from framemark.segment_playback import SegmentVideoCheck
@@ -76,13 +76,13 @@ def _noise(rgb, seed):
     return np.clip(rgb.astype(np.int16) + rng.integers(-6, 7, rgb.shape), 0, 255).astype(np.uint8)
 
 
-def _manifest(key, cid, vid, frames, tiles=True, crops=False):
+def _manifest(key, cid, vid, frames, tiles=True, crops=False, fps=25.0):
     ph = [compute_phash(f) for f in frames]
     th = [compute_tile_hashes(f) for f in frames] if tiles else None
     # v4 (--crops): the crop window's hashes too. The declared signed size is 16:9 like the
     # frames, so neither side takes the crop path: this is the full-frame check of a v4 video.
     ch = [compute_crop_hashes(f) for f in frames] if crops else None
-    return SegmentManifest.build(key, cid, vid, ph, fps=25.0, tile_hashes=th, crop_hashes=ch,
+    return SegmentManifest.build(key, cid, vid, ph, fps=fps, tile_hashes=th, crop_hashes=ch,
                                  source_size=(1280, 720) if crops else None)
 
 
@@ -200,8 +200,29 @@ def corpus(tmp_path_factory):
     run("crop-unrelated", "crop", [_feat(_cut916(_video(7, 360, 640, 6)[i % 6]), strip=True) if 20 <= i < 24
                                    else vcut(i) for i in range(len(wide))])
 
+    # A still opening with faint noise, then motion: the 720p Artemis launch false red
+    # (2026-12-17). The first frame read is signed frame 20, but compression left its pHash
+    # nearest frame `near5`'s (both within threshold); placed there, the motion at frame 30
+    # read as a cut.
+    # (The camera settles by a pixel at frame 15, so the two halves hash a few bits apart.)
+    opening = ([_noise(still[0], i) for i in range(15)] + [_noise(np.roll(still[0], 1, axis=1), i) for i in range(15, 30)]
+               + big[30:])
+    m_open = _manifest(key, "example.com", "v-open", opening)
+    oph = [compute_phash(f) for f in opening]
+    near5 = 5
+    assert oph[near5] not in oph[15:30] and hamming(oph[near5], oph[20]) <= m_open.threshold
+    first_read = {**_feat(opening[20]), "phash": f"{oph[near5]:064x}", "phash_mask": "f" * 64}
+    # The same, read at frame 35 with the tag of segment 0 (a dctmark tag is read over several
+    # frames, so it can lag into the next segment): the media time wins over the stale segment.
+    opening2 = ([_noise(still[0], i) for i in range(30)] + [_noise(np.roll(still[0], 1, axis=1), i) for i in range(30, 45)]
+                + big[45:])
+    m_open2 = _manifest(key, "example.com", "v-open2", opening2)
+    oph2 = [compute_phash(f) for f in opening2]
+    assert oph2[5] not in oph2[30:45] and hamming(oph2[5], oph2[35]) <= m_open2.threshold
+    stale_read = {**_feat(opening2[35], seg(5, m_open2), True), "phash": f"{oph2[5]:064x}", "phash_mask": "f" * 64}
+
     manifests = {"big": m_big, "small": m_small, "v2": m_v2, "v4": m_v4, "still": m_still, "cut": m_cut,
-                 "crop": m_crop}
+                 "crop": m_crop, "open": m_open, "open2": m_open2}
 
     # Sampled playback (checkSampled, extension only), as on YouTube: capture starts a few
     # frames in, and one frame goes by unseen without a gap in the media times.
@@ -217,7 +238,38 @@ def corpus(tmp_path_factory):
         "held-then-cut": ("cut", [timed(i, i / 25, cut[i]) for i in range(9, len(cut))]),
         "held-then-cut-segtags": ("cut", [timed(i, i / 25, cut[i], tag=seg(i, m_cut), seg=True)
                                           for i in range(9, len(cut))]),
+        "still-opening-media-time": ("open", [{**first_read, "t": 20 / 25}]
+                                     + [timed(i, i / 25, opening[i]) for i in range(22, 75, 2)]),
+        "still-opening-stale-segtag": ("open2", [{**stale_read, "t": 35 / 25}]
+                                       + [timed(i, i / 25, opening2[i], tag=seg(i, m_open2), seg=True)
+                                          for i in range(37, 75, 2)]),
     }
+    # The player's frame times are up to a frame off what they show (YouTube, 2026-12-17), and
+    # the badge reads every 3rd frame or so. Genuine playback must pass; frames removed,
+    # repeated or reordered (with media times that run on as if nothing happened) must not.
+    jitter = [-0.8, 0.6, -0.3, 0.45, -0.6, 0.2, 0.55, -0.45]
+    plays = {
+        "jitter": [(i, (i + jitter[i % len(jitter)]) / 25) for i in range(0, N, 3)],
+        "jitter-dense": [(i, (i + jitter[i % len(jitter)]) / 25) for i in range(N)],
+        "removed-3": [(i, k / 25) for k, i in enumerate([*range(0, 30), *range(33, N)])],
+        "removed-3-sparse": [(i, k / 25) for k, i in enumerate([*range(0, 30), *range(33, N)])][::3],
+        "repeated-3": [(i, k / 25) for k, i in enumerate([*range(0, 30), 27, 28, 29, *range(30, N - 3)])],
+        "removed-one-at-a-time": [(i, k / 25) for k, i in enumerate([i for i in range(N) if i % 8 != 7])],
+        "shuffled": [(i, k / 25) for k, i in enumerate([*range(25, 50), *range(0, 25), *range(50, 75)])],
+    }
+    for name, seq in plays.items():
+        sampled[name] = ("big", [{**_feat(_noise(big[i], i)), "t": t} for i, t in seq])
+    # Signed at 60 fps, played as YouTube's 30 fps renditions are: each frame shown stands for
+    # two signed frames, so its time is up to 2 signed frames off. 3 frames removed still fail.
+    fast = [big[i * 7 % N] for i in range(N)]               # fast motion: 2 frames apart never match
+    m_big60 = _manifest(key, "example.com", "v-big60", fast, fps=60.0)
+    manifests["big60"] = m_big60
+    plays60 = {
+        "rendition-30fps": [(i, (i - 1.6 if i % 16 == 8 else i) / 60) for i in range(0, N, 4)],
+        "rendition-30fps-removed-3": [(i, k / 60) for k, i in enumerate([*range(0, 30), *range(33, N)])][::2],
+    }
+    for name, seq in plays60.items():
+        sampled[name] = ("big60", [{**_feat(_noise(fast[i], i)), "t": t} for i, t in seq])
 
     # select_manifest: samples from the first 40 frames; candidates that verify or don't.
     impostor = _manifest(other_key, "example.com", "v-big", unrelated * 4)       # same tag, other content
@@ -418,3 +470,27 @@ def test_js_reads_the_manifest_embedded_in_an_mp4(tmp_path):
     assert got[0]["manifest"] == m.to_dict() and got[1]["manifest"] == m.to_dict()
     assert got[2]["manifest"] is None and got[3]["manifest"] is None
     assert all(r["reads"] <= 6 for r in got)
+
+
+def test_js_sampled_seek_places_a_still_opening_by_media_time(corpus):
+    """The 720p Artemis launch false red: in a still opening the closest pHash was half a second
+    from the frame's media time; seek takes a match at the media time when there is one."""
+    *_, js = corpus
+    got = dict(zip(js["sampled_names"], js["sampled"]))
+    for name in ("still-opening-media-time", "still-opening-stale-segtag"):
+        assert got[name]["counts"] == {"ok": got[name]["counts"].get("ok")}, (name, got[name])
+
+
+def test_js_sampled_check_allows_a_frame_of_timing_and_no_more(corpus):
+    """Frame times a frame off pass; frames removed or repeated fail, even one at a time and
+    with media times that run on as if nothing happened (the slack is from the media time, not
+    the last match, so it doesn't add up)."""
+    *_, js = corpus
+    got = dict(zip(js["sampled_names"], js["sampled"]))
+    for name in ("jitter", "jitter-dense", "rendition-30fps"):
+        assert got[name]["counts"] == {"ok": got[name]["counts"].get("ok")}, (name, got[name])
+    for name in ("removed-3", "removed-3-sparse", "repeated-3", "rendition-30fps-removed-3"):
+        assert got[name]["counts"].get("discontinuity", 0) >= 1, (name, got[name])
+        assert not got[name]["intact"], name
+    assert got["removed-one-at-a-time"]["counts"].get("discontinuity", 0) >= 3, got["removed-one-at-a-time"]
+    assert got["shuffled"]["counts"].get("discontinuity", 0) >= 2, got["shuffled"]

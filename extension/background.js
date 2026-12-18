@@ -108,7 +108,7 @@ async function sessionFor(result, { screen = false, userStarted = false } = {}) 
   if (result.kind !== "frames") return { verdict: verdict(result), session: null };
   const { m, warning } = await freshMirror();
   const out = await checkFramesSession(result.frames, { mirror: m, fetchJson, embedded: result.embedded ?? null,
-    screen, media: result.media ?? null, verifier: core, frameLookup: userStarted });
+    screen, media: result.media ?? null, verifier: core, frameLookup: userStarted, tagReads: result.tagReads ?? [] });
   if (warning) out.verdict.lines.push(warning);
   return out;
 }
@@ -345,9 +345,11 @@ function tabSessions(tabId) {
 }
 
 const inFlight = new Set();
-/** The first frames the badge script read of a video. The service worker applies the 3-frame
- * tag gate again (check.checkFrames), so a page can't make it look anything else up. */
-async function checkPageFrames(tabId, frames, sessionId = null) {
+/** The first frames the badge script read of a video, and the tag reads that passed its gate
+ * while scanning (watch.VideoWatcher). The service worker applies the 3-read tag gate again
+ * (check.checkFrames) over both, so a page can't make it look up more than a tag it says it read
+ * 3 times, which its frames could say as well. */
+async function checkPageFrames(tabId, frames, sessionId = null, tagReads = []) {
   if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
     return verdict({ kind: "error", message: "The page sent frames the checker won't take." });
   }
@@ -356,7 +358,7 @@ async function checkPageFrames(tabId, frames, sessionId = null) {
   if (inFlight.has(key)) return verdict({ kind: "error", message: "A check is already running for this video." });
   inFlight.add(key);
   try {
-    const { verdict: v, session } = await sessionFor({ kind: "frames", frames });
+    const { verdict: v, session } = await sessionFor({ kind: "frames", frames, tagReads });
     if (id && session) {
       const own = tabSessions(tabId);
       own.set(id, session);
@@ -398,7 +400,7 @@ function handler(msg, sender) {
   const fromExtension = !fromPage && typeof sender.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
   if (fromPage) {
     if (msg.type === "wasm") return () => wasm();
-    if (msg.type === "check-frames") return () => checkPageFrames(sender.tab.id, msg.frames, msg.session);
+    if (msg.type === "check-frames") return () => checkPageFrames(sender.tab.id, msg.frames, msg.session, msg.tagReads);
     if (msg.type === "check-more") return () => checkPageMore(sender.tab.id, msg.frames, msg.session, msg.tag);
     if (msg.type === "warm") return () => warm();
     // The badge script saw a new source or lost its video: the old mark no longer applies.

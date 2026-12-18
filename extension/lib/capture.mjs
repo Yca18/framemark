@@ -284,6 +284,18 @@ export async function captureFrames(video, verifier, { seconds = 10, maxFrames =
   });
 }
 
+/** The most scan reads a page may send with its first frames (watch.VideoWatcher's `reads`). */
+export const MAX_TAG_READS = 32;
+
+/** A page's scan reads as dominantTag counts them, or [] if they aren't well formed: at most
+ * MAX_TAG_READS, each [videoTag (16 bits), frameNumber (24 bits)]. */
+export function tagReads(reads) {
+  const ok = (n, bits) => Number.isInteger(n) && n >= 0 && n < 2 ** bits;
+  if (!Array.isArray(reads) || reads.length > MAX_TAG_READS) return [];
+  if (!reads.every((r) => Array.isArray(r) && r.length === 2 && ok(r[0], 16) && ok(r[1], 24))) return [];
+  return reads.map(([v, n]) => [v, n]);
+}
+
 /** Where the capture stopped, for check.mediaEnds (docs/extension.md "Trims"). */
 export function mediaState(video) {
   return { duration: Number.isFinite(video.duration) ? video.duration : null, ended: video.ended === true };
@@ -291,12 +303,14 @@ export function mediaState(video) {
 
 /** The most common decoded video_tag, if read on at least `min` frames (CRC-valid each time).
  * Tags read on the whole frame (`full`, bars cropped) count too: a tag reads only on the
- * picture as signed. */
-export function dominantTag(frames, min = MIN_TAG_FRAMES) {
+ * picture as signed. So do `reads`, the badge watcher's scan reads before these frames
+ * ([videoTag, frameNumber] each, from tagReads). */
+export function dominantTag(frames, min = MIN_TAG_FRAMES, reads = []) {
   const counts = new Map();
   for (const f of frames) {
     for (const g of [f, f.full]) if (g?.tag) counts.set(g.tag[0], (counts.get(g.tag[0]) ?? 0) + 1);
   }
+  for (const [v] of reads) counts.set(v, (counts.get(v) ?? 0) + 1);
   let best = null, n = 0;
   for (const [tag, c] of counts) if (c > n) [best, n] = [tag, c];
   return n >= min ? best : null;
