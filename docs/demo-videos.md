@@ -3,7 +3,9 @@
 The [framemark YouTube channel](https://www.youtube.com/@framemark-io) has signed and
 deliberately tampered copies of the same public-domain clips, so you can see what the
 [Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) shows on each. Play one with the extension installed: a
-signed video should show a green badge, and a tampered one a red badge.
+signed video should show a green badge, and a tampered one a red badge. Use version 0.2.7 or
+later: earlier versions could show red on a signed video played at 720p or below, and gray on a
+dctmark center swap.
 
 All clips are from NASA's Artemis I launch from Kennedy Space Center, November 16, 2022
 (Artemis I Isolated Launch Views). NASA, public domain. NASA does not endorse framemark.
@@ -48,3 +50,8 @@ Every upload file was checked with the CLI against the production registry
 (`framemark verify FILE --registry https://registry.framemark.io`) before it went to YouTube.
 The signed copies verify as TRUSTED. The tampered copies fail, including after being
 re-encoded to 720p and 480p.
+
+Every video was then played on YouTube with the store's extension 0.2.7 (December 18, 2026).
+The signed videos showed green from the first check to the end, and the tampered ones showed
+red, "Changed since signing". The landscape videos were played at 1080p and 720p, and the
+Shorts at 720p.
