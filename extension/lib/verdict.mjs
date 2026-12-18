@@ -2,11 +2,11 @@
 // colors"), the same mapping as cli_registry.registry_verdict, in four colors:
 //
 //   green  "Signed by X · level"      trusted key, every checked frame matches
-//   amber  noted / partial / cropped / lookalike / foreign marks / retired_unanchored / tab capture /
-//          an edited or false "derived from" claim (a matching one is a neutral line)
+//   amber  noted / partial / cropped / an excerpt / lookalike / foreign marks / retired_unanchored /
+//          tab capture / an edited or false "derived from" claim (a matching one is a neutral line)
 //   grey   no signature found, protected video, nothing could be checked
-//   red    "Changed since signing" (frames that don't match, or a tag no signed video under it
-//          matches), or a key that is not trusted
+//   red    "Changed since signing" (frames that don't match or are out of order, or a tag no
+//          signed video under it matches), or a key that is not trusted
 //
 // Never "authentic" or "verified": a signature says who signed these pixels, not whether
 // what they show is true (tests/test_extension_check.py checks the wording).
@@ -28,6 +28,35 @@ export function similarCreators(cid, creatorIds) {
 
 function plural(n, one, many = one + "s") {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Seconds as m:ss, with tenths where they show (0:02.4) if `tenths`. */
+export function clock(s, tenths = false) {
+  const t = Math.round(Math.max(0, s) * (tenths ? 10 : 1)) / (tenths ? 10 : 1);
+  const m = Math.floor(t / 60), sec = t - 60 * m;
+  const whole = Math.floor(sec), tenth = Math.round((sec - whole) * 10);
+  return `${m}:${String(whole).padStart(2, "0")}${tenth ? `.${tenth}` : ""}`;
+}
+
+/** The excerpt line (docs/extension.md "Excerpts"): which part of the signed video this copy
+ * is, and what isn't in it. */
+function excerptLines(check, m, cid) {
+  const fps = m.fps, total = m.totalFrames;
+  // Tenths only for a short video: the range is known to about 0.1 s.
+  const t = (s) => clock(s, total / fps < 10);
+  const lines = [];
+  if (check.trimStart > 0 || check.trimEnd > 0) {
+    const from = check.trimStart / fps, to = (total - check.trimEnd) / fps;
+    const missing = [check.trimStart > 0 ? `the first ${t(from)}` : null,
+      check.trimEnd > 0 ? `the last ${t(check.trimEnd / fps)}` : null].filter(Boolean).join(" and ");
+    lines.push(`Excerpt: this copy is ${t(from)}–${t(to)} of a ${t(total / fps)} video ${cid} signed. `
+      + `${missing[0].toUpperCase()}${missing.slice(1)} ${check.trimStart > 0 && check.trimEnd > 0 ? "are" : "is"} not in it.`);
+  }
+  if (check.extra > 0) {
+    lines.push(`${t(check.extra / fps)} of this copy is not part of what ${cid} signed, `
+      + "and wasn't checked.");
+  }
+  return lines;
 }
 
 /**
@@ -89,19 +118,13 @@ function verdictOf(v) {
   let who = ident.verified_name || ident.display || cid;
   if (ASSURANCE_LABELS[ident.level]) who = `${who} · ${ASSURANCE_LABELS[ident.level]}`;
 
-  // Frames first: a changed or trimmed video is red whoever signed it.
-  const trimmed = check && (check.trimStart > 0 || check.trimEnd > 0);
-  if (check && (check.bad > 0 || trimmed)) {
-    const out = [];
-    if (check.bad > 0) {
-      const what = Object.entries(check.counts).filter(([k]) => k !== "ok" && k !== "partial" && k !== "cropped")
-        .map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ");
-      out.push(`${plural(check.bad, "frame")} of ${check.checked} checked don't match what ${cid} signed (${what}).`);
-    }
-    const secs = (frames) => `${Number((frames / m.fps).toFixed(1))} s`;
-    if (check.trimStart > 0) out.push(`This copy starts ${secs(check.trimStart)} into what was signed: its opening is missing.`);
-    if (check.trimEnd > 0) out.push(`This copy ends ${secs(check.trimEnd)} before what was signed: its ending is missing.`);
-    return { level: "red", title: "Changed since signing", lines: out };
+  // Frames first: a changed video is red whoever signed it. An excerpt (part of the signed
+  // video, in order) is amber, below: what it shows was signed, but not all that was.
+  if (check && check.bad > 0) {
+    const what = Object.entries(check.counts).filter(([k]) => k !== "ok" && k !== "partial" && k !== "cropped")
+      .map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ");
+    return { level: "red", title: "Changed since signing",
+      lines: [`${plural(check.bad, "frame")} of ${check.checked} checked don't match what ${cid} signed (${what}).`] };
   }
 
   if (status === null || status === undefined) {
@@ -149,6 +172,14 @@ function verdictOf(v) {
     const n = check.croppedFrames;
     lines.push(`${plural(n, "frame")} ${n === 1 ? "is" : "are"} a vertical or square cut of what ${cid} signed: `
       + "only the part shown was checked.");
+  }
+  const excerpt = check ? excerptLines(check, m, cid) : [];
+  if (excerpt.length) {
+    // Outranks "partly matches" and "cropped" in the title: missing context is what a viewer
+    // most needs told (docs/extension.md "Excerpts").
+    level = "amber";
+    title = `${check.trimStart > 0 || check.trimEnd > 0 ? "Excerpt" : "Partly signed"} · signed by ${who}`;
+    lines.push(...excerpt);
   }
   if (check && check.foreignMarks) {
     level = "amber";

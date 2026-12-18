@@ -5,7 +5,7 @@
 
 import * as C from "./lib/constants.mjs";
 import { b64 } from "./lib/crypto.mjs";
-import { checkFramesSession, continueSession } from "./lib/check.mjs";
+import { checkFramesSession, continueSession, mediaOf } from "./lib/check.mjs";
 import { fetchPaged, lookupChars } from "./lib/buckets.mjs";
 import { markTab } from "./lib/toolbar.mjs";
 import { loadVerifier } from "./lib/verifier.mjs";
@@ -108,7 +108,7 @@ async function sessionFor(result, { screen = false, userStarted = false } = {}) 
   if (result.kind !== "frames") return { verdict: verdict(result), session: null };
   const { m, warning } = await freshMirror();
   const out = await checkFramesSession(result.frames, { mirror: m, fetchJson, embedded: result.embedded ?? null,
-    screen, media: result.media ?? null, verifier: core, frameLookup: userStarted, tagReads: result.tagReads ?? [] });
+    screen, media: mediaOf(result.media), verifier: core, frameLookup: userStarted, tagReads: result.tagReads ?? [] });
   if (warning) out.verdict.lines.push(warning);
   return out;
 }
@@ -349,7 +349,7 @@ const inFlight = new Set();
  * while scanning (watch.VideoWatcher). The service worker applies the 3-read tag gate again
  * (check.checkFrames) over both, so a page can't make it look up more than a tag it says it read
  * 3 times, which its frames could say as well. */
-async function checkPageFrames(tabId, frames, sessionId = null, tagReads = []) {
+async function checkPageFrames(tabId, frames, sessionId = null, tagReads = [], media = null) {
   if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
     return verdict({ kind: "error", message: "The page sent frames the checker won't take." });
   }
@@ -358,7 +358,7 @@ async function checkPageFrames(tabId, frames, sessionId = null, tagReads = []) {
   if (inFlight.has(key)) return verdict({ kind: "error", message: "A check is already running for this video." });
   inFlight.add(key);
   try {
-    const { verdict: v, session } = await sessionFor({ kind: "frames", frames, tagReads });
+    const { verdict: v, session } = await sessionFor({ kind: "frames", frames, tagReads, media });
     if (id && session) {
       const own = tabSessions(tabId);
       own.set(id, session);
@@ -372,7 +372,7 @@ async function checkPageFrames(tabId, frames, sessionId = null, tagReads = []) {
 
 /** A later stretch of a watched video: checked against its session. ``{ restart: true }`` if
  * the session is gone (the page then sends a fresh first stretch). */
-async function checkPageMore(tabId, frames, sessionId, tag) {
+async function checkPageMore(tabId, frames, sessionId, tag, media = null) {
   if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
     return verdict({ kind: "error", message: "The page sent frames the checker won't take." });
   }
@@ -383,7 +383,7 @@ async function checkPageMore(tabId, frames, sessionId, tag) {
   if (inFlight.has(key)) return { busy: true };
   inFlight.add(key);
   try {
-    const v = await continueSession(session, frames, { verifier: core });
+    const v = await continueSession(session, frames, { verifier: core, media: mediaOf(media) });
     return v ? await marked(tabId, v) : { busy: true };
   } finally {
     inFlight.delete(key);
@@ -400,8 +400,13 @@ function handler(msg, sender) {
   const fromExtension = !fromPage && typeof sender.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
   if (fromPage) {
     if (msg.type === "wasm") return () => wasm();
-    if (msg.type === "check-frames") return () => checkPageFrames(sender.tab.id, msg.frames, msg.session, msg.tagReads);
-    if (msg.type === "check-more") return () => checkPageMore(sender.tab.id, msg.frames, msg.session, msg.tag);
+    // media: the <video>'s { duration, ended }, for where in the signed video the copy is
+    // (docs/extension.md "Excerpts"). A page could understate its duration and show an excerpt
+    // on a whole copy, never green on an edited one.
+    if (msg.type === "check-frames") {
+      return () => checkPageFrames(sender.tab.id, msg.frames, msg.session, msg.tagReads, msg.media);
+    }
+    if (msg.type === "check-more") return () => checkPageMore(sender.tab.id, msg.frames, msg.session, msg.tag, msg.media);
     if (msg.type === "warm") return () => warm();
     // The badge script saw a new source or lost its video: the old mark no longer applies.
     // A page can only clear its own tab's mark, which hides a verdict but can't fake one.

@@ -907,7 +907,7 @@ function tagReads(reads) {
   return reads.map(([v, n]) => [v, n]);
 }
 
-/** Where the capture stopped, for check.mediaEnds (docs/extension.md "Trims"). */
+/** Where the capture stopped, for check.mediaEnds (docs/extension.md "Excerpts"). */
 function mediaState(video) {
   return { duration: Number.isFinite(video.duration) ? video.duration : null, ended: video.ended === true };
 }
@@ -1373,7 +1373,7 @@ function watchVideo(video, verifier) {
       busy = true;
       const batch = waiting.splice(0, MAX_FRAMES);
       try {
-        const v = await send({ type: "check-more", session, tag, frames: batch });
+        const v = await send({ type: "check-more", session, tag, frames: batch, media: mediaState(video) });
         if (v?.restart) {
           sessionLive = false;
           waiting = [];
@@ -1414,7 +1414,7 @@ function watchVideo(video, verifier) {
       onReady: async (frames, _tag, tagReads) => {
         let v;
         try {
-          v = await send({ type: "check-frames", frames, session, tagReads });
+          v = await send({ type: "check-frames", frames, session, tagReads, media: mediaState(video) });
         } catch {
           return;
         }

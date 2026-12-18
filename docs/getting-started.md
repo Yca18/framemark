@@ -271,7 +271,8 @@ the final cut.
 |---|---|
 | Platform re-encodes it and strips the metadata | Usually still checks. The tag in the picture finds the published manifest. In our test a CRF 28 re-encode with metadata removed passed. |
 | Downscaled hard (to 360p at CRF 30) | May fail on a frame or two. In our test one frame in 600 failed, so the result was red. |
-| Trimmed, cut or reordered | Fails, by design. A trimmed copy reports "Reached end: NO — trimmed?". |
+| Trimmed (opening or ending cut off) | `verify` fails, reporting "Reached end: NO — trimmed?". The extension shows amber "Excerpt" and names the part of the signed video the copy is. |
+| Cut in the middle or reordered | Fails, by design. |
 | Cropped to 9:16 or square around the center (a landscape source of 720p or more) | Amber "cropped": the part shown matches, what was cut away wasn't checked. With no tag left, `verify` and the extension's popup check find the manifest from the frames. |
 | Cropped elsewhere, filtered, overlaid with captions | Fails, or amber where only the edges changed. |
 | Screen-recorded or re-filmed | Fails. |
@@ -346,7 +347,8 @@ exit code.
 | **Amber** | ! Signed by X | lookalike or foreign | The name looks like another creator's, or the frames also carry another framemark signature (someone re-signed a copy). |
 | **Amber** | ~ Signed by X, cropped | `CROPPED` (3) | A vertical or square crop of X's signed video: the part shown matches, what was cut away wasn't checked. |
 | **Amber** | ! Partly unverified | warnings | Some frames couldn't be read. |
-| **Red** | ✗ Changed since signing / not from creator | `FAIL` or `UNTRUSTED` (1) | Frames changed, missing or reordered; trimmed; or the key is revoked or not the creator's. |
+| **Amber** | ~ Excerpt, signed by X | `FAIL` (1), "Reached end: NO — trimmed?" | Part of X's signed video, its opening or ending cut off: what's shown matches, and the player names the part that's missing. |
+| **Red** | ✗ Changed since signing / not from creator | `FAIL` or `UNTRUSTED` (1) | Frames changed, missing or reordered; or the key is revoked or not the creator's. `verify` also fails a trimmed file. |
 | **Gray** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
 
 "First signed by X on <date>" in amber means the same footage was anchored earlier by

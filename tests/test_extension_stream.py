@@ -243,6 +243,10 @@ def corpus(tmp_path_factory):
         "still-opening-stale-segtag": ("open2", [{**stale_read, "t": 35 / 25}]
                                        + [timed(i, i / 25, opening2[i], tag=seg(i, m_open2), seg=True)
                                           for i in range(37, 75, 2)]),
+        # The first 8 frames cut off, played from media time 0: the still opening places the
+        # stream by media time, 8 frames early, and every still frame still matches. The shift
+        # at frame 15 then moves it, which every frame before fits as well: not a cut.
+        "still-opening-front-cut": ("open", [timed(i, (i - 8) / 25, opening[i]) for i in range(8, 75, 2)]),
     }
     # The player's frame times are up to a frame off what they show (YouTube, 2026-12-17), and
     # the badge reads every 3rd frame or so. Genuine playback must pass; frames removed,
@@ -482,6 +486,18 @@ def test_js_sampled_seek_places_a_still_opening_by_media_time(corpus):
     got = dict(zip(js["sampled_names"], js["sampled"]))
     for name in ("still-opening-media-time", "still-opening-stale-segtag"):
         assert got[name]["counts"] == {"ok": got[name]["counts"].get("ok")}, (name, got[name])
+
+
+def test_js_sampled_check_moves_a_still_placement_without_counting_a_cut(corpus):
+    """A copy with its opening cut off, in a still shot (the Artemis launch pad): no media time
+    to place it by, so it was placed among frames that look the same, and the first frame that
+    told them apart read as a cut: red on an excerpt (0.2.8's local test). Every frame since the
+    placement fits the new one too, so it moves the placement. A cut after motion still counts
+    (the shuffled and removed-frame cases below)."""
+    *_, js = corpus
+    got = dict(zip(js["sampled_names"], js["sampled"]))
+    r = got["still-opening-front-cut"]
+    assert r["counts"] == {"ok": r["counts"].get("ok")}, r
 
 
 def test_js_sampled_check_keeps_a_placement_further_off_than_the_slack(corpus):
