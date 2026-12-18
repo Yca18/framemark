@@ -13,7 +13,7 @@
 // local log mirror.
 
 import * as C from "./constants.mjs";
-import { MIN_TAG_FRAMES, revive, dominantTag } from "./capture.mjs";
+import { MIN_TAG_FRAMES, revive, dominantTag, tagReads as wellFormedReads } from "./capture.mjs";
 import { SegmentManifest } from "./manifest.mjs";
 import { delegationFor } from "./registry.mjs";
 import { BarSettler, chooseManifest, SampledCheck } from "./stream.mjs";
@@ -118,9 +118,10 @@ export async function checkFrames(rawFrames, opts) {
 /** checkFrames, plus the session a video's later frames are checked against (continueSession,
  * docs/design-20-continuous-badges.md D3): the chosen manifest, its key status and identity,
  * and the frame checker's place in the signed video. ``session`` is null unless a manifest was
- * chosen. */
+ * chosen. ``tagReads``: the badge watcher's scan reads before these frames, counted toward the
+ * MIN_TAG_FRAMES gate with the frames' own (capture.tagReads drops a malformed list). */
 export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedded = null, now = Date.now(), screen = false,
-  media = null, verifier = null, frameLookup = false }) {
+  media = null, verifier = null, frameLookup = false, tagReads = [] }) {
   const none = (v) => ({ verdict: v, session: null });
   if (!rawFrames.length) return none(verdict({ kind: "unreadable" }));
   const core = verifier && rawFrames.some((f) => f && f.strip) ? await verifier() : null;
@@ -140,7 +141,7 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
     }
   }
   if (!candidates.length) {
-    tag = dominantTag(rawFrames, MIN_TAG_FRAMES);
+    tag = dominantTag(rawFrames, MIN_TAG_FRAMES, wellFormedReads(tagReads));
     if (tag === null && frameLookup) {
       candidates = await lookupByFrames(frames, fetchJson, chars);
       if (!candidates.length) return none(verdict({ kind: "no_signature" }));

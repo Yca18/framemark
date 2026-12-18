@@ -895,6 +895,18 @@ async function captureFrames(video, verifier, { seconds = 10, maxFrames = 600, t
   });
 }
 
+/** The most scan reads a page may send with its first frames (watch.VideoWatcher's `reads`). */
+const MAX_TAG_READS = 32;
+
+/** A page's scan reads as dominantTag counts them, or [] if they aren't well formed: at most
+ * MAX_TAG_READS, each [videoTag (16 bits), frameNumber (24 bits)]. */
+function tagReads(reads) {
+  const ok = (n, bits) => Number.isInteger(n) && n >= 0 && n < 2 ** bits;
+  if (!Array.isArray(reads) || reads.length > MAX_TAG_READS) return [];
+  if (!reads.every((r) => Array.isArray(r) && r.length === 2 && ok(r[0], 16) && ok(r[1], 24))) return [];
+  return reads.map(([v, n]) => [v, n]);
+}
+
 /** Where the capture stopped, for check.mediaEnds (docs/extension.md "Trims"). */
 function mediaState(video) {
   return { duration: Number.isFinite(video.duration) ? video.duration : null, ended: video.ended === true };
@@ -902,12 +914,14 @@ function mediaState(video) {
 
 /** The most common decoded video_tag, if read on at least `min` frames (CRC-valid each time).
  * Tags read on the whole frame (`full`, bars cropped) count too: a tag reads only on the
- * picture as signed. */
-function dominantTag(frames, min = MIN_TAG_FRAMES) {
+ * picture as signed. So do `reads`, the badge watcher's scan reads before these frames
+ * ([videoTag, frameNumber] each, from tagReads). */
+function dominantTag(frames, min = MIN_TAG_FRAMES, reads = []) {
   const counts = new Map();
   for (const f of frames) {
     for (const g of [f, f.full]) if (g?.tag) counts.set(g.tag[0], (counts.get(g.tag[0]) ?? 0) + 1);
   }
+  for (const [v] of reads) counts.set(v, (counts.get(v) ?? 0) + 1);
   let best = null, n = 0;
   for (const [tag, c] of counts) if (c > n) [best, n] = [tag, c];
   return n >= min ? best : null;
@@ -923,7 +937,10 @@ function dominantTag(frames, min = MIN_TAG_FRAMES) {
 //              SCAN_GIVE_UP_S only RESCAN_FOR_S windows every RESCAN_EVERY_S (idle between).
 //   first      a tag was read on MIN_TAG_FRAMES frames (the privacy gate: the service worker
 //              applies it again): onChecking(tag), then features at COLLECT_FPS for
-//              FIRST_SECONDS, then onReady(frames, tag) for the first verdict.
+//              FIRST_SECONDS, then onReady(frames, tag, reads) for the first verdict. `reads`
+//              are the scan reads that passed the gate: an edit can blank the tag right after
+//              it (a swapped middle did, for seconds), and the worker counts them with the
+//              frames' own.
 //   following  features at the following rate (followRate: MIN_FOLLOW_FPS to FOLLOW_FPS, by
 //              measured cost; frames read at most 480p tall), handed over every
 //              FOLLOW_SECONDS with onMore(frames), for as long as the video plays (D3).
@@ -964,7 +981,8 @@ class VideoWatcher {
    * softTag(image) -> { videoTag, frameNumber } | null: a CRC-valid tag read from the frame.
    * features(image, t) -> capture.frameFeatures JSON.
    * onChecking(videoTag): the gate passed; a check is coming (the "checking" badge).
-   * onReady(frames, videoTag): the frames for the first verdict.
+   * onReady(frames, videoTag, reads): the frames for the first verdict, and the gated tag's reads
+ *   while scanning ([videoTag, frameNumber] each), which the gate counted.
    * onMore(frames): a later stretch of frames, for the session the first verdict started.
    * onUnsigned(): UNSIGNED_AFTER_S of scanning read no tag; once per source (a tag read later,
    *   in a rescan window, still calls onChecking).
@@ -989,6 +1007,7 @@ class VideoWatcher {
     this.lastSeen = null;
     this.lastRead = null;
     this.counts = new Map();
+    this.reads = [];            // [videoTag, frameNumber] read while scanning
     this.tag = null;
     this.frames = [];
     this.saidUnsigned = false;
@@ -1028,6 +1047,7 @@ class VideoWatcher {
       this.windowEnd = this.nextWindow + this.rescanForS;
       this.nextWindow += this.rescanEveryS;
       this.counts = new Map();
+      this.reads = [];
       this.lastRead = null;
     }
     const fps = { scanning: this.scanFps, first: this.collectFps, following: this.followFps }[this.state];
@@ -1055,9 +1075,11 @@ class VideoWatcher {
       }
       const n = (this.counts.get(tag.videoTag) ?? 0) + 1;
       this.counts.set(tag.videoTag, n);
+      this.reads.push([tag.videoTag, tag.frameNumber]);
       if (n >= this.minTagFrames) {
         this.state = "first";
         this.tag = tag.videoTag;
+        this.reads = this.reads.filter(([v]) => v === this.tag);
         this.lastRead = null;                 // collect from the next frame on
         this.onChecking(this.tag);
       }
@@ -1077,7 +1099,7 @@ class VideoWatcher {
     const frames = this.frames;
     this.frames = [];
     this.state = "following";
-    this.onReady(frames, this.tag);
+    this.onReady(frames, this.tag, this.reads);
   }
 
   #more() {
@@ -1389,10 +1411,10 @@ function watchVideo(video, verifier) {
         badge.show(checkingView());
         shown = false;                  // nothing on the toolbar until there's a verdict
       },
-      onReady: async (frames) => {
+      onReady: async (frames, _tag, tagReads) => {
         let v;
         try {
-          v = await send({ type: "check-frames", frames, session });
+          v = await send({ type: "check-frames", frames, session, tagReads });
         } catch {
           return;
         }

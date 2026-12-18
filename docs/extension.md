@@ -149,6 +149,10 @@ frame index allows only for a check the user starts; the link check still does i
    and crops and zooms (even 3 %) lose the dctmark tag, so no lookup happens at all. What
    turns red is something opaque over the middle of the picture, which is a change to what was
    signed. The verdict carries `final: true`: there is no session to keep checking against.
+   The 3 reads may include the badge's scan reads, made before the frames it sends: a swapped
+   middle (youtu.be/1JoCK6qD5pE) blanks the dctmark tag for seconds at a time, so on YouTube
+   it read on the 3 scan frames of the first half second and then on 0 to 2 of the 12 frames
+   checked, which left the verdict gray.
 4. No tag on 3 frames, and the user started the check (the popup: tab, URL or screen): the
    worker asks the registry's frame index (`frameindex.mjs`, docs/trust-registry.md §4.15
    phase 2) for the buckets of 10 frames, fetches the few manifests it ranks best, and goes on
@@ -295,7 +299,10 @@ one click, or YouTube, TikTok and Instagram one at a time.
   1. **Scan:** read only the tag (bars, the edgestrip strip, else dctmark soft bits and `TagAccumulator`), 4 frames per
      second of media time, for 20 s; after that, 4 s every minute.
   2. **Gate:** nothing leaves the page until one CRC-valid `video_tag` has been read on 3
-     frames. The service worker applies the same gate again on what it's sent (`checkFrames`).
+     frames. The service worker applies the same gate again on what it's sent (`checkFrames`):
+     the first frames' own tags and the scan reads that passed the gate (`tagReads`, at most 32,
+     only of the gated tag). A page could claim either equally, so this adds nothing it could
+     fake; it keeps an edit that blanks the tag right after the gate from reading as unsigned.
      The badge shows "checking…".
   3. **First verdict:** pHash and tiles too, 8 frames a second for 1.5 s. The service worker
      runs the same check as the popup (log mirror, manifest bucket for the tag), returns the
@@ -434,7 +441,9 @@ code lives, against a pinned copy of this directory.
 - `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
   swapped middle, a tag burned into another video) is red and names no one, amber in tab
   capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly
-  matches" when the capture joins after frame 0, and a shuffle with a logo stays red; honest copies, an empty or
+  matches" when the capture joins after frame 0, and a shuffle with a logo stays red; tags read
+  only while scanning count toward the 3-read gate (red for a swapped middle, green for an
+  honest copy), and malformed or too many reads don't; honest copies, an empty or
   unreachable registry and an invalid manifest keep their verdicts; crops and zooms lose the tag.
 - `test_extension_frameindex.py`: the frame index client's query, row parsing and ranking
   against `framemark.frame_index`.
@@ -444,7 +453,8 @@ code lives, against a pinned copy of this directory.
 - `test_extension_package.py`: the store zip holds what runs and nothing else, and is
   reproducible.
 - `test_extension_derived.py`: derived-work notices against `framemark.derived`.
-- `test_extension_watch.py`: the badge watcher's privacy gate and CPU budget, the badge text and
+- `test_extension_watch.py`: the badge watcher's privacy gate (and the reads it hands on with
+  the first frames) and CPU budget, the badge text and
   element, site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
 
 After editing the modules `watch.js` is built from, run `python extension/tools/bundle.py`;

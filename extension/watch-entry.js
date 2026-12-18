@@ -157,10 +157,10 @@ function watchVideo(video, verifier) {
         badge.show(checkingView());
         shown = false;                  // nothing on the toolbar until there's a verdict
       },
-      onReady: async (frames) => {
+      onReady: async (frames, _tag, tagReads) => {
         let v;
         try {
-          v = await send({ type: "check-frames", frames, session });
+          v = await send({ type: "check-frames", frames, session, tagReads });
         } catch {
           return;
         }

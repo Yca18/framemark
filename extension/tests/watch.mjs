@@ -19,7 +19,7 @@ for (const [name, c] of Object.entries(cases.watch)) {
   const w = new VideoWatcher({
     softTag: (image) => { log.scanned.push(image.t); return image.tag === null ? null : { videoTag: image.tag, frameNumber: 0 }; },
     features: (image, t) => { log.featured.push(t); return { t, tag: image.tag === null ? null : [image.tag, 0] }; },
-    onReady: (frames, tag) => log.ready.push({ at: frames.at(-1).t, n: frames.length, tag }),
+    onReady: (frames, tag, reads) => log.ready.push({ at: frames.at(-1).t, n: frames.length, tag, reads }),
     onChecking: (tag) => log.checking.push({ at: log.scanned.at(-1), tag }),
     onMore: (frames) => log.more.push({ from: frames[0].t, at: frames.at(-1).t, n: frames.length }),
     onUnsigned: () => log.unsigned.push(log.scanned.at(-1)),
