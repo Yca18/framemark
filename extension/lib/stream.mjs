@@ -669,12 +669,14 @@ export class SampledCheck {
     return this;
   }
 
-  /** Signed index minus media-time index. A placement within RESYNC_FRAMES of the media time is
+  /** Signed index minus media-time index. A placement within the slack of the media time is
    * taken as the media time itself (a copy that plays from the start, as on YouTube): the
    * player's frame times are off by up to a frame, and an offset learned from one of them would
-   * add that error to every frame after. */
+   * add that error to every frame after. Not within RESYNC_FRAMES: at 25 or 30 fps that is
+   * more than the slack, and a copy 2 frames off (its first 2 frames gone) failed every frame,
+   * a counted jump snapping back to the same wrong place each time. */
   _offset(idx, at) {
-    return Math.abs(idx - at) <= C.RESYNC_FRAMES ? 0 : idx - at;
+    return Math.abs(idx - at) <= this.sv.slack ? 0 : idx - at;
   }
 
   /** Media seconds from the first frame checked to the last. */

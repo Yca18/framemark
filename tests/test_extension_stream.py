@@ -256,6 +256,9 @@ def corpus(tmp_path_factory):
         "repeated-3": [(i, k / 25) for k, i in enumerate([*range(0, 30), 27, 28, 29, *range(30, N - 3)])],
         "removed-one-at-a-time": [(i, k / 25) for k, i in enumerate([i for i in range(N) if i % 8 != 7])],
         "shuffled": [(i, k / 25) for k, i in enumerate([*range(25, 50), *range(0, 25), *range(50, 75)])],
+        # The first 2 frames gone, the rest played from media time 0: 2 frames off the whole way.
+        "first-2-gone": [(i, k / 25) for k, i in enumerate(range(2, N))],
+        "first-2-gone-sparse": [(i, k / 25) for k, i in enumerate(range(2, N))][::3],
     }
     for name, seq in plays.items():
         sampled[name] = ("big", [{**_feat(_noise(big[i], i)), "t": t} for i, t in seq])
@@ -478,6 +481,17 @@ def test_js_sampled_seek_places_a_still_opening_by_media_time(corpus):
     *_, js = corpus
     got = dict(zip(js["sampled_names"], js["sampled"]))
     for name in ("still-opening-media-time", "still-opening-stale-segtag"):
+        assert got[name]["counts"] == {"ok": got[name]["counts"].get("ok")}, (name, got[name])
+
+
+def test_js_sampled_check_keeps_a_placement_further_off_than_the_slack(corpus):
+    """A copy that lost its first 2 frames is placed 2 frames off its media time, which is within
+    RESYNC_FRAMES but more than the 1-frame slack at 25 fps. Taking that placement as the media
+    time put every frame after it 2 frames off: all red (the platform's trims test, "within
+    slack"). Only a placement within the slack is the player's timing."""
+    *_, js = corpus
+    got = dict(zip(js["sampled_names"], js["sampled"]))
+    for name in ("first-2-gone", "first-2-gone-sparse"):
         assert got[name]["counts"] == {"ok": got[name]["counts"].get("ok")}, (name, got[name])
 
 

@@ -189,7 +189,9 @@ tiles also pass where the frame has them, else the best pHash match in the tagge
 anywhere (nearest the media time on ties). In a near-still opening many frames match and the closest hash is noise: before 0.2.6
 a 720p copy of a signed launch was placed half a second early, and when the motion started the
 correction read as a cut (red). Chaining each frame from the last match also let rounding drift
-a frame at a time until a fast shot read as a jump. If no pHash matches (a logo or a caption
+a frame at a time until a fast shot read as a jump. A placement within the slack of the media
+time is taken as the media time itself; one further off keeps its offset (0.2.7: a 25 fps copy
+that lost its first 2 frames was red on every frame). If no pHash matches (a logo or a caption
 over the picture), the stream stays unplaced, and the next frame whose tiles match a signed
 frame places it: in the tagged segment, else within 2 s of the frame's media time. That frame
 is a placement, not an out-of-order frame. Before 0.2.5 an unplaced stream expected frame 0, so
