@@ -118,6 +118,25 @@ def test_signed_video_says_checking_then_gives_a_first_verdict_then_keeps_checki
         assert more[0]["from"] > ready["at"] and more[-1]["at"] > 27, name
 
 
+def test_the_first_verdict_carries_the_reads_that_passed_the_gate():
+    """A swapped middle (youtu.be/1JoCK6qD5pE) blanks the dctmark tag for seconds at a time: on
+    YouTube it read on the 3 scan frames of the first half second, then on 0 to 2 of the 12
+    frames collected next, and the service worker, counting only those, said gray. The reads
+    that passed the gate go with the first stretch, so the worker can count them too. Only
+    reads of the gated tag, and a restart (the worker lost the session) sends them again."""
+    fade = lambda t: TAG if t < 0.8 else None                    # noqa: E731
+    other_first = lambda t: 0x9999 if t < 0.3 else TAG if t < 1.5 else None   # noqa: E731
+    got = _run({"fade": {"frames": _frames(5, tag=fade)},
+                "other": {"frames": _frames(6, tag=other_first)},
+                "restart": {"frames": _frames(3, tag=fade) + [{"restart": True}] + _frames(3, start=3)}})
+    [ready] = got["fade"]["ready"]
+    assert ready["reads"] == [[TAG, 0]] * MIN_TAG_FRAMES
+    [ready] = got["other"]["ready"]
+    assert ready["reads"] == [[TAG, 0]] * MIN_TAG_FRAMES                  # not the other tag's read
+    first, again = got["restart"]["ready"]
+    assert first["reads"] == again["reads"] == [[TAG, 0]] * MIN_TAG_FRAMES
+
+
 def test_seeking_back_or_a_new_source_starts_over():
     frames = _frames(0.3, tag=TAG)                              # read at 0, 0.25 ...
     frames += _frames(0.4, tag=TAG, start=0.1)                  # then back to 0.1: two more

@@ -86,6 +86,15 @@ def _captured(seq, vt, *, step=3, count=40, tags=True, edit=None, start=0):
     return out
 
 
+def _untagged(frames):
+    return [{**f, "tag": None} for f in frames]
+
+
+def _tagged_first(frames, n):
+    """The tag read on only the first `n` frames."""
+    return [{**f, "tag": f["tag"] if k < n else None} for k, f in enumerate(frames)]
+
+
 @pytest.fixture(scope="module")
 def clips():
     key = CreatorKey.generate()
@@ -142,6 +151,22 @@ def got(clips, tmp_path_factory):
          "unreachable": True},
         {"name": "only an invalid manifest", "frames": _captured(play, vt, edit=swapped),
          "lists": {path: [broken.to_dict()]}},
+        # The tag read while scanning, before these frames (the page sends those reads along):
+        # a swapped middle can blank it for seconds (youtu.be/1JoCK6qD5pE).
+        {"name": "middle swapped, tag read only while scanning", "lists": listed,
+         "frames": _untagged(_captured(play, vt, edit=swapped)), "tag_reads": [[vt, 0]] * 3},
+        {"name": "middle swapped, one read while scanning, two here", "lists": listed,
+         "frames": _tagged_first(_captured(play, vt, edit=swapped), 2), "tag_reads": [[vt, 0]]},
+        {"name": "re-encode, tag read only while scanning", "lists": listed,
+         "frames": _untagged(_captured(play, vt)), "tag_reads": [[vt, 0]] * 3},
+        {"name": "two reads while scanning, none here", "lists": listed,
+         "frames": _untagged(_captured(play, vt, edit=swapped)), "tag_reads": [[vt, 0]] * 2},
+        {"name": "malformed reads are dropped", "lists": listed,
+         "frames": _untagged(_captured(play, vt, edit=swapped)), "tag_reads": [[vt, 0], [vt, 0], [vt, -1]]},
+        {"name": "too many reads are dropped", "lists": listed,
+         "frames": _untagged(_captured(play, vt, edit=swapped)), "tag_reads": [[vt, 0]] * 33},
+        {"name": "another tag's reads don't add up", "lists": listed,
+         "frames": _tagged_first(_captured(play, vt, edit=swapped), 2), "tag_reads": [[vt ^ 1, 0]] * 2},
         {"name": "tag on two frames", "lists": listed,
          "frames": [{**f, "tag": f["tag"] if k < 2 else None} for k, f in enumerate(_captured(play, vt, edit=swapped))]},
     ]
@@ -187,7 +212,9 @@ def test_a_shuffled_video_picks_its_manifest_as_the_cli_does(clips, got):
     assert v["session"]
 
 
-@pytest.mark.parametrize("name", ["middle swapped", "unrelated, tag burned in"])
+@pytest.mark.parametrize("name", ["middle swapped", "unrelated, tag burned in",
+                                  "middle swapped, tag read only while scanning",
+                                  "middle swapped, one read while scanning, two here"])
 def test_a_tag_with_no_matching_manifest_is_red_and_names_no_one(got, name):
     v = got[name]
     assert (v["level"], v["title"]) == ("red", "Changed since signing"), v
@@ -203,12 +230,20 @@ def test_tab_capture_makes_it_amber(got):
     assert any("tab capture" in x for x in v["lines"]), v
 
 
+def test_reads_made_while_scanning_count_for_an_honest_copy_too(got):
+    """The tag fading after the gate doesn't turn an honest copy gray."""
+    v = got["re-encode, tag read only while scanning"]
+    assert (v["level"], v["title"]) == ("green", f"Signed by {CID}"), v
+
+
 @pytest.mark.parametrize("name", ["registry has none", "registry unreachable", "only an invalid manifest",
-                                  "tag on two frames"])
+                                  "tag on two frames", "two reads while scanning, none here",
+                                  "another tag's reads don't add up", "malformed reads are dropped",
+                                  "too many reads are dropped"])
 def test_nothing_to_compare_against_stays_gray(got, name):
     v = got[name]
     assert (v["level"], v["title"]) == ("grey", "No framemark signature found"), v
-    if name == "tag on two frames":
+    if name not in ("registry has none", "registry unreachable", "only an invalid manifest"):
         assert v["requested"] == []                               # the 3-frame gate: no lookup
 
 
