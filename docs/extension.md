@@ -208,49 +208,64 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 | Color | When | Title |
 |---|---|---|
 | green | trusted key, every checked frame matches | "Signed by *X* · *assurance level*" |
-| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · signed by *X*" for a crop |
+| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · signed by *X*" for a crop, "Excerpt · signed by *X*" for an excerpt, "Partly signed · signed by *X*" for a longer copy |
 | gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
-| red | frames that don't match ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
+| red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
 
 Never "authentic" or "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
 
-### Trims
+### Excerpts
 
-**Adopted 2026-12-04** (`stream.checkSampled`, `check.mediaEnds`). Found by the YouTube test
-(2026-12-03): a front-trimmed and an end-trimmed copy of a signed video weren't reported as
-trimmed. A check is a sample that can start anywhere, so a missing opening looks the same as a
-viewer who started mid-video, and a missing ending shows only as "not through the end". The CLI
-decodes every frame from the first, so it fails both: a front trim is a `discontinuity` at the
-first frame, and an end trim leaves the check incomplete.
+**Adopted 2026-12-18 (0.2.8)**, replacing the trim rules of 2026-12-04. A signed video uploaded
+with its opening or ending cut off shows only what was signed, in order, so every frame matches.
+Cutting away context can still mislead: the part before or after may be what the clip means.
+So a copy that is part of a signed video says which part, wherever the viewer joins:
 
-So that the extension agrees with the CLI wherever its sample covers the same ground:
+> **Excerpt · signed by *X*** (amber). Excerpt: this copy is 0:12–0:40 of a 2:00 video *X*
+> signed. The first 0:12 and the last 1:20 are not in it.
 
-1. **Front trim.** If capture starts at media time 0 (the first frame's
-   `requestVideoFrameCallback` media time is under 1.5 frames), the first frame must be the
-   signed frame at that time, give or take `RESYNC_FRAMES`. Otherwise the result is red,
-   "Changed since signing", with "This copy starts *N* s into what was signed".
-2. **End trim.** If capture reaches the end of the media (`ended`, or a frame within 1.5
-   frames of `duration`), the last frame must be the last signed frame, give or take
-   `RESYNC_FRAMES`. Otherwise the result is red, with "This copy ends *N* s before what was
-   signed". Capture stops at `ended` rather than wait out its timeout.
-3. **A check that covers neither end** stays as it was: green if every frame it saw matches,
-   with "Checked *N* frames (about *S* s)". Not "through the end".
+Amber, not green: a viewer is told what isn't in it. Not red: nothing shown was changed, and
+quoting a clip is common and honest. The CLI still fails a trimmed file (`framemark verify`
+reports what it decodes, from the first frame: a front trim is a `discontinuity` at frame 0,
+an end trim never reaches the last signed frame).
 
-The content script and the pasted-URL path send `{ duration, ended }` of the `<video>` with the
-frames (`capture.mediaState`). The in-page badge and tab capture don't, so they never report a
-trim: tab-capture times are wall-clock, not media time.
+How the extension knows (`SampledCheck.result`, `check.mediaEnds`):
 
-Why the slack: on YouTube the first frame presented is at media time 1/fps, one frame in, and
-an honest re-encode may drop or pad a frame at either end. A trim of `RESYNC_FRAMES` (2) frames
-or fewer at either end isn't reported. An alternative raised in the YouTube test was to never
-show plain green for an incomplete check; that would make every check amber on any video that
-isn't watched to the end.
+1. **From the copy's duration.** The page's `<video>` reports its `duration`; the badge sends
+   it with every stretch of frames (`capture.mediaState`, `check-frames` and `check-more`), as
+   the popup's pasted-URL check does. Once the stream is placed, the signed frame shown at
+   media time 0 is the placement's offset (sampled playback above), so the copy is signed
+   frames *offset* to *offset + duration × fps − 1*. That needs neither end to be watched.
+   Before 0.2.8 the badge sent no duration, and a trimmed copy read plain green unless the
+   check itself began at 0:00 or reached the end, which the badge's never does (it reads the
+   tag first).
+2. **From the ends it sees.** If capture starts at media time 0 (the first frame's media time
+   is under 1.5 frames), or reaches the end (`ended`, or a frame within 1.5 frames of
+   `duration`), the first or last frame read says the same from the pixels. The larger of
+   the two counts.
 
-Still open: a platform that drops or pads more than two frames at the start or end of an honest
-upload would read red here. YouTube doesn't (the 2026-12-04 retest). If one does, raise the
-slack for it rather than drop the rule. A YouTube ad is separate media, so its frames never
-start a capture at the video's time 0.
+Signed frames missing at either end are `trimStart` / `trimEnd`. A copy that runs past the
+signed video (`extra`: unsigned material before or after) is amber "Partly signed", naming how
+much wasn't signed and wasn't checked; frames of it that are read don't match, and that is red
+as any changed frame is. Up to a quarter second at either end (`EXCERPT_MIN_S`) counts as
+none: where the copy starts is known only to a few frames (in a still or slow shot, frames
+that far apart look the same; 0.1 s on the Artemis launch), and an honest re-encode may drop or
+pad a frame. Times are shown to the second, or the tenth for a video under 10 s.
+
+**A cut-off opening in a still shot.** A copy that starts mid-video has no media time to be
+placed by, and in a still shot seek can only pick among frames that look the same. Two rules
+keep the first frame that tells them apart from reading as a cut (both seen on the Artemis
+launch, whose pad is still for seconds, cut 4 and 5 s in): the first frame matched after a
+seek may move the placement (nothing before it can be out of order), and a jump that every
+frame since the placement would also have matched (pHash within threshold at the new place)
+moves it rather than counting. A frame only the old placement explains, as in motion, rules
+that out, so a cut after motion still counts (`test_js_sampled_check_moves_a_still_placement_without_counting_a_cut`).
+
+Tab capture sends no duration (its times are wall-clock), so it reports no excerpt. A page
+could misstate its video's duration: that can show an excerpt on a whole copy, or hide one,
+never make changed frames green. A YouTube ad is separate media, so its frames never start a
+capture at the video's time 0.
 
 ### Why the trust code is ported rather than run in Pyodide
 
@@ -454,6 +469,10 @@ code lives, against a pinned copy of this directory.
   by its media time (also under a lagging segment tag), frame times a player frame off pass (a
   30 fps rendition of a 60 fps video included), frames removed, repeated (also one at a time)
   or reordered fail.
+- `test_extension_excerpt.py`: a copy with its opening, its ending or both cut off is amber
+  "Excerpt" with its range from the first badge verdict on, also when the viewer joined late;
+  2 frames off either end stays green; unsigned material past the end is amber "Partly signed";
+  a cut and edited copy is red; without the video's duration (tab capture) no excerpt is claimed.
 - `test_extension_no_match.py`: a tag in the picture that no signed manifest matches (a
   swapped middle, a tag burned into another video) is red and names no one, amber in tab
   capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly

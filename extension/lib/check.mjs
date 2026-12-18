@@ -69,17 +69,24 @@ export async function fetchCandidates(fetchJson, tag, chars = 4) {
   return out;
 }
 
-/** Whether a capture began at the start of the media and reached its end, within one frame
- * (docs/extension.md "Trims"). `media` is { duration, ended } of the <video> when capture
- * stopped; without it (the badge watcher, tab capture) neither end is known. On YouTube the
- * first frame presented is at media time 1/fps, hence the frame and a half of slack. */
+/** Whether a capture began at the start of the media and reached its end, within one frame,
+ * and how long the media is (docs/extension.md "Excerpts"). `media` is { duration, ended } of
+ * the <video> when capture stopped; without it (tab capture) none of this is known. On YouTube
+ * the first frame presented is at media time 1/fps, hence the frame and a half of slack. */
 export function mediaEnds(frames, media, fps) {
-  if (!media || !frames.length || !(fps > 0)) return { fromStart: false, toEnd: false };
+  if (!media || !frames.length || !(fps > 0)) return { fromStart: false, toEnd: false, duration: null };
   const slack = 1.5 / fps;
+  const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : null;
   const fromStart = frames[0].t >= 0 && frames[0].t < slack;
-  const toEnd = media.ended === true
-    || (Number.isFinite(media.duration) && frames.at(-1).t >= media.duration - slack);
-  return { fromStart, toEnd };
+  const toEnd = media.ended === true || (duration !== null && frames.at(-1).t >= duration - slack);
+  return { fromStart, toEnd, duration };
+}
+
+/** { duration, ended } from a message, or null: anything else a page sends is dropped. */
+export function mediaOf(media) {
+  if (!media || typeof media !== "object") return null;
+  const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : null;
+  return { duration, ended: media.ended === true };
 }
 
 /**
@@ -185,7 +192,8 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
   const bars = new BarSettler(m);
   const checked = bars.settle(frames);
   const sampled = new SampledCheck(m, vtag).add(checked);
-  const check = sampled.result(screen ? {} : mediaEnds(checked, media, m.fps));
+  const ends = screen ? {} : mediaEnds(checked, media, m.fps);
+  const check = sampled.result(ends);
   const state = mirror.state(m.creatorId);
   const seconds = sampled.seconds;
   const derived = m.derived && C.TRUSTED_STATUSES.includes(status) ? await checkDerived(m, {
@@ -203,17 +211,22 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
   };
   return {
     verdict: verdict({ kind: "checked", ...facts, check, seconds }),
-    session: { tag: vtag, facts, bars, sampled, core },
+    session: { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false },
   };
 }
 
 /** Check a later stretch of a video's frames against its session (no lookups, no new choice of
- * manifest) and return the verdict for everything checked so far. */
-export async function continueSession(session, rawFrames, { verifier = null } = {}) {
+ * manifest) and return the verdict for everything checked so far. media: as for
+ * checkFramesSession, of the <video> now (it may have reached the end). */
+export async function continueSession(session, rawFrames, { verifier = null, media = null } = {}) {
   if (!rawFrames.length) return null;
   const core = session.core ?? (verifier && rawFrames.some((f) => f && f.strip) ? await verifier() : null);
   session.core = core;
   const frames = session.bars.settle(rawFrames.map((f) => revive(f, core)));
   session.sampled.add(frames);
-  return verdict({ kind: "checked", ...session.facts, check: session.sampled.result(), seconds: session.sampled.seconds });
+  // Whether it began at 0 is the first stretch's to say; the end and the duration are this one's.
+  const ends = session.screen ? {} : mediaEnds(frames, media, session.facts.manifest.fps);
+  const check = session.sampled.result({ fromStart: session.fromStart, toEnd: ends.toEnd ?? false,
+    duration: ends.duration ?? null });
+  return verdict({ kind: "checked", ...session.facts, check, seconds: session.sampled.seconds });
 }

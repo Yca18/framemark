@@ -571,8 +571,9 @@ export class SegmentVideoCheck {
     this.foreign = 0;
     this.foreignMarks = false;
     this.cropText = "";
-    this.trimStart = 0;               // signed frames missing before the first frame (checkSampled)
-    this.trimEnd = 0;                 // and after the last
+    this.trimStart = 0;               // signed frames missing before the copy's first (an excerpt)
+    this.trimEnd = 0;                 // and after its last
+    this.extra = 0;                   // frames of the copy outside what was signed (from its duration)
   }
 
   add(r) {
@@ -610,19 +611,20 @@ export class SegmentVideoCheck {
 /** Check frames sampled from playback (each with `t`, its media time in seconds), accounting
  * for where playback started and for skipped frames. Returns the SegmentVideoCheck.
  *
- * fromStart / toEnd: the capture began at the start of the media / reached its end. Then the
- * first / last frame must be the first / last signed frame, give or take RESYNC_FRAMES, or
- * the check records the frames missing as trimStart / trimEnd (docs/extension.md "Trims").
- * The CLI decodes from the first frame, so it fails both trims; a sample that covers neither
- * end can't tell a trim from a viewer who joined late or stopped early. */
-export function checkSampled(manifest, vtag, frames, { fromStart = false, toEnd = false } = {}) {
-  return new SampledCheck(manifest, vtag).add(frames).result({ fromStart, toEnd });
+ * fromStart / toEnd / duration: see SampledCheck.result (docs/extension.md "Excerpts"). */
+export function checkSampled(manifest, vtag, frames, { fromStart = false, toEnd = false, duration = null } = {}) {
+  return new SampledCheck(manifest, vtag).add(frames).result({ fromStart, toEnd, duration });
 }
 
 /** checkSampled, one stretch of frames at a time (docs/design-20-continuous-badges.md D3): the
  * stream verifier keeps its place in the signed video between stretches, so a video checked
  * as it plays gives the same result as all its frames checked at once. ``result()`` can be
  * read after every stretch; it doesn't end the check. */
+// Signed video missing at an end, in seconds, before a copy is called an excerpt (result()).
+export const EXCERPT_MIN_S = 0.25;
+// Frames remembered for _ambiguous: past this many, a placement has had its chance to be wrong.
+const MAX_SINCE = 600;
+
 export class SampledCheck {
   constructor(manifest, vtag) {
     this.manifest = manifest;
@@ -632,6 +634,8 @@ export class SampledCheck {
     // below at 30 fps: one such frame is 2 signed frames of a 60 fps video (33 ms).
     this.sv.slack = Math.max(1, Math.round(manifest.fps / 30));
     this.offset = null;
+    this.since = [];                    // the frames matched since it was set: [media-time index, pHash, mask]
+    this.seeked = false;                // placed by seek, and no frame matched since
     this.prevT = null;
     this.firstT = null;
     this.first = null;
@@ -648,6 +652,8 @@ export class SampledCheck {
         const { hash, mask } = hashAndMask(f.features, m.hashBits);
         const idx = sv.seek(hash, f.segmentTag ? f.tag : null, at, mask, f.features);
         this.offset = idx === null ? null : this._offset(idx, at);
+        this.since = [];
+        this.seeked = idx !== null;
       } else {
         // Where this frame should be: its media time, shifted as placed. Not the last match plus
         // the gap: rounding each gap let the position drift a frame at a time unchecked.
@@ -655,18 +661,47 @@ export class SampledCheck {
       }
       this.prevT = f.t;
       if (this.firstT === null) this.firstT = f.t;
-      const r = sv.check(f.features, f.tag, { segmentTag: f.segmentTag });
+      let r = sv.check(f.features, f.tag, { segmentTag: f.segmentTag });
+      if (r.status === DISCONTINUITY && (this.seeked || this._ambiguous(r.frameNumber - at))) {
+        // Not a cut: nothing matched since seek placed the stream, and this frame's full check
+        // (tiles too) put it elsewhere; or every frame since the placement fits the new one as
+        // well (a still shot, where many signed frames match and seek took one a few frames
+        // off). Both seen on copies with their opening cut off: no media time to place them by,
+        // and the launch pad is still.
+        sv.failures -= 1;
+        r = { ...r, status: OK };
+        this.offset = r.frameNumber - at;
+      }
       // Placed by this frame (after a seek that matched nothing), or moved by a counted jump:
       // the next frames are expected from here. A match within the slack moves nothing, so
       // frames dropped one at a time add up to a jump.
       const matched = r.frameNumber !== null && r.status !== NO_MATCH && r.status !== CONTENT_MISMATCH
         && r.status !== FOREIGN_TAG;
-      if (matched && (this.offset === null || r.status === DISCONTINUITY)) this.offset = this._offset(r.frameNumber, at);
+      if (matched && (this.offset === null || r.status === DISCONTINUITY)) {
+        this.offset = this._offset(r.frameNumber, at);
+        this.since = [];
+      }
+      if (matched && this.since.length < MAX_SINCE) {
+        const [hash, mask] = sv._frame;
+        this.since.push([at, sv._toWords(hash), mask === null ? null : sv._toWords(mask)]);
+      }
+      if (matched) this.seeked = false;
       this.out.add(r);
       if (this.out.checked === 1) this.first = r.frameNumber;
       this.last = r.frameNumber;
     }
     return this;
+  }
+
+  /** Whether offset `o` explains every frame matched since the placement too: each would have
+   * matched the signed frame `o` names for it (pHash within threshold). Then a jump to `o`
+   * moves the placement, and isn't counted. A frame only the old placement explains (motion)
+   * rules it out, so a cut after motion is still a jump. */
+  _ambiguous(o) {
+    const sv = this.sv;
+    if (this.offset === null || !this.since.length || this.since.length >= MAX_SINCE) return false;
+    return this.since.every(([a, q, m]) => a + o >= 0 && a + o < sv._ints.length
+      && sv._distance(q, a + o, sv._ph, m) <= sv._threshold);
   }
 
   /** Signed index minus media-time index. A placement within the slack of the media time is
@@ -682,20 +717,35 @@ export class SampledCheck {
   /** Media seconds from the first frame checked to the last. */
   get seconds() { return this.firstT === null ? 0 : this.prevT - this.firstT; }
 
-  result({ fromStart = false, toEnd = false } = {}) {
-    const out = this.out;
+  /** The check so far, and how much of the signed video the copy holds (docs/extension.md
+   * "Excerpts"): trimStart / trimEnd signed frames missing before / after it, `extra` frames of
+   * it outside what was signed. Each up to EXCERPT_MIN_S counts as none.
+   *
+   * duration: the copy's length in seconds (the <video>'s). With the stream placed, it says
+   * where the copy starts and ends in the signed video wherever the viewer joined: the signed
+   * frame at media time 0 is the media-time index plus the placement's offset.
+   * fromStart / toEnd: the capture began at the start of the media / reached its end. Then the
+   * first / last frame read says the same from the pixels. */
+  result({ fromStart = false, toEnd = false, duration = null } = {}) {
+    const out = this.out, fps = this.manifest.fps, total = this.manifest.totalFrames;
     out.finishWith(this.sv);
-    out.trimStart = 0;
-    out.trimEnd = 0;
+    let before = 0, after = 0, extra = 0;
     // A frame that matched nothing is already a failure; only a matched end can show a trim.
-    if (fromStart && this.first !== null && this.firstT !== null) {
-      const missing = this.first - Math.round(this.firstT * this.manifest.fps);
-      if (missing > C.RESYNC_FRAMES) out.trimStart = missing;
+    if (fromStart && this.first !== null && this.firstT !== null) before = this.first - Math.round(this.firstT * fps);
+    if (toEnd && this.last !== null) after = total - 1 - this.last;
+    if (Number.isFinite(duration) && duration > 0 && this.offset !== null) {
+      const first = this.offset, last = this.offset + Math.round(duration * fps) - 1;
+      before = Math.max(before, first);
+      after = Math.max(after, total - 1 - last);
+      extra = Math.max(0, -first) + Math.max(0, last - (total - 1));
     }
-    if (toEnd && this.last !== null) {
-      const missing = this.manifest.totalFrames - 1 - this.last;
-      if (missing > C.RESYNC_FRAMES) out.trimEnd = missing;
-    }
+    // Where the copy starts is known to a few frames: in a still or slow shot, frames that far
+    // apart look the same, and the placement can be on any of them (0.1 s on the Artemis
+    // launch). A quarter second missing at an end says nothing about context; more does.
+    const over = (n) => (n > Math.max(C.RESYNC_FRAMES + this.sv.slack, Math.round(fps * EXCERPT_MIN_S)) ? n : 0);
+    out.trimStart = over(before);
+    out.trimEnd = over(after);
+    out.extra = over(extra);
     return out;
   }
 }

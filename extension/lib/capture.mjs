@@ -296,7 +296,7 @@ export function tagReads(reads) {
   return reads.map(([v, n]) => [v, n]);
 }
 
-/** Where the capture stopped, for check.mediaEnds (docs/extension.md "Trims"). */
+/** Where the capture stopped, for check.mediaEnds (docs/extension.md "Excerpts"). */
 export function mediaState(video) {
   return { duration: Number.isFinite(video.duration) ? video.duration : null, ended: video.ended === true };
 }
