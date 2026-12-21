@@ -149,6 +149,11 @@ matters more as framemark is used for speeches and news.
   signing cost on long recordings.
 - **Until then:** the verdict covers the picture, not the sound. The docs should say so
   wherever they list what framemark checks.
+- **Design and first measurements:** `docs/design-30-audio.md`. A 33-bit hash per video frame
+  (about 124 bytes a second) passed every honest re-encode and caught all 49 test edits with one
+  threshold. Those include a 150 ms splice and Kennedy's "ask not" line with its two
+  clauses swapped, which inverts its meaning in his own voice. It was measured on seven clips, two of them real recordings; more
+  real recordings come next.
 
 ### 34. Excerpts and mixed signers *(proposed, later)*
 
