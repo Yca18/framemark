@@ -163,9 +163,10 @@ you can do for your country".
   be: viewers notice sound more than about 45 ms early or 125 ms late (ITU-R BT.1359), and a
   shift changes no words. Beyond ±150 ms, the verdict is "the sound is out of sync".
 
-**YouTube's own copies.** The signed Kennedy clip was uploaded to YouTube
-(<https://youtu.be/bn4q_ln8hlo>). YouTube's three audio streams were downloaded and compared
-with the signed hashes, as they are:
+**YouTube's own copies.** The Kennedy clip, signed for its picture, was uploaded to YouTube.
+YouTube's three audio streams were downloaded and compared, as they are, with the audio hashes
+of the original sound. Those hashes stand in for what a signature would carry; today's
+signature covers the picture only.
 
 | YouTube stream | Delay | Worst 200 ms window |
 |---|---|---|
