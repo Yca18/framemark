@@ -7,15 +7,15 @@ For each clip it computes one 32-bit band-energy hash per video frame (30 fps): 
 the energy difference between neighboring frequency bands changes from one frame to the next,
 the classic Haitsma-Kalker fingerprint, plus a 1-bit "quiet" flag (signed frames more than 30 dB under the clip's loud parts). Then it compares:
 
-* honest copies: AAC 128/64/32 kbit/s, Opus 96/32, MP3 96, a 6 dB gain change, EBU loudness
+* honest copies: AAC 128/64/32 kbit/s, HE-AAC 48 (macOS only), Opus 96/32, MP3 96, a 6 dB gain change, EBU loudness
   normalization to -14 LUFS (what YouTube aims at), and AAC -> Opus -> AAC in a row;
 * edited copies, each then re-encoded to AAC 128 the way a re-upload would be: a 250 ms cut,
   300 ms inserted from elsewhere in the clip, 500 ms and 150 ms replaced with the same voice from
   2 s later, 500 ms replaced with a different voice, 400 ms muted, 500 ms made 6 dB louder, and
-  the whole track delayed 120 ms (out of sync). Edits use 10 ms crossfades, as a careful editor
+  the whole track delayed 250 ms (out of sync). Edits use 10 ms crossfades, as a careful editor
   would.
 
-The verifier finds the copy's constant offset (encoder delay) within +-80 ms, then takes the
+The verifier finds the copy's constant offset (encoder delay) within +-150 ms, then takes the
 bit error rate (BER) per frame over the bits it trusts, and the mean over a sliding window of
 K frames. A copy is flagged when any window's BER is above a threshold. The question is whether
 one threshold passes every honest copy and flags every edit.
@@ -43,7 +43,7 @@ BAND_LO, BAND_HI, NBANDS = 300.0, 3400.0, 33   # 33 bands -> 32 band differences
 WINDOWS_MS = (64, 128, 256)
 SOFT = (0, 8)                  # how many of the copy's least confident bits per frame to skip
 KS = (6, 15)                   # sliding window: 200 ms, 500 ms
-OFFSETS_MS = range(-80, 81, 4)
+OFFSETS_MS = range(-152, 153, 4)   # YouTube's HE-AAC stream arrives 96 ms late
 QUIET_DB = 30.0                # quiet = more than 30 dB under the clip's 95th-percentile level
 QUIET_MARGIN_DB = 6.0          # a copy counts as loud where signed was quiet only this far above the line
 MASTER_SR = 44100
@@ -55,11 +55,17 @@ HONEST = {
     "opus96": ["-ar", "48000", "-c:a", "libopus", "-b:a", "96k"],
     "opus32": ["-ar", "48000", "-c:a", "libopus", "-b:a", "32k"],
     "mp3_96": ["-c:a", "libmp3lame", "-b:a", "96k"],
+    "heaac48": ["-c:a", "aac_at", "-profile:a", "4", "-b:a", "48k"],   # macOS AudioToolbox
     "gain-6dB": ["-af", "volume=-6dB", "-c:a", "aac", "-b:a", "128k"],
     "loudnorm": ["-af", "loudnorm=I=-14:TP=-1", "-ar", "44100", "-c:a", "aac", "-b:a", "128k"],
     "chain": None,             # aac128 -> opus96 -> aac64
 }
-EXT = {"aac": ".m4a", "libopus": ".ogg", "libmp3lame": ".mp3"}
+EXT = {"aac": ".m4a", "aac_at": ".m4a", "libopus": ".ogg", "libmp3lame": ".mp3"}
+
+
+def _has_encoder(name: str) -> bool:
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    return any(line.split()[1:2] == [name] for line in out.splitlines() if line.strip())
 
 
 def _run(*args: str) -> None:
@@ -207,14 +213,14 @@ def tamper(name: str, x: np.ndarray, other: np.ndarray, sr: int) -> np.ndarray:
         return _xfade_replace(x, s, np.zeros(ms(400)), sr)
     if name == "louder500":
         return _xfade_replace(x, s, x[s:s + ms(500)] * 2.0, sr)
-    if name == "shift120":
-        return np.concatenate([np.zeros(ms(120)), x])[:len(x)]
+    if name == "shift250":
+        return np.concatenate([np.zeros(ms(250)), x])[:len(x)]
     raise ValueError(name)
 
 
 STRESS = {"aac32"}         # below what platforms serve: reported, but doesn't set the threshold
 NOT_MEANING = {"louder500"}  # a level change on one word: reported, not counted as a miss
-TAMPERS = ("cut250", "insert300", "splice500", "splice150", "voice500", "mute400", "louder500", "shift120")
+TAMPERS = ("cut250", "insert300", "splice500", "splice150", "voice500", "mute400", "louder500", "shift250")
 
 
 def main() -> None:
@@ -224,11 +230,15 @@ def main() -> None:
     ap.add_argument("--pair", nargs=2, action="append", default=[], metavar=("SIGNED", "EDITED"),
                     help="a hand-made edit: the signed original and the edited copy, same length; "
                          "the edited copy goes through every honest re-encode")
+    ap.add_argument("--copy", nargs=2, action="append", default=[], metavar=("SIGNED", "COPY"),
+                    help="an honest copy made elsewhere, such as a platform's own stream of an upload; "
+                         "compared as it is, without re-encoding")
     ap.add_argument("--json", type=Path)
     ap.add_argument("--md", type=Path)
     a = ap.parse_args()
 
     other = load(a.other, MASTER_SR)
+    honest = [h for h in HONEST if h != "heaac48" or _has_encoder("aac_at")]   # aac_at: macOS only
     rows = []          # one per (clip, copy): worst window BER per setting
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -239,7 +249,7 @@ def main() -> None:
             x = load(src)
             n = int(len(x) / FS * FPS)
             signed = {w: fingerprint(x, w, n) for w in WINDOWS_MS}
-            copies = [("honest", h, encode(src, h, work)) for h in HONEST]
+            copies = [("honest", h, encode(src, h, work)) for h in honest]
             for t in TAMPERS:
                 tw = work / f"{clip.stem}.{t}.wav"
                 write_wav(tamper(t, master, other, MASTER_SR), tw)
@@ -265,7 +275,7 @@ def main() -> None:
             signed = {w: fingerprint(sx, w, n) for w in WINDOWS_MS}
             src = work / f"{Path(edited_path).stem}.wav"
             write_wav(load(edited_path, MASTER_SR), src)
-            for h in HONEST:
+            for h in honest:
                 y = load(encode(src, h, work))
                 off = find_offset(signed[128], y, n)
                 row = {"clip": Path(signed_path).stem, "kind": "named", "copy": f"{Path(edited_path).stem}/{h}",
@@ -279,6 +289,24 @@ def main() -> None:
                 rows.append(row)
                 print(f"{row['clip']:22} named    {row['copy']:24} off={row['offset_ms']:+4d}ms  "
                       f"w64/s8/k6={row['w64_s8_k6']:.3f}", flush=True)
+
+        for signed_path, copy_path in a.copy:
+            sx = load(signed_path)
+            n = int(len(sx) / FS * FPS)
+            signed = {w: fingerprint(sx, w, n) for w in WINDOWS_MS}
+            y = load(Path(copy_path))
+            off = find_offset(signed[128], y, n)
+            row = {"clip": Path(signed_path).stem, "kind": "real", "copy": Path(copy_path).name,
+                   "offset_ms": round(off * 1000)}
+            for w in WINDOWS_MS:
+                c = fingerprint(y, w, n, off)
+                for soft in SOFT:
+                    ber = frame_ber(signed[w], c, soft)
+                    for k in KS:
+                        row[f"w{w}_s{soft}_k{k}"] = round(worst_window(ber, k), 4)
+            rows.append(row)
+            print(f"{row['clip']:22} real     {row['copy']:24} off={row['offset_ms']:+4d}ms  "
+                  f"w128/s8/k6={row['w128_s8_k6']:.3f}", flush=True)
 
         x60 = np.tile(load(a.clips[0]), 4)[:60 * FS]
         speed = {}
@@ -301,8 +329,10 @@ def main() -> None:
         counted = {t: p for t, p in per_tamper.items() if t not in NOT_MEANING}
         hardest = min(p["min"] for p in counted.values())
         named = [r[st] for r in rows if r["kind"] == "named"]
+        real = [r[st] for r in rows if r["kind"] == "real"]
         summary[st] = {"honest_max": thr, "stress_max": stress, "tampers": per_tamper,
                        "named_min": min(named) if named else None,
+                       "real_max": max(real) if real else None,
                        "margin": round(hardest - thr, 4),
                        "caught": sum(p["caught_at_honest_max"] for p in counted.values()),
                        "of": sum(p["of"] for p in counted.values())}
@@ -317,6 +347,10 @@ def main() -> None:
         s = summary[st]
         print(f"{st:14} honest max {s['honest_max']:.3f}  margin {s['margin']:+.3f}  caught {s['caught']}/{s['of']}  " +
               " ".join(f"{t}={v['min']:.2f}" for t, v in s["tampers"].items()))
+
+
+def r_rows(r: dict) -> list[dict]:
+    return [row for row in r["rows"] if row["kind"] == "real"]
 
 
 def render_md(r: dict, clips: list[str]) -> str:
@@ -351,6 +385,16 @@ def render_md(r: dict, clips: list[str]) -> str:
             lines.append(f"| {w[1:]} ms | {so[1:]} of 32 | {int(k[1:]) / 30 * 1000:.0f} ms | "
                          f"{v['honest_max']:.3f} | {v['named_min']:.3f} | "
                          f"{'yes' if v['named_min'] > v['honest_max'] else 'no'} |")
+    if any(v["real_max"] is not None for v in s.values()):
+        lines += ["", "**Real copies** (`--copy`), compared as they are: *Worst* is the highest "
+                  "worst-window BER over them.", "", "| Copy | Offset |", "|---|---|"]
+        lines += [f"| `{r['copy']}` ({r['clip']}) | {r['offset_ms']:+d} ms |" for r in r_rows(r)]
+        lines += ["", "| Window | Skip weakest bits | Sliding window | Honest max | Worst real copy |",
+                  "|---|---|---|---|---|"]
+        for st, v in s.items():
+            w, so, k = st.split("_")
+            lines.append(f"| {w[1:]} ms | {so[1:]} of 32 | {int(k[1:]) / 30 * 1000:.0f} ms | "
+                         f"{v['honest_max']:.3f} | {v['real_max']:.3f} |")
     lines += ["", "Seconds to hash 60 s of audio (one core, numpy): " +
               ", ".join(f"{w} ms window {t} s" for w, t in r["seconds_to_hash_60s"].items()) + ".", ""]
     return "\n".join(lines)
