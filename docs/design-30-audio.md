@@ -36,9 +36,10 @@ before compression. Hashes like these don't compress much. Today's manifest runs
 1–2 KB a second, so audio adds roughly 5–10%.
 
 **P3. Checking a copy:**
-1. **Find the offset.** Find the copy's constant audio offset within ±80 ms; encoder delay and
-   container edit lists shift honest copies by a few milliseconds. In the benchmark, every
-   honest copy and every edit except the 120 ms shift aligned at 0 ms.
+1. **Find the offset.** Find the copy's constant audio offset within ±150 ms. Encoders and
+   containers delay honest copies: YouTube's own streams of the Kennedy clip arrive 0 ms
+   (Opus), 36 ms (AAC) and 96 ms (HE-AAC) late. A search limited to ±80 ms turned that
+   HE-AAC stream into a false alarm.
 2. **Compare each frame.**
    - **Signed loud:** take the bit error rate over the copy's 24 most confident bits,
      skipping its 8 weakest. A muted or replaced word fails here.
@@ -46,7 +47,7 @@ before compression. Hashes like these don't compress much. Today's manifest runs
      there (sound added to a pause), which counts as 0.5.
 3. **Average over 200 ms.** Average over a sliding window of 6 frames. If any window is above
    the threshold, the sound changed.
-4. **Set the threshold.** About 0.25 on this benchmark (honest worst 0.13, hardest edit 0.38).
+4. **Set the threshold.** About 0.29 on this benchmark (honest worst 0.20, hardest edit 0.38).
    It needs more clips before it's fixed (section 4).
 
 **P4. The sound gets its own verdict.** A sound mismatch never turns the picture's verdict red
@@ -61,7 +62,7 @@ derived-work record, like #24's, could later cover dubbing.
 
 **P5. A new manifest version.** Older clients keep checking the picture of new videos and say
 they can't check the sound. Signing needs no new dependency: ffmpeg already decodes the
-audio, and the hash is a few FFTs. The 128 ms window hashed 60 s of audio in 15 ms on one core
+audio, and the hash is a few FFTs. The 128 ms window hashed 60 s of audio in 16 ms on one core
 (numpy, M3 Max).
 
 **P6. Order of work:** the CLI and SDK first, for whole files. Then the extension, which reads
@@ -105,15 +106,16 @@ watermark in the sound could carry the same ID.
 - one of those voices over a campfire recording at −12 dB;
 - a sung, tonal voice, standing in for music.
 
-**The honest copies:** AAC at 128, 64 and 32 kbit/s, Opus at 96 and 32, MP3 at 96, a 6 dB gain
-change, loudness normalization to −14 LUFS (YouTube's target), and AAC → Opus → AAC in a row.
+**The honest copies:** AAC at 128, 64 and 32 kbit/s, HE-AAC at 48 (macOS's encoder), Opus at 96
+and 32, MP3 at 96, a 6 dB gain change, loudness normalization to −14 LUFS (YouTube's target),
+and AAC → Opus → AAC in a row.
 
 **The edits.** Each is re-encoded to AAC 128 as a re-upload would be, with 10 ms crossfades:
 - a 250 ms cut, and 300 ms inserted from elsewhere;
 - 500 ms and 150 ms replaced with the same voice from 2 s later;
 - 500 ms replaced with a different voice, matched for loudness;
 - 400 ms muted;
-- the whole track delayed 120 ms;
+- the whole track delayed 250 ms;
 - 500 ms made 6 dB louder.
 
 **Two hand-made edits invert Kennedy's meaning in his own voice.** Each keeps the clip's
@@ -128,45 +130,59 @@ you can do for your country".
 
 | Window | Skip weakest | Averaged over | Honest worst | Hardest edit | Margin | Edits caught | Kennedy edits |
 |---|---|---|---|---|---|---|---|
-| **128 ms** | **8 of 32** | **200 ms** | **0.132** | **0.382** | **+0.250** | **49 of 49** | **0.604** |
-| 64 ms | 8 of 32 | 200 ms | 0.146 | 0.347 | +0.201 | 49 of 49 | 0.618 |
-| 128 ms | none | 200 ms | 0.203 | 0.406 | +0.203 | 49 of 49 | 0.589 |
-| 256 ms | 8 of 32 | 200 ms | 0.181 | 0.326 | +0.146 | 49 of 49 | 0.625 |
-| 128 ms | 8 of 32 | 500 ms | 0.083 | 0.158 | +0.075 | 49 of 49 | 0.561 |
+| **128 ms** | **8 of 32** | **200 ms** | **0.201** | **0.382** | **+0.181** | **49 of 49** | **0.604** |
+| 64 ms | 8 of 32 | 200 ms | 0.181 | 0.347 | +0.167 | 49 of 49 | 0.618 |
+| 128 ms | none | 200 ms | 0.229 | 0.406 | +0.177 | 49 of 49 | 0.589 |
+| 256 ms | 8 of 32 | 200 ms | 0.264 | 0.326 | +0.063 | 49 of 49 | 0.618 |
+| 128 ms | 8 of 32 | 500 ms | 0.117 | 0.158 | +0.042 | 49 of 49 | 0.553 |
 
 - **What the columns mean:** "Hardest edit" is a 150 ms same-voice splice in every row.
   "Edits caught" leaves out the louder word. "Honest worst" leaves out AAC at 32 kbit/s,
   which scored 0.174 on the proposed setting, still under the threshold.
   `docs/bench/audio.md` has every setting and edit.
 
-- **Both Kennedy edits fail clearly.** The swap scores 0.63–0.75 and the cut 0.56–0.63 on every
-  re-encode and setting, against an honest worst of 0.13. The "Kennedy edits" column shows the
-  lower of the two.
+- **Both Kennedy edits fail clearly.** On the proposed setting, the swap scores 0.71–0.75 and
+  the cut 0.60–0.63 on every re-encode, against an honest worst of 0.20. The "Kennedy edits"
+  column shows the lower of the two.
 - **The quiet bit needs a margin.** Without one, room hiss sitting near the quiet line flipped
   back and forth in honest copies. That doubled the honest worst (0.33 on the Kennedy film after
   loudness normalization) and nearly closed the margin. With the 6 dB margin in P3, the same
   copy scores 0.
 - **Averaging longer dilutes short edits.** Over 500 ms, the 150 ms splice almost reaches the
   honest level. A 200 ms average is the setting that keeps it clear.
-- **The window length matters less.** Windows of 64, 128 and 256 ms all separate honest copies
-  from edits; 128 ms has the widest margin.
-- **The hardest honest copies:** low bitrates and repeated encodes, such as Opus at 32 kbit/s,
-  the three-encode chain and AAC at 32 kbit/s, and speech over background noise.
+- **The window length matters less.** Windows of 64 and 128 ms separate honest copies from
+  edits about equally well; 256 ms leaves a thin margin.
+- **The hardest honest copies:** macOS's HE-AAC at 48 kbit/s (0.20 on speech over background
+  noise), then Opus at 32 kbit/s and the three-encode chain. HE-AAC rebuilds the high
+  frequencies from a few hints, and an encoder's guesses differ from the original.
 - **A word made 6 dB louder passes** (at most 0.06). The hash compares energies, so a level
   change cancels out. That's the same property that makes loudness normalization pass.
   Emphasis changes meaning only slightly, so this is accepted rather than fixed.
-- **A 120 ms shift fails** (0.64): the offset search stops at ±80 ms. Where that limit should
-  sit is open: honest copies needed 0 ms here, and lip-sync tolerance is about 45 ms early to
-  125 ms late (ITU-R BT.1359).
+- **Sync: a shift under 150 ms passes, a 250 ms shift fails** (0.63 or more). Honest copies
+  arrive up to ~100 ms late, so the check can't be stricter than that. It also doesn't need to
+  be: viewers notice sound more than about 45 ms early or 125 ms late (ITU-R BT.1359), and a
+  shift changes no words. Beyond ±150 ms, the verdict is "the sound is out of sync".
+
+**YouTube's own copies.** The signed Kennedy clip was uploaded to YouTube
+(<https://youtu.be/bn4q_ln8hlo>). YouTube's three audio streams were downloaded and compared
+with the signed hashes, as they are:
+
+| YouTube stream | Delay | Worst 200 ms window |
+|---|---|---|
+| AAC, 130 kbit/s (itag 140) | 36 ms | 0.000 |
+| Opus, 95 kbit/s (itag 251) | 0 ms | 0.014 |
+| HE-AAC, 49 kbit/s (itag 139) | 96 ms | 0.014 |
+
+YouTube's processing is far gentler than the benchmark's own copies; even its lowest stream
+scores about a twentieth of the threshold. The swapped edit was uploaded as a private, labeled test,
+but its YouTube streams can't be fetched without signing in, so they aren't measured.
 
 ## 4. Open before building
 
-- **More real recordings.** Two of the seven clips are real. The margin needs to hold on many
-  more public-domain recordings: speeches, interviews, press briefings, crowd and wind noise.
-  That includes a real round trip through YouTube: our demo videos already carry the Apollo 11
-  soundtrack.
-- **HE-AAC.** YouTube's lowest stream uses HE-AAC, which rebuilds the high frequencies; it
-  isn't in this run.
+- **More real recordings.** Two of the seven clips are real, and one has made the YouTube round
+  trip. The margin needs to hold on many more public-domain recordings: speeches, interviews,
+  press briefings, crowd and wind noise. It also needs other platforms' streams, such as
+  TikTok, Instagram and X, and messaging apps.
 - **Music.** The 300–3,400 Hz band is a speech band. Songs and scores may want a wider one,
   but a wider band costs no extra bits.
 - **A real cloned voice.** The "different voice" here is a stock text-to-speech voice. A clone
