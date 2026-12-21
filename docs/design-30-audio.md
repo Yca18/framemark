@@ -68,6 +68,32 @@ audio, and the hash is a few FFTs. The 128 ms window hashed 60 s of audio in 15 
 the playing sound through Web Audio. That has its own limits: muted or autoplay-muted tabs,
 cross-origin media, and DRM video, which is out as it is for the picture.
 
+**P7. Later: an inaudible audio tag, as a second way to find the manifest.** The picture's tag
+carries only a short video ID, enough to find the signed manifest from any copy. An inaudible
+watermark in the sound could carry the same ID.
+- **What it adds:**
+  - **Copies with only the sound can be checked.** A podcast clip, a voice memo, or a
+    re-upload with a new picture has no picture tag, so today it can't find its manifest at all.
+  - **A second finder when the picture's tag is lost.** Heavy cropping, an overlay over the
+    tag, a screen recording or a very low-quality re-encode can destroy the picture's tag. If
+    the sound's tag survives, the manifest is still found, and both the picture and the sound
+    are checked against it.
+- **What it doesn't add:** proof that anything is unchanged. Integrity still comes only from
+  comparing the copy with the signed hashes (P3). A watermark survives edits that rearrange
+  the audio, and it can be copied onto other audio. So, like the picture's tag, it's a
+  pointer, never evidence.
+- **Why not put the signature itself in the sound:** watermarks that survive AAC or Opus carry
+  a few to a few dozen bits a second. The audio hashes need about 1,000 bits a second, and a
+  signature is 512 bits. Even the ID, which is far smaller, has to repeat every second or two
+  so that a short clip still holds one.
+- **The order of signing:** the tag goes into the sound first, and the hashes are taken from
+  the tagged sound, as for the picture.
+- **Open:** whether the tag is truly inaudible on quiet speech, which is where watermarks are
+  easiest to hear. Its own robustness benchmark against the honest copies in section 3.
+  Whether an existing open watermarking method is good enough, or a framemark one is needed.
+  Whether a tag read from the sound alone should count toward the privacy gate (3 reads)
+  before anything is looked up.
+
 ## 3. What the benchmark shows
 
 **The clips.** There are seven clips, 20–32 s each:
