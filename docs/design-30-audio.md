@@ -90,17 +90,17 @@ change, loudness normalization to −14 LUFS (YouTube's target), and AAC → Opu
 - the whole track delayed 120 ms;
 - 500 ms made 6 dB louder.
 
-**One hand-made edit flips Kennedy's meaning, in his own voice.** "ask not what your country can
-do for you — ask what you can do for your country" becomes "ask what your country can do for
-you". The edit:
-- replaces "not" with the room tone from the pause before it;
-- cuts the second half of the sentence;
-- brings the applause forward to fill the gap.
+**Two hand-made edits invert Kennedy's meaning in his own voice.** Each keeps the clip's
+length, so the picture would still match: only the sound changed. Each went through every
+honest re-encode above. The original is "ask not what your country can do for you — ask what
+you can do for your country".
+- **Swapped:** the two clauses trade places at the pauses: "ask not what you can do for your
+  country — ask what your country can do for you". Every word is his, in the same order of
+  "ask not … ask".
+- **Cut:** "ask what your country can do for you". "Not" is replaced with the room tone from
+  the pause before it, the second half is cut, and the applause comes forward to fill the gap.
 
-The clip keeps its length, so the picture would still match: only the sound changed. It went
-through every honest re-encode above.
-
-| Window | Skip weakest | Averaged over | Honest worst | Hardest edit | Margin | Edits caught | Kennedy flip |
+| Window | Skip weakest | Averaged over | Honest worst | Hardest edit | Margin | Edits caught | Kennedy edits |
 |---|---|---|---|---|---|---|---|
 | **128 ms** | **8 of 32** | **200 ms** | **0.132** | **0.382** | **+0.250** | **49 of 49** | **0.604** |
 | 64 ms | 8 of 32 | 200 ms | 0.146 | 0.347 | +0.201 | 49 of 49 | 0.618 |
@@ -113,8 +113,9 @@ through every honest re-encode above.
   which scored 0.174 on the proposed setting, still under the threshold.
   `docs/bench/audio.md` has every setting and edit.
 
-- **The Kennedy flip fails clearly:** 0.56–0.63 on every re-encode and setting, against an
-  honest worst of 0.13. Its own pause and applause don't hide it.
+- **Both Kennedy edits fail clearly.** The swap scores 0.63–0.75 and the cut 0.56–0.63 on every
+  re-encode and setting, against an honest worst of 0.13. The "Kennedy edits" column shows the
+  lower of the two.
 - **The quiet bit needs a margin.** Without one, room hiss sitting near the quiet line flipped
   back and forth in honest copies. That doubled the honest worst (0.33 on the Kennedy film after
   loudness normalization) and nearly closed the margin. With the 6 dB margin in P3, the same
@@ -144,7 +145,7 @@ through every honest re-encode above.
   but a wider band costs no extra bits.
 - **A real cloned voice.** The "different voice" here is a stock text-to-speech voice. A clone
   of the speaker's own voice saying a short word is the case that matters, although the
-  Kennedy flip shows that the speaker's own words, rearranged, are caught.
+  Kennedy edits show that the speaker's own words, rearranged, are caught.
 - **The tail.** Seven clips give a handful of worst cases. The threshold should come from
   hundreds of honest copies, as the picture's tolerances did.
 - **The browser.** Whether Web Audio capture in the extension gives the same hashes as the

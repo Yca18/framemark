@@ -38,4 +38,4 @@ Each cell is the worst sliding-window bit error rate (BER). *Honest max* is the 
 | 256 ms | 8 of 32 | 200 ms | 0.181 | 0.625 | yes |
 | 256 ms | 8 of 32 | 500 ms | 0.092 | 0.572 | yes |
 
-Seconds to hash 60 s of audio (one core, numpy): 64 ms window 0.008 s, 128 ms window 0.015 s, 256 ms window 0.031 s.
+Seconds to hash 60 s of audio (one core, numpy): 64 ms window 0.008 s, 128 ms window 0.016 s, 256 ms window 0.031 s.
