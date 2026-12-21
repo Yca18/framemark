@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "framemark"
-version = "0.2.0"
+version = "0.2.1"
 description = "Frame-by-frame cryptographic signing and verification for video content"
 readme = "README.md"
 license = "MIT"
