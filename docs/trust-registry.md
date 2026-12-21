@@ -20,11 +20,30 @@ framemark does two things:
    checks, the public registry, key lifecycle, timestamping, verification for
    platforms and players, and hosted signing for those who want it.
 
-The closest analogy is TLS. A certificate authority checks who you are and binds your
-key to your name; Certificate Transparency makes every binding publicly auditable; your
-server then does its own cryptography without asking the CA. framemark plays the CA and
-transparency-log role for media. Creators (or their pipelines) sign content themselves;
-framemark vouches for *who the key belongs to*.
+The signatures work like a signed software download, or DKIM for email. A creator signs
+with a private key that never leaves their machine, and anyone checks the signature with
+the matching public key; the check fails if the content changed. As with DKIM, the key is
+tied to a domain its owner controls, and a checker needs nothing from the signer to verify.
+Nothing is encrypted: a signed video plays like any other.
+
+For the registry itself, the closest analogy is TLS's trust model (not its encryption). A
+certificate authority checks who you are and binds your key to your name; Certificate
+Transparency makes every binding publicly auditable; your server then does its own
+cryptography without asking the CA. framemark plays the CA and transparency-log role for
+media. Creators (or their pipelines) sign content themselves; framemark vouches for *who
+the key belongs to*.
+
+The model for running it is Let's Encrypt: free, automated issuance, proved with the same
+kinds of evidence as ACME (a DNS record or a `.well-known` file), with every binding in a
+public log. Today the registry is a starting point, one hosted service plus an independent
+mirror, and the high availability a standard needs is work still to do. Its server code is
+not public yet because it holds abuse defenses (rate limits, lookalike-name detection) that
+are easier to get around once published; the intent is to publish it once those are split
+out. Clients never depend on it being honest: they check every answer against the log.
+
+framemark is meant as a fully working starting point for an open standard for signed,
+verifiable media, to move the conversation forward. If the community builds something
+better, or a standards body takes the format further, that is a good outcome.
 
 | TLS | framemark |
 |---|---|
@@ -42,9 +61,10 @@ Two consequences shape the rest of this document:
   format* on top; images, audio and documents can get their own formats against the same
   registry.
 - **Trust comes from openness, not lock-in.** A single provider that alone decides who is
-  who is a single root of trust (the problem this design removes, T6). framemark's
-  position comes from being the most trusted and easiest operator of an open, auditable
-  system, as the leading CAs and Cloudflare are for TLS.
+  who is a single root of trust (the problem this design removes, T6). framemark is open
+  from the start: the signing and verification code is open source, the registry's records
+  and log are public, anyone can mirror the log, and every client checks the registry's
+  answers itself.
 
 ---
 
@@ -1183,21 +1203,21 @@ So identity statements are open to more than one attester:
 framemark remains the main attester and the easiest path; its credibility comes from
 being one auditable participant, not the only one.
 
-### 4.10 The service layer
+### 4.10 Services around the protocol
 
 The open protocol (record formats, log, verification) is what makes the trust credible.
-framemark's product is the service layer around it, which is where value accrues in the
-TLS world too (nobody charges per handshake, and basic domain validation trends to free):
+The services around the protocol are run to make it usable, free for everyone. The clients that use them (CLI, SDK, extension) are open
+source and check every answer against the public log.
 
-| Service | For | Notes |
+| Service | For | What it does |
 |---|---|---|
-| Registry and log operation, mirrors, witnesses | Everyone | Free to read; reliability and reach are the product |
-| Identity verification above `domain` (organization, person) | Creators, newsrooms, brands | The main premium tier, like OV/EV certificates |
-| Trusted timestamping (`anchor`) | Newsrooms, high-value creators | Metered; protects archives against key compromise |
-| Hosted and pipeline signing via delegated keys | Creators without their own tooling, encoders, CDNs | Convenience; creator keeps their root key |
-| Verification SDK, API and player badges | Platforms, players, browsers | The distribution side; network effects |
-| Key management: teams, devices, rotation, monitoring and alerts, audit | Organizations | Recurring, enterprise |
-| C2PA-compatible certificates | Anyone in the Content Credentials ecosystem | Interop and reach |
+| Registry and log operation, mirrors, witnesses | Everyone | Free to read; anyone can copy and check the log |
+| Identity verification above `domain` (organization, person) | Creators, newsrooms, brands | Stronger assurance levels, like OV/EV certificates |
+| Trusted timestamping (`anchor`) | Anyone who signs | Keeps a video verifying after its key is compromised, rotated or expired |
+| Hosted and pipeline signing via delegated keys | Creators without their own tooling, encoders, CDNs | Signing without local tools; the creator keeps their root key |
+| Verification SDK, API and player badges | Platforms, players, browsers | Checking a video anywhere it plays |
+| Key management: teams, devices, rotation, monitoring and alerts, audit | Organizations | Keys for many people and machines |
+| C2PA-compatible certificates | Anyone in the Content Credentials ecosystem | Interop with Content Credentials |
 
 ### 4.11 Recent validity, revocation and expiry (implemented)
 
