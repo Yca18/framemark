@@ -24,6 +24,10 @@ The idea is the one behind a signed software download, or DKIM for email. A publ
 
 framemark is open source (MIT) and open from the start. The signing tool, the verifier, the SDK and the browser extension are public code; the registry's records and log are public data, mirrored independently, and every client checks the registry's answers itself, so anyone can check a video without trusting the operator. It is not a business. It exists to make video more trustworthy, and it has no paid tiers.
 
+The registry aims to be for media what Let's Encrypt is for the web: free, automated issuance, with every binding in a public log. Claiming a domain uses the same kind of proof as Let's Encrypt's ACME protocol [R24]: a DNS record or a file on the site. Today it is a starting point, one hosted service plus an independent mirror, not yet the high availability a standard needs. Its server code is not public yet, because it holds abuse defenses, such as rate limits and lookalike-name detection, that are easier to get around once published; we would like to publish it once those are split out. Nothing depends on trusting it: every client checks the registry's answers against the public log.
+
+framemark is meant as a fully working starting point for an open standard for signed, verifiable video (and audio, once that is covered), to move the conversation forward. It is not meant to be the last word: if the community builds something better, or a standards body takes the format further, that is a good outcome.
+
 In the repository's experiments, the default mark (`dctmark`) verifies 100% of frames after H.264 re-encodes down to CRF 40, rescales to 480p and 360p, and YouTube-like renditions (`docs/verification-markers.md`). Letterboxed 9:16 copies also verify, because the verifier removes the bars first.
 
 framemark is honest about its limits. A result says "Signed by X", never "true". It proves who published a video, not that the video is real. Re-signing and bad actors with valid identities are addressed with visible signals and due process, not with claims that cryptography cannot keep.
@@ -240,4 +244,5 @@ Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROAD
 - [R21] D. Moody et al., NIST, *Transition to Post-Quantum Cryptography Standards*, NIST IR 8547 (final), October 2026, Table 2. https://csrc.nist.gov/pubs/ir/8547/final
 - [R22] Cryptography Incident Review Group, "Initial Assessment of Anthropic's Findings on Lattice Cryptography", 30 November 2026. https://cirg.org/statements/1/
 - [R23] J. D. Cook, "Cryptography rumors are getting more specific", 5 December 2026 (reports the rumor; not a published result). https://www.johndcook.com/blog/2026/12/05/dlp-attack/
+- [R24] R. Barnes, J. Hoffman-Andrews, D. McCarney, J. Kasten, *Automatic Certificate Management Environment (ACME)*, RFC 8555, March 2019. https://www.rfc-editor.org/rfc/rfc8555
 - framemark repository: `docs/trust-registry.md`, `docs/threat-model-adoption.md`, `docs/verification-markers.md`, and the scripts each figure names.

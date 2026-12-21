@@ -33,6 +33,18 @@ cryptography without asking the CA. framemark plays the CA and transparency-log 
 media. Creators (or their pipelines) sign content themselves; framemark vouches for *who
 the key belongs to*.
 
+The model for running it is Let's Encrypt: free, automated issuance, proved with the same
+kinds of evidence as ACME (a DNS record or a `.well-known` file), with every binding in a
+public log. Today the registry is a starting point, one hosted service plus an independent
+mirror, and the high availability a standard needs is work still to do. Its server code is
+not public yet because it holds abuse defenses (rate limits, lookalike-name detection) that
+are easier to get around once published; the intent is to publish it once those are split
+out. Clients never depend on it being honest: they check every answer against the log.
+
+framemark is meant as a fully working starting point for an open standard for signed,
+verifiable media, to move the conversation forward. If the community builds something
+better, or a standards body takes the format further, that is a good outcome.
+
 | TLS | framemark |
 |---|---|
 | CA validates domain / organization, issues a certificate | Registry checks identity proofs, logs a key binding and assurance statements |
