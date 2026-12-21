@@ -20,6 +20,10 @@ People can no longer tell from the pixels whether a video is what it claims to b
 
 framemark signs video frame by frame with Ed25519. It stores the evidence in two forms that survive distribution: marks embedded in the picture, and signed perceptual hashes of each frame (the whole frame plus a 4×4 grid of tiles). A public trust registry binds signing keys to domains and platform accounts. The registry is an append-only Merkle transparency log, like Certificate Transparency. Any viewer can check a downloaded or re-encoded copy on their own device, without trusting the platform that served it.
 
+The idea is the one behind a signed software download, or DKIM for email. A publisher signs with a private key that only they hold, and anyone checks the signature with the matching public key; the check fails if the file was changed. DKIM adds the part that ties a key to a name: a domain publishes its key, and any mail server can confirm that a message came from that domain without contacting it. framemark does both for video, in a form that survives re-encoding. Nothing is encrypted: a signed video plays like any other.
+
+framemark is open source (MIT) and open from the start. The signing tool, the verifier, the SDK and the browser extension are public code; the registry's records and log are public data, mirrored independently, and every client checks the registry's answers itself, so anyone can check a video without trusting the operator. It is not a business. It exists to make video more trustworthy, and it has no paid tiers.
+
 In the repository's experiments, the default mark (`dctmark`) verifies 100% of frames after H.264 re-encodes down to CRF 40, rescales to 480p and 360p, and YouTube-like renditions (`docs/verification-markers.md`). Letterboxed 9:16 copies also verify, because the verifier removes the bars first.
 
 framemark is honest about its limits. A result says "Signed by X", never "true". It proves who published a video, not that the video is real. Re-signing and bad actors with valid identities are addressed with visible signals and due process, not with claims that cryptography cannot keep.
