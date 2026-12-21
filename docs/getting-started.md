@@ -1,9 +1,59 @@
 # Getting started
 
-This guide takes a creator from nothing to a signed video that anyone can check, and
-shows viewers how to check one. Every command here was run against a local registry;
-the output is real, trimmed. The examples use the fake domain `example.test`: use your
-own domain.
+- **[For viewers](#for-viewers):** check who made a video you're watching, and that nobody
+  changed it. A browser extension, a few minutes.
+- **[For creators](#for-creators):** sign your videos so viewers can check them. A
+  command-line tool, a key and a domain you control.
+
+## For viewers
+
+framemark checks a video against its creator's signature while it plays. A tab on the video's
+top edge shows the verdict, and the extension's toolbar icon shows the same color. Nothing is
+ever drawn inside the picture.
+
+### Check videos in Chrome
+
+1. Add the [framemark extension to Chrome](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
+    on your computer.
+2. Click its toolbar icon and turn it on for YouTube. It asks for access to that site only.
+3. Play a video. The badge reads "checking…" for a few seconds, then gives its verdict.
+
+To see every verdict, play the videos on the [demo videos page](demo-videos.md): signed,
+tampered, shuffled and trimmed copies of the same public-domain launch footage.
+
+### What the badge tells you
+
+- **Green, "Signed by example.org":** the frames are the ones its creator signed, and the
+  registry ties their key to that domain.
+- **Amber, such as "Excerpt · signed by example.org":** signed, but with something to know.
+  Only part of the video is here, or it's cropped, or something is drawn over its edges, or the
+  name looks like another creator's. The badge says which.
+- **Red, "Changed since signing":** frames were changed, cut out or reordered after signing, or
+  the key isn't the creator's any more.
+- **Gray, "No framemark signature found":** nothing to check. The video was never signed, or
+  its signature didn't survive. Most videos online aren't signed yet.
+
+"Signed by example.org" means the owner of example.org signed it. It doesn't mean the video is
+true: whether to believe example.org is up to you. That's why the badge never says "verified"
+or "authentic".
+
+### What it can't do yet
+
+- **Computers only.** The extension runs in desktop Chrome. Checking on a phone, from the share
+  menu, is planned but not built yet.
+- **The picture, not the sound.** A signed video with its soundtrack replaced still shows green.
+  Signing the audio is on the roadmap.
+- **Not DRM-protected video,** such as paid streaming services: the browser doesn't let
+  extensions read those frames, so the badge reads "Can't check this video".
+
+Have a video file instead? The command line checks files: see
+[Check a video file](#7-check-a-video-file).
+
+## For creators
+
+This part takes a creator from nothing to a signed video that anyone can check. Every
+command here was run against a local registry; the output is real, trimmed. The examples
+use the fake domain `example.test`: use your own domain.
 
 The public registry is `https://registry.framemark.io`. Its log is
 append-only and permanent: whatever you register, anchor or publish there stays in it.
@@ -116,54 +166,54 @@ production yet, so today only domains work.
 
 1. Start registration. Without `-y` it prints what to publish and waits:
 
-   ```bash
-   framemark register example.test --key my-key.pem
-   ```
+    ```bash
+    framemark register example.test --key my-key.pem
+    ```
 
-   ```
-   Using key my-key.pem  (key id 2f6601695f59a3c9…)
+    ```
+    Using key my-key.pem  (key id 2f6601695f59a3c9…)
 
-   Prove you control the domain with EITHER:
-     DNS   TXT  _framemark.example.test  "framemark-v1 key=2f6601695f59a3c912e888a3b004e731c353c3a785616133ebc11e06ff4ba11f"
-     HTTPS publish example.test.framemark.json at https://example.test/.well-known/framemark.json
+    Prove you control the domain with EITHER:
+      DNS   TXT  _framemark.example.test  "framemark-v1 key=2f6601695f59a3c912e888a3b004e731c353c3a785616133ebc11e06ff4ba11f"
+      HTTPS publish example.test.framemark.json at https://example.test/.well-known/framemark.json
 
-   Published? Submit registration now [Y/n]:
-   ```
+    Published? Submit registration now [Y/n]:
+    ```
 
-   It also writes `example.test.framemark.json` in the current folder.
+    It also writes `example.test.framemark.json` in the current folder.
 
 2. Publish **one** of them:
-   - **DNS:** in your DNS provider, add a `TXT` record. Name/host `_framemark`
-     (some providers want the full `_framemark.example.test`). Value: the quoted
-     `framemark-v1 key=…` string. Wait a few minutes, then check with
-     `dig +short TXT _framemark.example.test`.
-   - **File:** upload `example.test.framemark.json` so it is served at
-     `https://example.test/.well-known/framemark.json`, over HTTPS. A redirect to
-     `https://www.example.test/...` is fine; a redirect to any other host is refused. Check with
-     `curl -L https://example.test/.well-known/framemark.json`. Site builders such as
-     Squarespace can't serve a file at that path, so use the DNS record there.
+    - **DNS:** in your DNS provider, add a `TXT` record. Name/host `_framemark`
+      (some providers want the full `_framemark.example.test`). Value: the quoted
+      `framemark-v1 key=…` string. Wait a few minutes, then check with
+      `dig +short TXT _framemark.example.test`.
+    - **File:** upload `example.test.framemark.json` so it is served at
+      `https://example.test/.well-known/framemark.json`, over HTTPS. A redirect to
+      `https://www.example.test/...` is fine; a redirect to any other host is refused. Check with
+      `curl -L https://example.test/.well-known/framemark.json`. Site builders such as
+      Squarespace can't serve a file at that path, so use the DNS record there.
 
 3. Press Enter. The registry checks the proof and logs the key:
 
-   ```
-   ✓ Registered example.test at log index 0 (tree size 1).
-   Sign videos with: framemark sign VIDEO --key my-key.pem --creator-id example.test
-   ```
+    ```
+    ✓ Registered example.test at log index 0 (tree size 1).
+    Sign videos with: framemark sign VIDEO --key my-key.pem --creator-id example.test
+    ```
 
-   Use `--method dns` or `--method well-known` to try only one. Use `-y` to skip the
-   prompt when the proof is already live.
+    Use `--method dns` or `--method well-known` to try only one. Use `-y` to skip the
+    prompt when the proof is already live.
 
 4. Check it:
 
-   ```bash
-   framemark lookup example.test
-   ```
+    ```bash
+    framemark lookup example.test
+    ```
 
-   ```
-   example.test  [domain verified]  — example.test, verified against log checkpoint of size 1
-     identity: fresh (last verified 2026-11-30T21:49:45+00:00)
-     active    2f6601695f59a3c9…  added at index 0
-   ```
+    ```
+    example.test  [domain verified]  — example.test, verified against log checkpoint of size 1
+      identity: fresh (last verified 2026-11-30T21:49:45+00:00)
+      active    2f6601695f59a3c9…  added at index 0
+    ```
 
 **Keep the proof published.** The registry re-checks domains regularly. Verifiers stop
 trusting an identity that hasn't been re-verified within 30 days. If a check fails, fix
@@ -175,9 +225,9 @@ Open `https://registry.framemark.io/claim`:
 
 1. Choose **A website or organization**.
 2. **Create a new key** (made in your browser and downloaded; never uploaded), or
-   load an existing `.pem` without a passphrase.
+    load an existing `.pem` without a passphrase.
 3. Enter your domain, press **Show what to publish**, publish the DNS record or the
-   file, then press **Check**.
+    file, then press **Check**.
 
 The page shows the `framemark sign` command to use next.
 
@@ -281,9 +331,9 @@ The benchmark numbers behind this are in [verification-markers.md](verification-
 If you can, also post the signed file somewhere that keeps it byte for byte (your own
 site), and link to it.
 
-## 7. Verify a video (for viewers)
+## 7. Check a video file
 
-You need the CLI installed (section 2). It checks the framemark registry by default, so:
+To check your own signed video, or any file someone sent you, use the CLI (section 2). It checks the framemark registry by default, so:
 
 ```bash
 framemark verify talk.signed.mp4
@@ -318,20 +368,8 @@ Other ways to check:
 
 ### Try it on real uploads
 
-These videos were signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
-Each clip is signed in two marker styles (see [Choosing a style](#choosing-a-style)):
-
-| Video | dctmark | edgestrip |
-|---|---|---|
-| Earth A | [youtu.be/dF-NYPY5GVs](https://youtu.be/dF-NYPY5GVs) | [youtu.be/cUksHkKDNTU](https://youtu.be/cUksHkKDNTU) |
-| Earth B | [youtu.be/oDKiTH0qAnU](https://youtu.be/oDKiTH0qAnU) | [youtu.be/AQSH4AuhYAg](https://youtu.be/AQSH4AuhYAg) |
-| Earth C | [youtu.be/E2FTcwzaFrM](https://youtu.be/E2FTcwzaFrM) | [youtu.be/47AN7KxQIhQ](https://youtu.be/47AN7KxQIhQ) |
-| Apollo 11 | [youtu.be/t248wAkYvJg](https://youtu.be/t248wAkYvJg) | [youtu.be/bfQvTIR8hkA](https://youtu.be/bfQvTIR8hkA) |
-
-Two tampered copies of Earth A, which should fail:
-
-- 2 seconds cut out: [youtu.be/pQWY48R2A5E](https://youtu.be/pQWY48R2A5E)
-- A region blacked out: [youtu.be/iqCrR0xvx84](https://youtu.be/iqCrR0xvx84)
+The [demo videos page](demo-videos.md) has signed and tampered uploads on YouTube, which
+re-encodes everything. Play them with the [Chrome extension](#check-videos-in-chrome).
 
 ### Reading the result
 
