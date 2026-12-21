@@ -23,7 +23,7 @@ whether one threshold can separate honest copies from edits, and at what window 
   300 to 3,400 Hz. Take the 32 differences between neighboring bands, and keep the sign of
   how each difference changes from the previous frame. This is the Haitsma–Kalker
   fingerprint.
-- **The input:** each frame's 64 ms of audio, mixed to mono at 8 kHz, centered on the middle
+- **The input:** each frame's 128 ms of audio, mixed to mono at 8 kHz, centered on the middle
   of the frame.
 - **The quiet bit:** set when the frame is more than 30 dB quieter than the clip's loud parts
   (its 95th percentile).
@@ -39,13 +39,15 @@ before compression. Hashes like these don't compress much. Today's manifest runs
 1. **Find the offset.** Find the copy's constant audio offset within ±80 ms; encoder delay and
    container edit lists shift honest copies by a few milliseconds. In the benchmark, every
    honest copy and every edit except the 120 ms shift aligned at 0 ms.
-2. **Compare each frame.** Take each frame's bit error rate over the copy's 24 most confident
-   bits, skipping its 8 weakest. When the quiet bits differ, the frame counts as 0.5. When
-   both are quiet, it counts as 0.
+2. **Compare each frame.**
+   - **Signed loud:** take the bit error rate over the copy's 24 most confident bits,
+     skipping its 8 weakest. A muted or replaced word fails here.
+   - **Signed quiet:** skip the frame, unless the copy is at least 6 dB above the quiet line
+     there (sound added to a pause), which counts as 0.5.
 3. **Average over 200 ms.** Average over a sliding window of 6 frames. If any window is above
    the threshold, the sound changed.
-4. **Set the threshold.** About 0.33 on this benchmark (honest worst 0.285, hardest edit
-   0.375). It needs more clips before it's fixed (section 4).
+4. **Set the threshold.** About 0.25 on this benchmark (honest worst 0.13, hardest edit 0.38).
+   It needs more clips before it's fixed (section 4).
 
 **P4. The sound gets its own verdict.** A sound mismatch never turns the picture's verdict red
 by itself; the badge says which part failed:
@@ -59,7 +61,7 @@ derived-work record, like #24's, could later cover dubbing.
 
 **P5. A new manifest version.** Older clients keep checking the picture of new videos and say
 they can't check the sound. Signing needs no new dependency: ffmpeg already decodes the
-audio, and the hash is a few FFTs. The 64 ms window hashed 60 s of audio in 8 ms on one core
+audio, and the hash is a few FFTs. The 128 ms window hashed 60 s of audio in 15 ms on one core
 (numpy, M3 Max).
 
 **P6. Order of work:** the CLI and SDK first, for whole files. Then the extension, which reads
@@ -68,9 +70,11 @@ cross-origin media, and DRM video, which is out as it is for the picture.
 
 ## 3. What the benchmark shows
 
-**The clips.** There are six clips, 20–32 s each. Most of them are synthetic, so section 4
-matters:
-- the Apollo 11 "one small step" radio audio (NASA, public domain), crackle included;
+**The clips.** There are seven clips, 20–32 s each:
+- two real recordings, both public domain: the Apollo 11 "one small step" radio audio
+  (NASA), crackle included, and the "ask not" passage of Kennedy's 1961 inaugural address.
+  The Kennedy passage comes from the Joint Inaugural Committee's film, which the JFK Library
+  lists as USG-17 and marks "Public Domain";
 - three text-to-speech voices;
 - one of those voices over a campfire recording at −12 dB;
 - a sung, tonal voice, standing in for music.
@@ -86,46 +90,62 @@ change, loudness normalization to −14 LUFS (YouTube's target), and AAC → Opu
 - the whole track delayed 120 ms;
 - 500 ms made 6 dB louder.
 
-| Window | Skip weakest | Averaged over | Honest worst | Hardest edit | Margin | Edits caught |
-|---|---|---|---|---|---|---|
-| 64 ms | 8 of 32 | 200 ms | 0.285 | 0.375 (150 ms splice) | +0.090 | 42 of 42 |
-| 64 ms | none | 200 ms | 0.312 | 0.406 | +0.094 | 42 of 42 |
-| 128 ms | 8 of 32 | 200 ms | 0.326 | 0.382 | +0.056 | 42 of 42 |
-| 64 ms | 8 of 32 | 500 ms | 0.139 | 0.150 | +0.011 | 42 of 42 |
-| 256 ms | 8 of 32 | 200 ms | 0.417 | 0.347 | −0.070 | 37 of 42 |
+**One hand-made edit flips Kennedy's meaning, in his own voice.** "ask not what your country can
+do for you — ask what you can do for your country" becomes "ask what your country can do for
+you". The edit:
+- replaces "not" with the room tone from the pause before it;
+- cuts the second half of the sentence;
+- brings the applause forward to fill the gap.
 
-"Edits caught" leaves out the louder word; "Honest worst" leaves out AAC at 32 kbit/s.
-`docs/bench/audio.md` has every setting and edit.
+The clip keeps its length, so the picture would still match: only the sound changed. It went
+through every honest re-encode above.
 
-- **Short windows win.** A 256 ms window smears each frame's hash over ±128 ms, so honest
-  noise rises and a 150 ms splice blurs away: it misses edits. The same holds for averaging:
-  500 ms dilutes a 150 ms splice almost to the honest level.
-- **The hardest honest copies are low-bitrate and repeated encodes:** Opus at 32 kbit/s on the
-  Apollo radio audio, and the three-encode chain. Background noise under speech came next.
-- **AAC at 32 kbit/s** (worst 0.319) is close to the threshold. That's below YouTube's lowest
-  audio stream (about 48 kbit/s), but a copy made by a messaging app might be that low.
-- **The quiet bit is what catches a muted word.** Muted frames turn quiet while the signed ones
-  aren't, so they score 0.5. Without it, a verifier that skips silence would pass a deleted word.
-- **A word made 6 dB louder passes** (at most 0.17). The hash compares energies, so a level
+| Window | Skip weakest | Averaged over | Honest worst | Hardest edit | Margin | Edits caught | Kennedy flip |
+|---|---|---|---|---|---|---|---|
+| **128 ms** | **8 of 32** | **200 ms** | **0.132** | **0.382** | **+0.250** | **49 of 49** | **0.604** |
+| 64 ms | 8 of 32 | 200 ms | 0.146 | 0.347 | +0.201 | 49 of 49 | 0.618 |
+| 128 ms | none | 200 ms | 0.203 | 0.406 | +0.203 | 49 of 49 | 0.589 |
+| 256 ms | 8 of 32 | 200 ms | 0.181 | 0.326 | +0.146 | 49 of 49 | 0.625 |
+| 128 ms | 8 of 32 | 500 ms | 0.083 | 0.158 | +0.075 | 49 of 49 | 0.561 |
+
+- **What the columns mean:** "Hardest edit" is a 150 ms same-voice splice in every row.
+  "Edits caught" leaves out the louder word. "Honest worst" leaves out AAC at 32 kbit/s,
+  which scored 0.174 on the proposed setting, still under the threshold.
+  `docs/bench/audio.md` has every setting and edit.
+
+- **The Kennedy flip fails clearly:** 0.56–0.63 on every re-encode and setting, against an
+  honest worst of 0.13. Its own pause and applause don't hide it.
+- **The quiet bit needs a margin.** Without one, room hiss sitting near the quiet line flipped
+  back and forth in honest copies. That doubled the honest worst (0.33 on the Kennedy film after
+  loudness normalization) and nearly closed the margin. With the 6 dB margin in P3, the same
+  copy scores 0.
+- **Averaging longer dilutes short edits.** Over 500 ms, the 150 ms splice almost reaches the
+  honest level. A 200 ms average is the setting that keeps it clear.
+- **The window length matters less.** Windows of 64, 128 and 256 ms all separate honest copies
+  from edits; 128 ms has the widest margin.
+- **The hardest honest copies:** low bitrates and repeated encodes, such as Opus at 32 kbit/s,
+  the three-encode chain and AAC at 32 kbit/s, and speech over background noise.
+- **A word made 6 dB louder passes** (at most 0.06). The hash compares energies, so a level
   change cancels out. That's the same property that makes loudness normalization pass.
   Emphasis changes meaning only slightly, so this is accepted rather than fixed.
-- **A 120 ms shift fails** (0.73): the offset search stops at ±80 ms. Where that limit should
+- **A 120 ms shift fails** (0.64): the offset search stops at ±80 ms. Where that limit should
   sit is open: honest copies needed 0 ms here, and lip-sync tolerance is about 45 ms early to
   125 ms late (ITU-R BT.1359).
 
 ## 4. Open before building
 
-- **Real recordings.** The clips are mostly synthetic speech, which is cleaner than a
-  microphone in a room. The margin needs to hold on public-domain recordings: speeches,
-  interviews, press briefings, crowd and wind noise. That includes a real round trip through
-  YouTube: our demo videos already carry the Apollo 11 soundtrack.
+- **More real recordings.** Two of the seven clips are real. The margin needs to hold on many
+  more public-domain recordings: speeches, interviews, press briefings, crowd and wind noise.
+  That includes a real round trip through YouTube: our demo videos already carry the Apollo 11
+  soundtrack.
 - **HE-AAC.** YouTube's lowest stream uses HE-AAC, which rebuilds the high frequencies; it
   isn't in this run.
 - **Music.** The 300–3,400 Hz band is a speech band. Songs and scores may want a wider one,
   but a wider band costs no extra bits.
 - **A real cloned voice.** The "different voice" here is a stock text-to-speech voice. A clone
-  of the speaker's own voice saying a short word is the case that matters most.
-- **The tail.** Six clips give a handful of worst cases. The threshold should come from
+  of the speaker's own voice saying a short word is the case that matters, although the
+  Kennedy flip shows that the speaker's own words, rearranged, are caught.
+- **The tail.** Seven clips give a handful of worst cases. The threshold should come from
   hundreds of honest copies, as the picture's tolerances did.
 - **The browser.** Whether Web Audio capture in the extension gives the same hashes as the
   CLI's ffmpeg decode, and what it costs per second of playback.

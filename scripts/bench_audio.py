@@ -5,7 +5,7 @@ scripts/bench_audio.py — could a per-frame audio hash pass honest re-encodes a
 A prototype for roadmap #30 (docs/design-30-audio.md). Nothing here is in the signing format.
 For each clip it computes one 32-bit band-energy hash per video frame (30 fps): the sign of how
 the energy difference between neighboring frequency bands changes from one frame to the next,
-the classic Haitsma-Kalker fingerprint, plus a 1-bit "quiet" flag. Then it compares:
+the classic Haitsma-Kalker fingerprint, plus a 1-bit "quiet" flag (signed frames more than 30 dB under the clip's loud parts). Then it compares:
 
 * honest copies: AAC 128/64/32 kbit/s, Opus 96/32, MP3 96, a 6 dB gain change, EBU loudness
   normalization to -14 LUFS (what YouTube aims at), and AAC -> Opus -> AAC in a row;
@@ -45,6 +45,7 @@ SOFT = (0, 8)                  # how many of the copy's least confident bits per
 KS = (6, 15)                   # sliding window: 200 ms, 500 ms
 OFFSETS_MS = range(-80, 81, 4)
 QUIET_DB = 30.0                # quiet = more than 30 dB under the clip's 95th-percentile level
+QUIET_MARGIN_DB = 6.0          # a copy counts as loud where signed was quiet only this far above the line
 MASTER_SR = 44100
 
 HONEST = {
@@ -121,8 +122,8 @@ def fingerprint(x: np.ndarray, win_ms: int, n_frames: int | None = None, offset_
     scale = energy[1:, :-1] + energy[1:, 1:] + energy[:-1, :-1] + energy[:-1, 1:]
     conf = np.abs(f) / scale
     level = 10 * np.log10(energy[1:].sum(axis=1))
-    quiet = level < np.percentile(level, 95) - QUIET_DB
-    return f > 0, conf, quiet
+    above = level - (np.percentile(level, 95) - QUIET_DB)     # dB above the quiet line
+    return f > 0, conf, above
 
 
 def frame_ber(signed, copy, soft: int) -> np.ndarray:
@@ -135,8 +136,12 @@ def frame_ber(signed, copy, soft: int) -> np.ndarray:
         weakest = np.argsort(cc, axis=1)[:, :soft]
         np.put_along_axis(trust, weakest, False, axis=1)
     ber = ((sb != cb) & trust).sum(axis=1) / trust.sum(axis=1)
-    ber = np.where(sq & cq, 0.0, ber)            # both quiet: nothing to compare
-    ber = np.where(sq != cq, 0.5, ber)           # one quiet, one not: a change
+    # Signed quiet: skip the frame unless the copy is clearly loud there (sound added to a
+    # pause). Room hiss near the line flips back and forth in honest copies, hence the margin.
+    # Signed loud: always compare the bits; a muted or replaced word fails on them.
+    signed_quiet = sq < 0
+    ber = np.where(signed_quiet & (cq < QUIET_MARGIN_DB), 0.0, ber)
+    ber = np.where(signed_quiet & (cq >= QUIET_MARGIN_DB), 0.5, ber)
     return ber
 
 
@@ -216,6 +221,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("clips", nargs="+", type=Path)
     ap.add_argument("--other", type=Path, required=True, help="a different voice, for voice500")
+    ap.add_argument("--pair", nargs=2, action="append", default=[], metavar=("SIGNED", "EDITED"),
+                    help="a hand-made edit: the signed original and the edited copy, same length; "
+                         "the edited copy goes through every honest re-encode")
     ap.add_argument("--json", type=Path)
     ap.add_argument("--md", type=Path)
     a = ap.parse_args()
@@ -251,6 +259,27 @@ def main() -> None:
                 print(f"{clip.stem:22} {kind:8} {name:10} off={row['offset_ms']:+4d}ms  "
                       f"w128/s8/k6={row['w128_s8_k6']:.3f}", flush=True)
 
+        for signed_path, edited_path in a.pair:
+            sx = load(signed_path)
+            n = int(len(sx) / FS * FPS)
+            signed = {w: fingerprint(sx, w, n) for w in WINDOWS_MS}
+            src = work / f"{Path(edited_path).stem}.wav"
+            write_wav(load(edited_path, MASTER_SR), src)
+            for h in HONEST:
+                y = load(encode(src, h, work))
+                off = find_offset(signed[128], y, n)
+                row = {"clip": Path(signed_path).stem, "kind": "named", "copy": f"{Path(edited_path).stem}/{h}",
+                       "offset_ms": round(off * 1000)}
+                for w in WINDOWS_MS:
+                    c = fingerprint(y, w, n, off)
+                    for soft in SOFT:
+                        ber = frame_ber(signed[w], c, soft)
+                        for k in KS:
+                            row[f"w{w}_s{soft}_k{k}"] = round(worst_window(ber, k), 4)
+                rows.append(row)
+                print(f"{row['clip']:22} named    {row['copy']:24} off={row['offset_ms']:+4d}ms  "
+                      f"w64/s8/k6={row['w64_s8_k6']:.3f}", flush=True)
+
         x60 = np.tile(load(a.clips[0]), 4)[:60 * FS]
         speed = {}
         for w in WINDOWS_MS:
@@ -271,7 +300,9 @@ def main() -> None:
                              "of": len(vals)}
         counted = {t: p for t, p in per_tamper.items() if t not in NOT_MEANING}
         hardest = min(p["min"] for p in counted.values())
+        named = [r[st] for r in rows if r["kind"] == "named"]
         summary[st] = {"honest_max": thr, "stress_max": stress, "tampers": per_tamper,
+                       "named_min": min(named) if named else None,
                        "margin": round(hardest - thr, 4),
                        "caught": sum(p["caught_at_honest_max"] for p in counted.values()),
                        "of": sum(p["of"] for p in counted.values())}
@@ -310,6 +341,16 @@ def render_md(r: dict, clips: list[str]) -> str:
         lines.append(f"| {w[1:]} ms | {so[1:]} of 32 | {int(k[1:]) / 30 * 1000:.0f} ms | "
                      f"{v['honest_max']:.3f} | {v['stress_max']:.3f} | {v['margin']:+.3f} | {v['caught']}/{v['of']} | " +
                      " | ".join(f"{t['min']:.3f}" for t in v["tampers"].values()) + " |")
+    if any(v["named_min"] is not None for v in s.values()):
+        lines += ["", "**Hand-made edits** (`--pair`): the edited copy went through every honest re-encode; "
+                  "*Lowest* is its lowest worst-window BER over those, against the same honest max.", "",
+                  "| Window | Skip weakest bits | Sliding window | Honest max | Lowest | Caught |",
+                  "|---|---|---|---|---|---|"]
+        for st, v in s.items():
+            w, so, k = st.split("_")
+            lines.append(f"| {w[1:]} ms | {so[1:]} of 32 | {int(k[1:]) / 30 * 1000:.0f} ms | "
+                         f"{v['honest_max']:.3f} | {v['named_min']:.3f} | "
+                         f"{'yes' if v['named_min'] > v['honest_max'] else 'no'} |")
     lines += ["", "Seconds to hash 60 s of audio (one core, numpy): " +
               ", ".join(f"{w} ms window {t} s" for w, t in r["seconds_to_hash_60s"].items()) + ".", ""]
     return "\n".join(lines)
