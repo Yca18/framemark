@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import threading
 import time
 import urllib.error
@@ -659,10 +660,21 @@ class RegistryClient:
                 for cid, r in self._cache.items()
             },
         }
-        self._cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data))
-        tmp.replace(self._cache_path)
+        # The cache only saves lookups: a failed save must never fail a verify. Each save
+        # writes its own temp file, so verifies running at the same time can't move one
+        # another's file away (the last save wins, which is fine for a cache).
+        tmp = None
+        try:
+            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=self._cache_path.parent,
+                                        prefix=self._cache_path.name + ".", suffix=".tmp")
+            tmp = Path(name)
+            with os.fdopen(fd, "w") as f:
+                f.write(json.dumps(data))
+            tmp.replace(self._cache_path)
+        except OSError:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 
 
 class RegistryResolver:
