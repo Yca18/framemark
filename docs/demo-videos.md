@@ -3,9 +3,9 @@
 The [framemark YouTube channel](https://www.youtube.com/@framemark-io) has signed and
 deliberately tampered copies of the same public-domain clips, so you can see what the
 [Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) shows on each. Play one with the extension installed: a
-signed video should show a green badge, and a tampered one a red badge. Use version 0.2.7 or
-later: earlier versions could show red on a signed video played at 720p or below, and gray on a
-dctmark center swap.
+signed video should show a green badge, a trimmed one amber, and a tampered one red. Use version
+0.2.8 or later: 0.2.7 shows a trimmed copy as plain green, and earlier versions could show red
+on a signed video played at 720p or below, and gray on a dctmark center swap.
 
 All clips are from NASA's Artemis I launch from Kennedy Space Center, November 16, 2022
 (Artemis I Isolated Launch Views). NASA, public domain. NASA does not endorse framemark.
@@ -44,14 +44,31 @@ Each one is a signed video above, edited after signing in one of two ways:
 | Artemis I liftoff, vertical (Short) | dctmark | shuffled | [Watch](https://youtube.com/shorts/gNPd2zg52yM) |
 | Artemis I liftoff, vertical (Short) | edgestrip | shuffled | [Watch](https://youtube.com/shorts/UC7ESSB5CFU) |
 
+## Trimmed (expect amber)
+
+Each one is the signed launch video above with 8 of its 25 seconds cut from one end, and nothing
+else changed. Every frame left is signed and plays in order, so nothing shown was changed, but
+the viewer is told what was left out: the badge reads "Excerpt · signed by identity.framemark.io"
+and names the part of the signed video the copy is.
+
+| Video | Style | Cut | Badge says | Link |
+|---|---|---|---|---|
+| Artemis I launch | dctmark | first 8 seconds | 0:08–0:25 of a 0:25 video; the first 0:08 is not in it | [Watch](https://youtu.be/yzEdxaSnUh8) |
+| Artemis I launch | edgestrip | last 8 seconds | 0:00–0:17 of a 0:25 video; the last 0:08 is not in it | [Watch](https://youtu.be/yj2Neij8GGE) |
+
 ## How they were checked
 
 Every upload file was checked with the CLI against the production registry
 (`framemark verify FILE --registry https://registry.framemark.io`) before it went to YouTube.
 The signed copies verify as TRUSTED. The tampered copies fail, including after being
-re-encoded to 720p and 480p.
+re-encoded to 720p and 480p. The trimmed copies fail too, by design: on a file, the CLI checks
+for the complete signed video, so a cut opening is a discontinuity at frame 0 and a cut ending
+never reaches the last signed frame.
 
 Every video was then played on YouTube with the store's extension 0.2.7 (December 18, 2026).
 The signed videos showed green from the first check to the end, and the tampered ones showed
 red, "Changed since signing". The landscape videos were played at 1080p and 720p, and the
 Shorts at 720p.
+
+The trimmed videos were played on YouTube with the store's extension 0.2.8 (December 21, 2026).
+Both showed amber "Excerpt", with the ranges in the table, from the first check to the end.
