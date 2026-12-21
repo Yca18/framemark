@@ -32,7 +32,7 @@ In the repository's experiments, the default mark (`dctmark`) verifies 100% of f
 
 framemark is honest about its limits. A result says "Signed by X", never "true". It proves who published a video, not that the video is real. Re-signing and bad actors with valid identities are addressed with visible signals and due process, not with claims that cryptography cannot keep.
 
-Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are planned (section 11).
+Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. The Chrome extension checks videos on YouTube. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are proposed (section 11).
 
 ## 2. The problem
 
@@ -205,19 +205,36 @@ framemark complements C2PA. It does not compete with it.
 
 ## 11. Roadmap: built vs. planned
 
-Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md).
+Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md), which has the detail and current status of each item.
 
-| Built (in the repository and production) | Planned or open |
-|---|---|
-| Frame-by-frame Ed25519 signing; six marker styles; `dctmark` default | Browser extension in the Chrome Web Store (#20); mobile share-sheet verifier (P9) |
-| Manifest format 3: tile hashes, overlay PARTIAL in the CLI, SDK and `/v1/verify`, interior-tile check (#16, #18) | Flag unsigned uploads from creators who always sign (#23, proposed) |
-| Trust registry: Merkle log, signed heads, witness cosigning, mirrors, Postgres | Recruit outside witnesses and mirrors (#14) |
-| Domain and platform sign-in identities, freshness reminders, revocation, disputes, 72-hour takeover time-lock | Abuse policy: flag records, probation, rate limits (P4, proposed) |
-| Lookalike warnings (UTS #39), "Signed by" wording, foreign-mark detection | Provenance claims captured / edited / generated (P5, proposed) |
-| Anchoring by default, hosted-signing anchoring, offline proof bundles in the MP4 | Read device C2PA; device-attested keys (P8) |
-| Manifest store by video tag; "First signed by" index; position-free frame index for trimmed clips and centered crops (P7) | Fingerprints that survive mirroring, zoom and off-center crops (P7, research) |
-| Letterbox and pillarbox removal; vertical and square crops (format 4) and signed "derived from" records (#24); C2PA record on signing; manifests in mirrors, abuse-case tests for every audited trust path (#17, #19) | Declaring a portrait crop as derived from a landscape source (#24 follow-up) |
-| Ed25519 signatures throughout (section 6) | Post-quantum ML-DSA signatures alongside Ed25519, planned for 2027, before NIST deprecates EdDSA after 2030 (#28) |
+### Built
+
+In the repository, and running at registry.framemark.io:
+
+- **Signing.** Frame-by-frame Ed25519 signing with six marker styles, `dctmark` by default. Manifest format 3 adds tile hashes for the interior-tile check (#16). Format 4 signs a center crop window per frame, so vertical and square copies verify as "cropped" (#24). Signing can also write signed "derived from" records (#24) and a C2PA record. 1080p30 signs in about real time (#21).
+- **Verification.** Overlays read as PARTIAL, never a plain pass, in the CLI, SDK and `/v1/verify` (#18). Letterbox and pillarbox bars are removed before checking. A position-free frame index finds trimmed copies and centered crops (P7). Foreign framemark marks are reported, lookalike names are flagged (UTS #39), and results say "Signed by", never "Verified".
+- **Trust registry.** A Merkle log with signed tree heads, witness cosigning and mirrors. Identities from domain proofs and platform sign-in, with freshness reminders, revocation, disputes and a 72-hour takeover time-lock. Anchoring by default, and offline proof bundles in the MP4. A manifest store by video tag and a "first signed by" index. Clients fall back to a public mirror when the registry is down (#26). Every audited trust path has an abuse-case test (#17, #19).
+- **Clients.** The `framemark` CLI and Python SDK on PyPI (#12). The Chrome extension, in the Chrome Web Store with a reproducible build, checks YouTube videos as they play and marks trimmed copies as excerpts (#20).
+
+### Planned or open
+
+Planned:
+
+- Outside witnesses and mirrors: three independent witness organizations and two mirrors (#14).
+- Post-quantum ML-DSA signatures alongside Ed25519, planned for 2027, before NIST deprecates EdDSA after 2030 (#28).
+
+Proposed, not yet decided:
+
+- Mobile verification: a share-sheet app for iOS and Android that reuses the extension's verifier (P9).
+- Audio: sign and check the soundtrack too (#30).
+- Catching small local edits, such as lip-sync and changed details (#32).
+- Identity beyond DNS: more identity authorities (#33), and witnesses that re-check identity proofs (#29).
+- Hardware-backed keys and key recovery (#25).
+- framemark as C2PA's durable binding (#27); reading C2PA from capture devices and device-attested keys (P8).
+- Flagging unsigned uploads from creators who always sign (#23).
+- Excerpts and compilations with several signers (#34), and saying "doesn't match what X signed" (#35).
+- Fingerprints that survive mirroring, zoom and off-center crops (P7, research).
+- Policy and format decisions: an abuse policy (P4) and a signed provenance claim of captured, edited or generated (P5).
 
 ## References
 
