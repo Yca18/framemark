@@ -64,7 +64,7 @@ Two consequences shape the rest of this document:
   who is a single root of trust (the problem this design removes, T6). framemark is open
   from the start: the signing and verification code is open source, the registry's records
   and log are public, anyone can mirror the log, and every client checks the registry's
-  answers itself. It is not run to make money; it exists to make video more trustworthy.
+  answers itself.
 
 ---
 
@@ -1206,8 +1206,7 @@ being one auditable participant, not the only one.
 ### 4.10 Services around the protocol
 
 The open protocol (record formats, log, verification) is what makes the trust credible.
-framemark is not a business: the services around the protocol are run to make it usable,
-for everyone, with no paid tiers. The clients that use them (CLI, SDK, extension) are open
+The services around the protocol are run to make it usable, free for everyone. The clients that use them (CLI, SDK, extension) are open
 source and check every answer against the public log.
 
 | Service | For | What it does |
