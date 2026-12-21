@@ -14,7 +14,7 @@ ever drawn inside the picture.
 ### Check videos in Chrome
 
 1. Add the [framemark extension to Chrome](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
-   on your computer.
+    on your computer.
 2. Click its toolbar icon and turn it on for YouTube. It asks for access to that site only.
 3. Play a video. The badge reads "checking…" for a few seconds, then gives its verdict.
 
@@ -166,54 +166,54 @@ production yet, so today only domains work.
 
 1. Start registration. Without `-y` it prints what to publish and waits:
 
-   ```bash
-   framemark register example.test --key my-key.pem
-   ```
+    ```bash
+    framemark register example.test --key my-key.pem
+    ```
 
-   ```
-   Using key my-key.pem  (key id 2f6601695f59a3c9…)
+    ```
+    Using key my-key.pem  (key id 2f6601695f59a3c9…)
 
-   Prove you control the domain with EITHER:
-     DNS   TXT  _framemark.example.test  "framemark-v1 key=2f6601695f59a3c912e888a3b004e731c353c3a785616133ebc11e06ff4ba11f"
-     HTTPS publish example.test.framemark.json at https://example.test/.well-known/framemark.json
+    Prove you control the domain with EITHER:
+      DNS   TXT  _framemark.example.test  "framemark-v1 key=2f6601695f59a3c912e888a3b004e731c353c3a785616133ebc11e06ff4ba11f"
+      HTTPS publish example.test.framemark.json at https://example.test/.well-known/framemark.json
 
-   Published? Submit registration now [Y/n]:
-   ```
+    Published? Submit registration now [Y/n]:
+    ```
 
-   It also writes `example.test.framemark.json` in the current folder.
+    It also writes `example.test.framemark.json` in the current folder.
 
 2. Publish **one** of them:
-   - **DNS:** in your DNS provider, add a `TXT` record. Name/host `_framemark`
-     (some providers want the full `_framemark.example.test`). Value: the quoted
-     `framemark-v1 key=…` string. Wait a few minutes, then check with
-     `dig +short TXT _framemark.example.test`.
-   - **File:** upload `example.test.framemark.json` so it is served at
-     `https://example.test/.well-known/framemark.json`, over HTTPS. A redirect to
-     `https://www.example.test/...` is fine; a redirect to any other host is refused. Check with
-     `curl -L https://example.test/.well-known/framemark.json`. Site builders such as
-     Squarespace can't serve a file at that path, so use the DNS record there.
+    - **DNS:** in your DNS provider, add a `TXT` record. Name/host `_framemark`
+      (some providers want the full `_framemark.example.test`). Value: the quoted
+      `framemark-v1 key=…` string. Wait a few minutes, then check with
+      `dig +short TXT _framemark.example.test`.
+    - **File:** upload `example.test.framemark.json` so it is served at
+      `https://example.test/.well-known/framemark.json`, over HTTPS. A redirect to
+      `https://www.example.test/...` is fine; a redirect to any other host is refused. Check with
+      `curl -L https://example.test/.well-known/framemark.json`. Site builders such as
+      Squarespace can't serve a file at that path, so use the DNS record there.
 
 3. Press Enter. The registry checks the proof and logs the key:
 
-   ```
-   ✓ Registered example.test at log index 0 (tree size 1).
-   Sign videos with: framemark sign VIDEO --key my-key.pem --creator-id example.test
-   ```
+    ```
+    ✓ Registered example.test at log index 0 (tree size 1).
+    Sign videos with: framemark sign VIDEO --key my-key.pem --creator-id example.test
+    ```
 
-   Use `--method dns` or `--method well-known` to try only one. Use `-y` to skip the
-   prompt when the proof is already live.
+    Use `--method dns` or `--method well-known` to try only one. Use `-y` to skip the
+    prompt when the proof is already live.
 
 4. Check it:
 
-   ```bash
-   framemark lookup example.test
-   ```
+    ```bash
+    framemark lookup example.test
+    ```
 
-   ```
-   example.test  [domain verified]  — example.test, verified against log checkpoint of size 1
-     identity: fresh (last verified 2026-11-30T21:49:45+00:00)
-     active    2f6601695f59a3c9…  added at index 0
-   ```
+    ```
+    example.test  [domain verified]  — example.test, verified against log checkpoint of size 1
+      identity: fresh (last verified 2026-11-30T21:49:45+00:00)
+      active    2f6601695f59a3c9…  added at index 0
+    ```
 
 **Keep the proof published.** The registry re-checks domains regularly. Verifiers stop
 trusting an identity that hasn't been re-verified within 30 days. If a check fails, fix
@@ -225,9 +225,9 @@ Open `https://registry.framemark.io/claim`:
 
 1. Choose **A website or organization**.
 2. **Create a new key** (made in your browser and downloaded; never uploaded), or
-   load an existing `.pem` without a passphrase.
+    load an existing `.pem` without a passphrase.
 3. Enter your domain, press **Show what to publish**, publish the DNS record or the
-   file, then press **Check**.
+    file, then press **Check**.
 
 The page shows the `framemark sign` command to use next.
 
