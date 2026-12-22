@@ -242,3 +242,57 @@ console.log(JSON.stringify({
     out = subprocess.run([NODE, "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == {"green": True, "amber": True, "pictureRed": True, "untrusted": False, "grey": False}
+
+
+def test_the_output_devices_delay_is_calibrated_per_playback(tmp_path, sound):
+    """currentTime is what the viewer hears, held back by the output latency: ~50 ms on speakers,
+    150-250 ms on Bluetooth headphones, up to 2 s on AirPlay. The captured sound is ahead of it
+    by that much (bias), so each run first finds that delay over a wide window and compares
+    around it: an honest copy matches on any device, and edits still read as edits."""
+    x, values = sound
+    n, s = len(x), lambda t: int(t * RATE)
+    spliced = x.copy()
+    spliced[s(9.6):s(10.1)] = x[s(2.0):s(2.5)]
+    muted = x.copy()
+    muted[s(12):s(15)] = 0
+    late = np.concatenate([np.zeros(s(0.4)), x[:-s(0.4)]])                    # the whole soundtrack 400 ms late
+    out = _run(tmp_path, [
+        _case("speakers", x, values, [[0, n, 0.0]], bias=-0.05),
+        _case("bluetooth", x, values, [[0, n, 0.0]], bias=-0.17),
+        _case("slow bluetooth", x, values, [[0, n, 0.0]], bias=-0.3),
+        _case("airplay", x, values, [[0, n, 0.0]], bias=-2.0),
+        _case("seek on bluetooth", x, values, [[0, s(8), 0.0], [s(9), n, 9.0]], bias=-0.17),
+        _case("spliced on bluetooth", spliced, values, [[0, n, 0.0]], bias=-0.2),
+        _case("muted on bluetooth", muted, values, [[0, n, 0.0]], bias=-0.2),
+        _case("beyond the window", x, values, [[0, n, 0.0]], bias=-3.0),
+        _case("headphones connected at 9 s", x, values, [[0, n, 0.0]], bias=-0.05, biasFrom=[[9.0, -0.2]]),
+        _case("headphones off at 9 s", x, values, [[0, n, 0.0]], bias=-0.2, biasFrom=[[9.0, -0.05]]),
+        _case("spliced after a switch", spliced, values, [[0, n, 0.0]], bias=-0.05, biasFrom=[[5.0, -0.2]]),
+        _case("jittery bluetooth", x, values, [[0, n, 0.0]], bias=-0.17, jitter=0.035),
+        _case("chunks dropped at 11 s", x, values, [[0, n, 0.0]], bias=-0.05, drops=[[11.0, 0.023], [11.1, 0.023], [11.2, 0.023]]),
+        _case("soundtrack 400 ms late", late, values, [[0, n, 0.0]], bias=-0.04),
+    ])
+    for k, bias in (("speakers", -0.05), ("bluetooth", -0.17), ("slow bluetooth", -0.3), ("airplay", -2.0),
+                    ("seek on bluetooth", -0.17)):
+        assert out[k]["summary"]["status"] == "match", (k, out[k])
+        assert all(abs(b["offset"] - bias * 1000) <= 8 for b in out[k]["blocks"]), (k, out[k]["blocks"])
+    assert out["bluetooth"]["summary"]["seconds"] > 15, out["bluetooth"]["summary"]
+    assert {b["run"] for b in out["seek on bluetooth"]["blocks"]} == {1, 2}        # each run calibrates
+    for k in ("headphones connected at 9 s", "headphones off at 9 s"):            # a new run, recalibrated
+        assert out[k]["summary"]["status"] == "match", (k, out[k])
+        assert {b["run"] for b in out[k]["blocks"]} == {1, 2}, (k, out[k]["blocks"])
+        assert out[k]["summary"]["seconds"] > 12, (k, out[k]["summary"])
+    jb = out["jittery bluetooth"]
+    assert jb["summary"]["status"] == "match" and {b["run"] for b in jb["blocks"]} == {1}, jb   # jitter ends nothing
+    dr = out["chunks dropped at 11 s"]
+    assert dr["summary"]["status"] == "match" and len({b["run"] for b in dr["blocks"]}) == 2, dr   # a new run, not a shift
+    sw = out["spliced after a switch"]["summary"]
+    assert sw["status"] == "changed" and any(a - 0.3 <= 9.6 <= b for a, b in sw["changed"]), sw
+    sp = out["spliced on bluetooth"]["summary"]
+    assert sp["status"] == "changed" and any(a - 0.3 <= 9.6 <= b for a, b in sp["changed"]), sp
+    mu = out["muted on bluetooth"]["summary"]
+    assert mu["status"] == "muted" and not mu["changed"], mu
+    # Past the window, or late rather than early (a device never delays what's heard that way),
+    # nothing is calibrated and the sound doesn't match.
+    for k in ("beyond the window", "soundtrack 400 ms late"):
+        assert out[k]["summary"]["status"] != "match", (k, out[k]["summary"])

@@ -1469,7 +1469,8 @@ function berSpans(flags, k, firstFrame, fps) {
  * Compare captured sound `x` (8 kHz mono) with the signed `values` (9-hex strings) from signed
  * frame `firstFrame`, which plays `lead` seconds into `x` (audio.compare's lead_s: keep the sound
  * before a stretch's first frame, which its window and the offset search reach into). Returns Python's AudioCheck.to_dict()
- * shape: { status, worst, offset_ms, changed, shifted, muted }.
+ * shape: { status, worst, offset_ms, changed, shifted, muted }. `offsets` (ms) defaults to
+ * Python's ±150 ms; the badge centers it on the delay it calibrated (sound.mjs).
  */
 function compare(values, x, fps, opts = {}) {
   const steps = compareSteps(values, x, fps, opts);
@@ -1483,7 +1484,36 @@ async function compareSliced(values, x, fps, opts = {}, pause = () => new Promis
   for (;;) { const { value, done } = steps.next(); if (done) return value; await pause(); }
 }
 
-function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0 } = {}) {
+/** The offset where `x` best matches the signed values, searched over `offsets` (ms), and the
+ * median frame bit error there: { ms, median }, or null for silence or no frames. The badge's
+ * calibration (sound.mjs): one wide search per playback finds the output device's delay. It
+ * yields to the page every `every` offsets (~2 ms each). */
+async function bestOffset(values, x, fps, { firstFrame = 0, hop = 16, lead = 0, offsets, every = 4 } = {},
+  pause = () => new Promise((r) => setTimeout(r, 0))) {
+  if (isSilent(x)) return null;
+  const signed = unpack(values.slice(firstFrame));
+  const n = Math.min(signed.n, Math.trunc((x.length / FS - lead) * fps));
+  if (n <= 0) return null;
+  const sig = { n, bits: signed.bits.subarray(0, n * 32), quiet: signed.quiet.subarray(0, n) };
+  const sp = new Spectra(x, hop);
+  let best = null;
+  for (const [i, ms] of offsets.entries()) {
+    if (i % every === 0) await pause();
+    const score = offsetScore(sig, fingerprint(sp, fps, n, ms / 1000 + lead), ms);
+    if (!best || less(score, best.score)) best = { score, ms };
+  }
+  return { ms: best.ms, median: best.score[0] };
+}
+
+// An offset's score, compared in order: median hard bit error, then mean, then distance from 0.
+function offsetScore(signed, c, ms) {
+  const hard = frameBer(signed, c, 0);
+  let mean = 0; for (const v of hard) mean += v / hard.length;
+  return [audioMedian(hard), mean, Math.abs(ms)];
+}
+const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
+
+function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0, offsets = OFFSETS_MS } = {}) {
   const result = (status, worst = 0, offset = 0, changed = [], shifted = [], muted = []) =>
     ({ status, worst, offset_ms: offset, changed, shifted, muted });
   if (isSilent(x)) return result("missing");
@@ -1493,16 +1523,12 @@ function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0 } = 
   signed = { n, bits: signed.bits.subarray(0, n * 32), quiet: signed.quiet.subarray(0, n) };
   const k = windowFrames(fps), sp = new Spectra(x, hop), all = [];
   let best = null;
-  for (const [j, ms] of OFFSETS_MS.entries()) {
+  for (const [j, ms] of offsets.entries()) {
     yield;
     const c = fingerprint(sp, fps, n, ms / 1000 + lead);
-    const hard = frameBer(signed, c, 0);
     all.push(berWindows(frameBer(signed, c), k));
-    let mean = 0; for (const v of hard) mean += v / hard.length;
-    const score = [audioMedian(hard), mean, Math.abs(ms)];
-    const less = !best || score[0] < best.score[0] || (score[0] === best.score[0] &&
-      (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2])));
-    if (less) best = { score, j, ms };
+    const score = offsetScore(signed, c, ms);
+    if (!best || less(score, best.score)) best = { score, j, ms };
   }
   const w = all[best.j];
   let worst = -Infinity; for (const v of w) worst = Math.max(worst, v);
@@ -1599,6 +1625,21 @@ function besselI0(x) {
 // Blocks: every SOUND_STRIDE_S of a run, the last SOUND_BLOCK_S are compared (audio.mjs, in ~2 ms
 // slices) with the signed values at the frames they cover. The sound never leaves the page: only
 // each block's result goes to the service worker, which keeps the verdict (soundsession.mjs).
+//
+// The output device's delay: currentTime is what the viewer hears, so Chrome holds it back by
+// the audio output latency (about 50 ms on built-in speakers, 150-250 ms on Bluetooth
+// headphones, up to 2 s on AirPlay), while the captured sound is the decoded audio, ahead of it
+// by that much. So each run first calibrates: its first block is searched over a wide window on
+// that side (down to -SOUND_LATENCY_MAX_S), and the offset where most of its frames match is
+// locked in as the run's delay. Every block is then compared ±150 ms around it, as framemark
+// verify compares a file around 0. A block whose frames don't mostly match anywhere locks
+// nothing (a replaced soundtrack reads red either way). What this accepts: a soundtrack shifted
+// as a whole by less than SOUND_LATENCY_MAX_S reads as in sync; a stretch shifted against the
+// rest still reads out of sync. Two things end a run where they began, and the next run
+// calibrates again: currentTime moving against the capture clock and staying there (a different
+// output device mid-playback, headphones connected), and the capture clock moving against the
+// samples (chunks dropped while the page was busy). Both are judged on the median of recent
+// chunks, so the timestamps' jitter (±35 ms on Bluetooth) ends nothing.
 
 
 const SOUND_BLOCK_S = 10;
@@ -1606,11 +1647,18 @@ const SOUND_STRIDE_S = 8;
 const SOUND_MIN_BLOCK_S = 3;     // a run's tail shorter than this isn't compared
 const SOUND_EDGE_S = 0.25;       // frames this close to a block's ends: windows and offsets need room
 const SOUND_SEEK_S = 0.25;       // currentTime off the run's clock by more: a new run
-const SOUND_GAP_S = 0.05;        // capture timestamps that skip more: a new run
+const SOUND_JUMP_S = 0.25;       // capture timestamps that skip more (a pause): a new run
+const SOUND_GAP_S = 0.05;        // the capture clock ahead of the samples by more, held: chunks were dropped
 const SOUND_KEEP_S = 30;
 const SOUND_ANCHOR_CHUNKS = 64;  // the clock offset is the median of a run's first chunks
 const SOUND_NO_TRACK_S = 5;      // playing this long with no audio track: the copy has none
 const SOUND_HELD_RUNS = 3;       // ended runs kept while waiting for the plan
+const SOUND_LATENCY_MAX_S = 2.5; // the widest output delay a run calibrates for (AirPlay)
+const SOUND_CALIBRATE_BER = 0.15; // median frame bit error at the best offset, at most, to lock it
+const SOUND_CALIBRATE_MIN_S = 2; // seconds of frames a calibration needs
+const SOUND_RESYNC_S = 0.05;     // currentTime moved this far off the run's clock, held: a new device
+const SOUND_RESYNC_CHUNKS = 16;  // ...over the median of this many chunks (~0.2-0.4 s)
+const SOUND_BUFFER_CHUNKS = 128; // chunks Chrome keeps while the page is busy (~1.5-3 s)
 
 function median(values) {
   const s = [...values].sort((a, b) => a - b), n = s.length;
@@ -1625,14 +1673,21 @@ class SoundRun {
     this.dropped = 0; this.total = 0;
     this.doneTo = 0;                    // seconds of the run already compared
     this.ds = []; this.frozen = null;
+    this.input = 0;                     // seconds of captured sound added
+    this.skews = []; this.skew0 = null; // capture clock minus samples: the first chunks' median
+    this.recent = [];                   // the last chunks' { d, skew, at }: 8 kHz samples before it
   }
   get anchor() { return this.frozen ?? median(this.ds); }
   get seconds() { return this.total / FS; }
   add(mono, ts, d) {
+    const skew = ts - this.ts0 - this.input;
+    this.input += mono.length / this.rate;
     if (this.frozen === null) {
-      this.ds.push(d);
-      if (this.ds.length >= SOUND_ANCHOR_CHUNKS) this.frozen = median(this.ds);
+      this.ds.push(d); this.skews.push(skew);
+      if (this.ds.length >= SOUND_ANCHOR_CHUNKS) { this.frozen = median(this.ds); this.skew0 = median(this.skews); }
     }
+    this.recent.push({ d, skew, at: this.total });
+    if (this.recent.length > SOUND_RESYNC_CHUNKS) this.recent.shift();
     this.nextTs = ts + mono.length / this.rate;
     const y = this.resampler.push(mono);
     if (!y.length) return;
@@ -1640,6 +1695,27 @@ class SoundRun {
     const keep = SOUND_KEEP_S * FS;
     while (this.length - this.parts[0].length >= keep) {
       const p = this.parts.shift(); this.length -= p.length; this.dropped += p.length;
+    }
+  }
+  /** Whether currentTime has moved off the run's clock and stayed there (the output device
+   * changed), or the capture clock off the samples (chunks dropped); if so, the run is cut back
+   * to the chunk where it began to move. */
+  moved() {
+    if (this.frozen === null || this.recent.length < SOUND_RESYNC_CHUNKS) return false;
+    const off = (key, base, limit) => Math.abs(median(this.recent.map((c) => c[key])) - base) > limit
+      ? this.recent.find((c) => Math.abs(c[key] - base) > limit / 2) ?? this.recent[0] : null;
+    const from = off("d", this.frozen, SOUND_RESYNC_S) ?? off("skew", this.skew0, SOUND_GAP_S);
+    if (!from) return false;
+    this.cut(from.at);
+    return true;
+  }
+  /** Drop what was kept from 8 kHz sample `at` of the run on. */
+  cut(at) {
+    let drop = this.total - Math.max(at, this.dropped);
+    while (drop > 0 && this.parts.length) {
+      const p = this.parts[this.parts.length - 1];
+      if (p.length <= drop) { this.parts.pop(); this.length -= p.length; this.total -= p.length; drop -= p.length; }
+      else { this.parts[this.parts.length - 1] = p.subarray(0, p.length - drop); this.length -= drop; this.total -= drop; drop = 0; }
     }
   }
   /** Samples from second `a` to `b` of the run (within what is kept). */
@@ -1670,6 +1746,7 @@ class SoundBlocks {
     this.run = null; this.runs = 0; this.queue = Promise.resolve();
     this.held = [];                     // runs that ended before the plan came
     this.noSoundAt = null;              // no audio track, found before the plan came
+    this.delays = new Map();            // run -> its output delay (ms), once calibrated
   }
 
   /** The picture check found the signed video: compare what was kept, then go on as it plays. */
@@ -1703,12 +1780,16 @@ class SoundBlocks {
   push(mono, rate, ts, currentTime) {
     const d = currentTime - ts;
     let r = this.run;
-    if (r && (r.rate !== rate || Math.abs(ts - r.nextTs) > SOUND_GAP_S || Math.abs(d - r.anchor) > SOUND_SEEK_S)) {
+    if (r && (r.rate !== rate || Math.abs(ts - r.nextTs) > SOUND_JUMP_S || Math.abs(d - r.anchor) > SOUND_SEEK_S)) {
       this.end();
       r = null;
     }
     if (!r) r = this.run = new SoundRun(++this.runs, rate, ts);
     r.add(mono, ts, d);
+    if (r.moved()) {                    // a new output device, or dropped chunks: end here, start afresh
+      this.end();
+      return;
+    }
     if (this.plan && r.frozen !== null && r.seconds >= SOUND_BLOCK_S && r.seconds - r.doneTo >= SOUND_STRIDE_S) this.block(r);
   }
 
@@ -1731,17 +1812,54 @@ class SoundBlocks {
     return this.queue;
   }
 
+  /** The frames of a block from `startMedia` to `end` with `before` and `after` seconds of room
+   * for windows and offsets: [first, last] in media-time frames, clipped to the signed video. */
+  #frames(startMedia, end, before, after) {
+    const { fps, present, values, frameOffset = 0 } = this.plan;
+    let first = Math.ceil((startMedia + before) * fps), last = Math.floor((end - after) * fps);
+    first = Math.max(first, -frameOffset);
+    if (present) last = Math.min(last, values.length - frameOffset);
+    return [first, last];
+  }
+
+  /** The run's output delay (ms), from a wide search over this block, or null: too short, or its
+   * frames don't mostly match at any offset. */
+  async #calibrate(x, startMedia) {
+    const { fps, values, frameOffset = 0 } = this.plan;
+    const end = startMedia + x.length / FS;
+    const room = end - startMedia - 2 * SOUND_EDGE_S - SOUND_CALIBRATE_MIN_S;
+    const widest = Math.min(SOUND_LATENCY_MAX_S, room);
+    if (widest * 1000 <= OFFSET_MAX_MS) return null;
+    const [first, last] = this.#frames(startMedia, end, SOUND_EDGE_S + widest, SOUND_EDGE_S);
+    if (last - first < SOUND_CALIBRATE_MIN_S * fps) return null;
+    // Coarse (twice the step) over the whole window, then the step around the best: within one
+    // coarse step of the delay its frames already mostly match, so the minimum isn't missed.
+    const opts = { firstFrame: first + frameOffset, lead: first / fps - startMedia }, signed = values.slice(0, last + frameOffset);
+    const coarse = [], coarseStep = 2 * OFFSET_STEP_MS;
+    for (let ms = -Math.floor(widest * 1000 / coarseStep) * coarseStep; ms <= OFFSET_MAX_MS; ms += coarseStep) coarse.push(ms);
+    const rough = await bestOffset(signed, x, fps, { ...opts, offsets: coarse, every: 2 });
+    if (!rough) return null;
+    const fine = [-1, 0, 1].map((k) => rough.ms + k * OFFSET_STEP_MS);
+    const best = await bestOffset(signed, x, fps, { ...opts, offsets: fine });
+    return best && best.median <= SOUND_CALIBRATE_BER ? best.ms : null;
+  }
+
   async judge(x, startMedia, run) {
     const { fps, present, values, frameOffset = 0 } = this.plan;
     const end = startMedia + x.length / FS;
-    let first = Math.ceil((startMedia + SOUND_EDGE_S) * fps), last = Math.floor((end - SOUND_EDGE_S) * fps);
-    first = Math.max(first, -frameOffset);
-    if (present) last = Math.min(last, values.length - frameOffset);
+    let delay = this.delays.get(run) ?? null;
+    if (present && delay === null) {
+      delay = await this.#calibrate(x, startMedia);
+      if (delay !== null) this.delays.set(run, delay);
+    }
+    const d = (delay ?? 0) / 1000;
+    const [first, last] = this.#frames(startMedia, end, SOUND_EDGE_S + Math.max(0, -d), SOUND_EDGE_S + Math.max(0, d));
     if (last - first < Math.round(fps)) return;          // under a second of frames to judge
     const span = [first / fps, last / fps];
     if (!present) return this.onBlock({ run, span, result: checkAdded(x), signedLoud: false });
     const signed = values.slice(0, last + frameOffset);
-    const result = await compareSliced(signed, x, fps, { firstFrame: first + frameOffset, lead: first / fps - startMedia });
+    const offsets = delay === null ? OFFSETS_MS : OFFSETS_MS.map((ms) => ms + delay);
+    const result = await compareSliced(signed, x, fps, { firstFrame: first + frameOffset, lead: first / fps - startMedia, offsets });
     // Report media time, not signed time: the badge's clock is the copy's.
     const shift = frameOffset / fps;
     for (const k of ["changed", "shifted", "muted"]) result[k] = result[k].map(([p, q]) => [p - shift, q - shift]);
@@ -1767,7 +1885,7 @@ function captureSound(video, blocks, { onNoTrack = () => {} } = {}) {
         if (!video.paused && (waited += 0.25) >= SOUND_NO_TRACK_S && waited < SOUND_NO_TRACK_S + 0.25) onNoTrack();
         continue;
       }
-      reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+      reader = new MediaStreamTrackProcessor({ track, maxBufferSize: SOUND_BUFFER_CHUNKS }).readable.getReader();
       let tmp = null;
       for (;;) {
         const { value, done } = await reader.read().catch(() => ({ done: true }));
