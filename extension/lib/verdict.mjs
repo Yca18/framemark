@@ -101,6 +101,14 @@ function soundRed(sound, cid) {
   return null;
 }
 
+/** Format 5, a picture that fails: what the sound check found too, so a red badge doesn't drop it. */
+function soundAlso(sound) {
+  if (sound?.status === "changed") return [`The sound doesn't match either, at ${ranges(sound.changed)}.`];
+  if (sound?.status === "out_of_sync") return [`The sound is out of sync too, at ${ranges(sound.shifted)}.`];
+  if (sound?.status === "added") return ["The video was signed without sound, and this copy has sound."];
+  return [];
+}
+
 /** Format 5, a sound that doesn't fail: the line for it, and whether the title may say "and sound". */
 function soundLines(sound) {
   if (!sound) return { lines: [SOUND_NOTE], both: false };
@@ -176,7 +184,8 @@ function verdictOf(v) {
     const what = Object.entries(check.counts).filter(([k]) => k !== "ok" && k !== "partial" && k !== "cropped")
       .map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ");
     return { level: "red", title: "Changed since signing",
-      lines: [`${plural(check.bad, "frame")} of ${check.checked} checked don't match what ${cid} signed (${what}).`] };
+      lines: [`${plural(check.bad, "frame")} of ${check.checked} checked don't match what ${cid} signed (${what}).`,
+        ...soundAlso(v.sound)] };
   }
 
   if (status === null || status === undefined) {

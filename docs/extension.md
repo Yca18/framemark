@@ -231,6 +231,7 @@ checked too ([design](design-30-audio.md), §5). The verdict says what was found
 | Added to a video signed silent | red "Sound added since signing" |
 | Muted in places (a copyright mute) | amber "Sound muted in places · picture signed by *X*" |
 | None in this copy | green "Picture signed by *X*", "This copy has no sound, so there was none to check." |
+| Changed, and the picture changed too | red "Changed since signing" (the picture's verdict), with a second line: "The sound doesn't match either, at 0:09–0:14." (or out of sync, or added) |
 
 How (`lib/sound.mjs`, `lib/audio.mjs`, `lib/soundsession.mjs`):
 

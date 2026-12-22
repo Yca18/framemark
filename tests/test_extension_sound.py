@@ -146,6 +146,10 @@ const cases = {
   screen: { ...base, screen: true, sound: { status: "unchecked" } },
   untrusted: { ...base, status: "revoked", sound: s("changed", { changed: [[1, 2]] }) },
   pictureChanged: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("match") },
+  bothChanged: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("changed", { changed: [[9.1, 14.1]] }) },
+  bothSync: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("out_of_sync", { shifted: [[20, 30]] }) },
+  bothAdded: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("added", { present: false }) },
+  bothMuted: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("muted", { muted: [[1, 2]] }) },
   warning: { ...base, status: "retired_unanchored", sound: s("match") },
   old: base,
 };
@@ -177,6 +181,15 @@ def test_verdict_words_for_the_sound(tmp_path):
     assert o["screen"]["title"] == f"Partly matches · picture signed by {who}"
     assert o["untrusted"]["title"] == "Signature not trusted"           # who signed comes first
     assert o["pictureChanged"]["title"] == "Changed since signing"      # and the picture
+    assert len(o["pictureChanged"]["lines"]) == 1                       # a matching sound adds nothing
+    # Both changed: the picture's title, and what the sound check found, so the red badge keeps it.
+    for k in ("bothChanged", "bothSync", "bothAdded", "bothMuted"):
+        assert (o[k]["level"], o[k]["title"]) == ("red", "Changed since signing"), k
+        assert o[k]["lines"][0] == o["pictureChanged"]["lines"][0], k
+    assert o["bothChanged"]["lines"][1] == "The sound doesn't match either, at 0:09–0:14."
+    assert o["bothSync"]["lines"][1] == "The sound is out of sync too, at 0:20–0:30."
+    assert o["bothAdded"]["lines"][1] == "The video was signed without sound, and this copy has sound."
+    assert len(o["bothMuted"]["lines"]) == 1                            # a mute is amber's news, not red's
     assert o["warning"]["title"] == f"Partly unverified · picture and sound signed by {who}"
     # Manifests before format 5: unchanged, with the 0.2.9 note.
     assert o["old"]["title"] == f"Picture signed by {who}" and o["old"]["lines"][0] == note
