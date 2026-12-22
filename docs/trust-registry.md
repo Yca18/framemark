@@ -20,26 +20,45 @@ framemark does two things:
    checks, the public registry, key lifecycle, timestamping, verification for
    platforms and players, and hosted signing for those who want it.
 
-The signatures work like a signed software download, or DKIM for email. A creator signs
-with a private key that never leaves their machine, and anyone checks the signature with
-the matching public key; the check fails if the content changed. As with DKIM, the key is
-tied to a domain its owner controls, and a checker needs nothing from the signer to verify.
-Nothing is encrypted: a signed video plays like any other.
+Signing works like a signed software download. A creator signs with a private key that never
+leaves their machine, and anyone checks the signature with the matching public key; the check
+fails if the content changed. The difference is that a video is signed in small pieces. Every
+frame gets its own perceptual hash, one signature covers the hashes of about a second of video
+(30 frames), and each of these segments is chained to the one before, like a run of signed
+packets. So a check can say which part changed, and a missing or reordered part shows. Nothing
+is encrypted: a signed video plays like any other.
 
-For the registry itself, the closest analogy is TLS's trust model (not its encryption). A
+Identity works like a website certificate. The closest analogy is TLS's trust model (not its encryption). A
 certificate authority checks who you are and binds your key to your name; Certificate
 Transparency makes every binding publicly auditable; your server then does its own
 cryptography without asking the CA. framemark plays the CA and transparency-log role for
 media. Creators (or their pipelines) sign content themselves; framemark vouches for *who
-the key belongs to*.
+the key belongs to*, never for whether a video is true. It is also a directory (it finds a
+video's manifest from the tag in the picture) and a notary (it logs when a video was
+anchored).
+
+**Why not DKIM's model?** DKIM, for email, also ties a key to a domain, and the DNS proof here
+looks much like a DKIM record. But a mail server fetches the key from the sender's DNS itself,
+with nobody in between. Here the registry checks the domain and logs the result, and viewers
+check the log. Publishing keys in DNS alone would need no registry to trust, but it only shows
+the present: it has no history once a key is rotated or revoked or a domain is sold, it can't
+find the manifest of a copy whose metadata was stripped, it tells the domain's owner about each
+check, and it fails offline (option B in §3).
+
+**What the registry is trusted for.** Clients check that a binding is in the log and that the
+log is consistent with what they saw before. They can't check that the domain proof behind it
+really happened: a dishonest or compromised registry could log a false key for a domain, and
+clients would accept it. It can't sign with a creator's key or change what they signed. The public log makes
+a false entry possible to find, if someone is looking, and outside witnesses that repeat the
+domain check are proposed (`ROADMAP.md` #14, #29); none run yet.
 
 The model for running it is Let's Encrypt: free, automated issuance, proved with the same
 kinds of evidence as ACME (a DNS record or a `.well-known` file), with every binding in a
-public log. Today the registry is a starting point, one hosted service plus an independent
-mirror, and the high availability a standard needs is work still to do. Its server code is
+public log. Today the registry is a starting point, one hosted service plus a static mirror
+on separate hosting, both run by the project, and the high availability a standard needs is work still to do. Its server code is
 not public yet because it holds abuse defenses (rate limits, lookalike-name detection) that
 are easier to get around once published; the intent is to publish it once those are split
-out. Clients never depend on it being honest: they check every answer against the log.
+out. Clients check every answer against the log, whatever code the server runs.
 
 framemark is meant as a fully working starting point for an open standard for signed,
 verifiable media, to move the conversation forward. If the community builds something
