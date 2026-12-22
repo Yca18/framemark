@@ -9,6 +9,8 @@ export const FORMAT_V1 = "framemark-segments/1";
 export const FORMAT_V2 = "framemark-segments/2";
 export const FORMAT_V3 = "framemark-segments/3";
 export const FORMAT_V4 = "framemark-segments/4";   // v3 + per-frame hashes of a center crop window
+export const FORMAT_V5 = "framemark-segments/5";   // v3 or v4 + per-frame audio hashes (audio.mjs)
+export const AUDIO_VERSION = 1;                    // audio.VERSION: the only audio hashes read
 export const THRESHOLDS = { 64: 10, 256: 12 };
 export const TILE_THRESHOLDS = { 64: 11, 16: 5 };
 export const INTERIOR_THRESHOLDS = { 64: 15, 16: 5 };
@@ -55,13 +57,13 @@ export class SegmentManifest {
   static fromDict(d) {
     if (!d || typeof d !== "object") throw new ManifestError("not a manifest");
     const fmt = d.format;
-    if (![FORMAT_V1, FORMAT_V2, FORMAT_V3, FORMAT_V4].includes(fmt)) throw new ManifestError("not a segment manifest");
+    if (![FORMAT_V1, FORMAT_V2, FORMAT_V3, FORMAT_V4, FORMAT_V5].includes(fmt)) throw new ManifestError("not a segment manifest");
     const m = new SegmentManifest();
     m.format = fmt;
     m.hashBits = fmt === FORMAT_V1 ? 64 : 256;
     m.tileGrid = 0;
     m.tileBits = 0;
-    if (fmt === FORMAT_V3 || fmt === FORMAT_V4) {
+    if (fmt === FORMAT_V3 || fmt === FORMAT_V4 || fmt === FORMAT_V5) {
       m.tileGrid = d.tile_grid;
       m.tileBits = d.tile_bits;
       if (!(m.tileBits in TILE_THRESHOLDS) || !Number.isInteger(m.tileGrid) || m.tileGrid < 2 || m.tileGrid > 8) {
@@ -75,7 +77,7 @@ export class SegmentManifest {
     m.sourceHeight = 0;
     m.cropAspect = CROP_ASPECT;
     m.cropInnerPermille = CROP_INNER_PERMILLE;
-    if (fmt === FORMAT_V4) {
+    if (fmt === FORMAT_V4 || (fmt === FORMAT_V5 && "crop" in d)) {
       const c = d.crop;
       const ok = c && typeof c === "object" && Array.isArray(c.aspect) && c.aspect.length === 2
         && Array.isArray(c.source) && c.source.length === 2
@@ -85,6 +87,18 @@ export class SegmentManifest {
         && signsCrops(c.source[0], c.source[1]);
       if (!ok) throw new ManifestError("unsupported crop window");
       [m.sourceWidth, m.sourceHeight] = c.source;
+    }
+    // v5: the audio hash version and whether the video was signed with sound (both signed in the
+    // seal). null for v1-v4: the sound wasn't signed.
+    m.audioVersion = 0;
+    m.audioPresent = null;
+    if (fmt === FORMAT_V5) {
+      const a = d.audio;
+      if (!a || typeof a !== "object" || a.version !== AUDIO_VERSION || typeof a.present !== "boolean") {
+        throw new ManifestError("unsupported audio hashes");
+      }
+      m.audioVersion = a.version;
+      m.audioPresent = a.present;
     }
     for (const k of ["creator_id", "video_id", "public_key_b64"]) {
       if (typeof d[k] !== "string") throw new ManifestError(`missing ${k}`);
@@ -114,7 +128,16 @@ export class SegmentManifest {
         tiles: null,
         cropPhashes: null,
         cropTiles: null,
+        audio: null,
       };
+      if (m.audioPresent) {
+        // 9 hex digits a frame, quiet << 32 | bits; kept as text for audio.mjs, bytes when signed
+        if (!Array.isArray(s.audio) || s.audio.some((v) => typeof v !== "string" || !/^[0-9a-fA-F]{1,9}$/.test(v)
+            || parseInt(v.padStart(9, "0").slice(0, 1), 16) > 1)) {
+          throw new ManifestError("bad audio hashes");
+        }
+        seg.audio = s.audio.map((v) => v.toLowerCase().padStart(9, "0"));
+      }
       if (m.tileGrid) {
         if (!Array.isArray(s.tiles)) throw new ManifestError("tile hashes missing");
         seg.tiles = tileRows(s.tiles);
@@ -147,13 +170,24 @@ export class SegmentManifest {
   get tileThreshold() { return TILE_THRESHOLDS[this.tileBits]; }
   get hasCrops() { return this.sourceWidth > 0; }
   get totalFrames() { return this.seal.totalFrames; }
+  /** v5: the sound is signed (with sound, or as silent). */
+  get signsAudio() { return this.audioPresent !== null; }
 
   _ids() {
     return concat(enc.encode(this.creatorId), u8(0), enc.encode(this.videoId), u8(0));
   }
 
-  /** segments._segment_payload */
+  /** SegmentManifest._payload: v5 wraps the v3/v4 payload's fields and adds the audio. */
   payload(seg) {
+    const body = this._picturePayload(seg);
+    if (this.audioPresent === null) return body;
+    const audio = this.audioPresent && seg.audio ? seg.audio.map((v) => unhex(v.padStart(10, "0"))) : [];
+    return concat(enc.encode("FMSEG5\u0000"), u8(this.sourceWidth ? 1 : 0), body.slice(7, body.length - 16),
+      u8(this.audioVersion, this.audioPresent ? 1 : 0), ...audio, seg.prevHash);
+  }
+
+  /** segments._segment_payload */
+  _picturePayload(seg) {
     const hb = this.hashBits / 8;
     const head = concat(this._ids(), be32(seg.index), be32(seg.firstFrame), be16(seg.phashes.length),
       ...seg.phashes.map((p) => bigToBytes(p, hb)));
@@ -175,6 +209,11 @@ export class SegmentManifest {
 
   /** segments._seal_payload */
   sealBytes() {
+    if (this.audioPresent !== null) {
+      const s = this.seal;
+      return concat(enc.encode("FMSEAL5\u0000"), this._ids(), be32(s.totalFrames), be32(s.nSegments), s.finalChainHash,
+        u8(this.sourceWidth ? 1 : 0, this.audioVersion, this.audioPresent ? 1 : 0));
+    }
     const tag = this.sourceWidth ? "FMSEAL4\u0000" : this.tileGrid ? "FMSEAL3\u0000" : this.hashBits === 64 ? "FMSEAL1\u0000" : "FMSEAL2\u0000";
     const s = this.seal;
     return concat(enc.encode(tag), this._ids(), be32(s.totalFrames), be32(s.nSegments), s.finalChainHash);
@@ -193,6 +232,8 @@ export class SegmentManifest {
       if ((this.tileGrid && (!seg.tiles || seg.tiles.length !== n)) || (this.sourceWidth
           && (!seg.cropPhashes || !seg.cropTiles || seg.cropPhashes.length !== n || seg.cropTiles.length !== n))) {
         errors.push(`segment ${i}: tile hashes missing`);
+      } else if ((this.audioPresent && (!seg.audio || seg.audio.length !== n)) || (this.audioPresent === false && seg.audio)) {
+        errors.push(`segment ${i}: audio hashes missing`);
       } else if (!(await ed25519Verify(key, seg.signature, this.payload(seg)))) {
         errors.push(`segment ${i}: bad signature`);
       }
@@ -226,6 +267,9 @@ export class SegmentManifest {
 
   /** Every frame's crop-window pHash (v4), or []. */
   allCropPhashes() { return this.sourceWidth ? this.segments.flatMap((s) => s.cropPhashes ?? []) : []; }
+
+  /** Every frame's audio value (v5 with sound) as 9-hex text, or []. */
+  allAudio() { return this.audioPresent ? this.segments.flatMap((s) => s.audio ?? []) : []; }
 
   /** Every frame's crop-window tile hashes (v4), or []. */
   allCropTiles() { return this.sourceWidth ? this.segments.flatMap((s) => s.cropTiles ?? []) : []; }

@@ -5,7 +5,7 @@
 
 import * as C from "./lib/constants.mjs";
 import { b64 } from "./lib/crypto.mjs";
-import { checkFramesSession, continueSession, mediaOf } from "./lib/check.mjs";
+import { addSound, checkFramesSession, continueSession, mediaOf, soundPlan } from "./lib/check.mjs";
 import { fetchPaged, lookupChars } from "./lib/buckets.mjs";
 import { markTab } from "./lib/toolbar.mjs";
 import { loadVerifier } from "./lib/verifier.mjs";
@@ -390,6 +390,23 @@ async function checkPageMore(tabId, frames, sessionId, tag, media = null) {
   }
 }
 
+/** Format 5: the signed audio values a watched video's sound is compared with (sound.mjs). They
+ * are public, in the manifest; the sound itself stays in the page. */
+function pageSoundPlan(tabId, sessionId, tag) {
+  const session = typeof sessionId === "string" ? sessions.get(tabId)?.get(sessionId) : null;
+  if (!session || tag !== session.tag) return null;
+  return soundPlan(session);
+}
+
+/** A block of the sound the page compared: the verdict with it, on the toolbar too. */
+async function checkPageSound(tabId, sessionId, tag, block) {
+  const session = typeof sessionId === "string" ? sessions.get(tabId)?.get(sessionId) : null;
+  if (!session) return { restart: true };
+  if (tag !== session.tag) return verdict({ kind: "error", message: "This sound belongs to another video." });
+  const v = addSound(session, block);
+  return v ? await marked(tabId, v) : { busy: true };
+}
+
 // -- messages ---------------------------------------------------------------------------------
 
 /** Extension pages (the popup, the offscreen document) can ask for anything; a page, through
@@ -407,6 +424,8 @@ function handler(msg, sender) {
       return () => checkPageFrames(sender.tab.id, msg.frames, msg.session, msg.tagReads, msg.media);
     }
     if (msg.type === "check-more") return () => checkPageMore(sender.tab.id, msg.frames, msg.session, msg.tag, msg.media);
+    if (msg.type === "sound-plan") return async () => pageSoundPlan(sender.tab.id, msg.session, msg.tag);
+    if (msg.type === "check-sound") return () => checkPageSound(sender.tab.id, msg.session, msg.tag, msg.block);
     if (msg.type === "warm") return () => warm();
     // The badge script saw a new source or lost its video: the old mark no longer applies.
     // A page can only clear its own tab's mark, which hides a verdict but can't fake one.
