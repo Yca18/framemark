@@ -133,8 +133,8 @@ Put `.venv/bin` on your `PATH`, or call `.venv/bin/framemark` directly.
 
 **No registry setup needed.** The CLI uses the framemark registry
 (`https://registry.framemark.io`) by default, and its log key is built in. The
-CLI checks every answer the registry gives against that key, so a tampered registry can't lie
-to you.
+CLI checks every answer the registry gives against that key, so nobody in between can change
+an answer.
 
 To use another registry, set `FRAMEMARK_REGISTRY_URL` (and that registry's
 `FRAMEMARK_LOG_PUBLIC_KEY`) or pass `--registry` / `--log-key`. To use none, set

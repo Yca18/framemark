@@ -81,7 +81,9 @@ came from example.com"; whether to believe example.com is up to the viewer.
 - **Signing.** `framemark sign` computes a perceptual hash of every frame and of the sound that
   goes with it, signs the hashes in
   short segments with your key, and seals the whole sequence: its length, order and last
-  frame. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
+  frame. It works like a signed software download, but in small pieces: each second or so of
+  video is its own signed packet, chained to the one before, so a check can say which part
+  changed. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
   metadata on upload, also published to the registry. A small **tag** in the picture itself
   (invisible with the default `dctmark` style) lets a verifier find that manifest from any
   copy, even a re-encoded one with no metadata left.
@@ -90,11 +92,16 @@ came from example.com"; whether to believe example.com is up to the viewer.
   verifying, even offline, after the key is rotated, revoked or expires.
 - **Verifying.** The verifier reads the tag, fetches the manifest by it, checks every
   signature and the key's status in the registry's log (against a log key built into the
-  client, so a tampered registry can't lie), then compares each frame's perceptual hash with
+  client, so nobody between you and the registry can change its answers), then compares each frame's perceptual hash with
   the signed one, and the sound's with the sound's. Perceptual hashes survive re-encoding and
   resizing; edits don't.
-- **The registry is only a mirror.** It can withhold a manifest (the video is then
-  unverifiable), but it can't make a forgery pass: every answer is checked on the client.
+- **What you trust the registry for.** It acts as a certificate authority does for websites: it
+  checks that a creator controls their domain, then vouches for their key in a public log. It
+  can't sign as a creator, change what they signed, or quietly rewrite the log. You do rely on
+  it to check domains honestly: a dishonest or hacked registry could log a false key for a
+  domain. The public log makes that possible to spot, not impossible to do. Outside witnesses
+  that check domains too are proposed
+  ([roadmap #29](https://github.com/Yca18/framemark/blob/main/ROADMAP.md)).
 
 The details are in the [protocol design](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md)
 and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md).
@@ -278,7 +285,7 @@ into "signed by example.com". It:
 - keeps an **append-only, signed log** of every registration, rotation, revocation and anchor,
   so its history can't be rewritten quietly. Clients check every answer against a log key
   pinned in [`framemark/defaults.py`](https://github.com/Yca18/framemark/blob/main/framemark/defaults.py),
-  and independent **witnesses** (`framemark witness`) can cosign its checkpoints;
+  and independent **witnesses** (`framemark witness`) can cosign its checkpoints (none do yet);
 - serves **manifests by tag**, so a stripped re-upload can still be checked;
 - can be **mirrored** as static files (`framemark mirror`), so verification doesn't depend on
   one server staying up.
@@ -306,7 +313,7 @@ to the creator named, whose identity was proved and current when the video was a
   not recording times. framemark shows a clip is complete and unaltered, not that it's being
   shown in its original context.
 - **More than the identity proof.** A domain identity is as strong as the domain's DNS and
-  HTTPS. Look-alike names are flagged in amber, not blocked.
+  HTTPS, and as the registry's check of them, which clients can't repeat. Look-alike names are flagged in amber, not blocked.
 - **That a failure means a fake.** Heavy re-encoding, crops or overlays can make frames
   unreadable or partial. Those show as amber or red, never as a false pass.
 

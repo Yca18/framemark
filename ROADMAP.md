@@ -158,9 +158,12 @@ it reaches them, and they ease with adoption or better techniques. More are welc
   mixed signers is #34.
 - **A domain is weak identity for viewers.** Lookalike domains fool people. Identity beyond DNS
   is #33.
-- **One registry operator.** Every answer is checked on the client, so the operator can withhold
-  but not forge. Independent witnesses and mirrors (#14) and more identity authorities (#33)
-  spread the rest over time.
+- **One registry operator.** It acts as the certificate authority. Clients check every answer
+  against the public log, so it can't sign as a creator, change what they signed, or quietly
+  rewrite history. It can withhold answers, and it could log a false key for a domain: that
+  would be public, but clients would accept it. Independent witnesses and mirrors (#14),
+  witnesses that repeat the domain check (#29) and more identity authorities (#33) spread that
+  trust over time.
 - **Smaller:** a stolen key signs fakes until it's revoked (#25); re-filming a screen loses the
   signature, which leaves the copy unsigned, never falsely signed; a copied tag needs the
   wording in #35.
