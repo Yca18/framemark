@@ -9,9 +9,10 @@
 //          signed video under it matches), or a key that is not trusted
 //
 // Never "authentic" or "verified": a signature says who signed these pixels, not whether
-// what they show is true (tests/test_extension_check.py checks the wording). And always
-// "picture signed": the sound isn't signed yet, so a dubbed copy matches as well as the
-// original (docs/design-30-audio.md). Every verdict that names a signer says so (SOUND_NOTE).
+// what they show is true (tests/test_extension_check.py checks the wording). And "picture
+// signed" unless the sound was checked too: manifests before format 5 sign the picture only, so
+// a dubbed copy matches as well as the original, and those verdicts say so (SOUND_NOTE). Format 5
+// signs the sound (docs/design-30-audio.md): its verdicts say what sound.mjs found (soundLines).
 
 import * as C from "./constants.mjs";
 import { skeleton } from "./registry.mjs";
@@ -73,8 +74,54 @@ function excerptLines(check, m, cid) {
 export const SCREEN_NOTE = "Checked from what's on screen (tab capture): the picture was scaled, and anything the "
   + "page draws over it can't be told apart from the video, so this is at most a partial match.";
 
-/** On every green or amber verdict: only the picture is signed (roadmap #30). */
+/** On every green or amber verdict of a manifest before format 5: only the picture is signed. */
 export const SOUND_NOTE = "Only the picture is checked, not the sound: the audio could have been replaced.";
+/** Format 5 from tab capture: the capture has the tab's sound mixed in, so it isn't compared. */
+export const SOUND_UNCHECKED = "The sound isn't checked from a tab capture.";
+
+const ranges = (list) => list.slice(0, 3).map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", ") + (list.length > 3 ? " and more" : "");
+
+/** Format 5, a sound that fails: the red verdict, or null. The picture matched to get here. */
+function soundRed(sound, cid) {
+  if (!sound) return null;
+  if (sound.status === "changed") {
+    return { level: "red", title: "Sound changed since signing",
+      lines: [`The picture matches what ${cid} signed, but the sound doesn't at ${ranges(sound.changed)}: `
+        + "words may have been replaced, cut or dubbed."] };
+  }
+  if (sound.status === "out_of_sync") {
+    return { level: "red", title: "Sound changed since signing",
+      lines: [`The picture matches what ${cid} signed, but the sound is out of sync with it at `
+        + `${ranges(sound.shifted)}: something was cut from it or added to it.`] };
+  }
+  if (sound.status === "added") {
+    return { level: "red", title: "Sound added since signing",
+      lines: [`${cid} signed this video without sound, and this copy has sound.`] };
+  }
+  return null;
+}
+
+/** Format 5, a sound that doesn't fail: the line for it, and whether the title may say "and sound". */
+function soundLines(sound) {
+  if (!sound) return { lines: [SOUND_NOTE], both: false };
+  const s = Math.round(sound.seconds ?? 0);
+  const secs = s ? ` (about ${s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`} checked)` : "";
+  switch (sound.status) {
+    case "unchecked": return { lines: [SOUND_UNCHECKED], both: false };
+    case "match":
+      return sound.present
+        ? { lines: [`The sound matches what was signed${secs}.`], both: true }
+        : { lines: ["Signed without sound, and this copy has none."], both: true };
+    case "missing":
+      return sound.present
+        ? { lines: ["This copy has no sound, so there was none to check."], both: false }
+        : { lines: ["Signed without sound, and this copy has none."], both: true };
+    case "muted":
+      return { lines: [`The sound is muted at ${ranges(sound.muted)}, so what was said there wasn't checked. `
+        + "The rest matches what was signed."], both: false, amber: true };
+    default: return { lines: ["Checking the sound…"], both: false };
+  }
+}
 
 export function verdict(v) {
   const out = verdictOf(v);
@@ -82,7 +129,7 @@ export function verdict(v) {
   // Tab capture sees the page's composited output, so a full match is still only partial.
   if (out.level === "green") {
     out.level = "amber";
-    out.title = out.title.replace(/^Picture signed by /, "Partly matches · picture signed by ");
+    out.title = out.title.replace(/^Picture (and sound )?signed by /, "Partly matches · picture $1signed by ");
   }
   out.lines.push(SCREEN_NOTE);
   return out;
@@ -138,8 +185,11 @@ function verdictOf(v) {
   }
   if (C.WARNING_STATUSES.includes(status)) {
     const [reason, template] = C.WARNING_STATUS_TEXT[status];
-    return { level: "amber", title: `Partly unverified · picture signed by ${who}`,
-      lines: [SOUND_NOTE, `${fill(template, cid)} (${reason})`] };
+    const red = soundRed(v.sound, cid);
+    if (red) return red;
+    const sound = soundLines(v.sound);
+    return { level: "amber", title: `Partly unverified · ${sound.both ? "picture and sound" : "picture"} signed by ${who}`,
+      lines: [...sound.lines, `${fill(template, cid)} (${reason})`] };
   }
   if (!C.TRUSTED_STATUSES.includes(status)) {
     const known = C.UNTRUSTED_STATUS_TEXT[status];
@@ -147,9 +197,17 @@ function verdictOf(v) {
     return { level: "red", title: "Signature not trusted", lines: [text] };
   }
 
+  const red = soundRed(v.sound, cid);
+  if (red) return red;
+  const sound = soundLines(v.sound);
+  const signed = sound.both ? "picture and sound signed by" : "picture signed by";
   let level = "green";
-  let title = `Picture signed by ${who}`;
-  lines.push(SOUND_NOTE);
+  let title = `${signed[0].toUpperCase()}${signed.slice(1)} ${who}`;
+  lines.push(...sound.lines);
+  if (sound.amber) {
+    level = "amber";
+    title = `Sound muted in places · ${signed} ${who}`;
+  }
   if (v.delegation) lines.push(`Signed for ${cid} by ${v.delegation.operator} (a delegated key, expires ${v.delegation.expires_at}).`);
   if (status === "retired") lines.push("Signed with a key the creator has since retired.");
   if (v.anchor) {
@@ -167,7 +225,7 @@ function verdictOf(v) {
   }
   if (check && check.partialFrames > 0) {
     level = "amber";
-    title = `Partly matches · picture signed by ${who}`;
+    title = `Partly matches · ${signed} ${who}`;
     const share = check.tileShare === null ? "" : `, about ${Math.round(check.tileShare * 100)}% of each picture`;
     lines.push(`${plural(check.partialFrames, "frame")} match only where nothing is drawn over the picture${share}.`);
   }
@@ -175,7 +233,7 @@ function verdictOf(v) {
     // segments CROPPED (format 4): a vertical or square cut of the signed picture. Amber, never
     // green, because what was cut away wasn't checked; it outranks "partly matches".
     level = "amber";
-    title = `Cropped · picture signed by ${who}`;
+    title = `Cropped · ${signed} ${who}`;
     const n = check.croppedFrames;
     lines.push(`${plural(n, "frame")} ${n === 1 ? "is" : "are"} a vertical or square cut of what ${cid} signed: `
       + "only the part shown was checked.");
@@ -185,7 +243,7 @@ function verdictOf(v) {
     // Outranks "partly matches" and "cropped" in the title: missing context is what a viewer
     // most needs told (docs/extension.md "Excerpts").
     level = "amber";
-    title = `${check.trimStart > 0 || check.trimEnd > 0 ? "Excerpt" : "Partly signed"} · picture signed by ${who}`;
+    title = `${check.trimStart > 0 || check.trimEnd > 0 ? "Excerpt" : "Partly signed"} · ${signed} ${who}`;
     lines.push(...excerpt);
   }
   if (check && check.foreignMarks) {

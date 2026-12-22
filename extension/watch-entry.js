@@ -59,6 +59,7 @@ function watchVideo(video, verifier) {
   const onFrame = (_now, meta) => {
     handle = null;
     if (!video.isConnected) {
+      endSound();
       clear();
       return;
     }
@@ -103,9 +104,14 @@ function watchVideo(video, verifier) {
     shown = view !== null;
   };
 
+  // Format 5: the sound, captured and compared here, one block at a time (sound.mjs).
+  let stopSound = null;
+  const endSound = () => { stopSound?.(); stopSound = null; };
+
   const start = () => {
     generation += 1;
     const gen = generation;
+    endSound();
     clear();
     readers.full = readers.follow = null;
     // One session per source (design-20 D3): the first stretch starts it, later ones continue
@@ -147,6 +153,30 @@ function watchVideo(video, verifier) {
       }
       return f;
     };
+    const startSound = async (gen) => {
+      let plan;
+      try {
+        plan = await send({ type: "sound-plan", session, tag });
+      } catch {
+        return;
+      }
+      if (!plan || gen !== generation || stopSound) return;
+      const sendBlock = async (block) => {
+        if (gen !== generation) return;
+        try {
+          const v = await send({ type: "check-sound", session, tag, block });
+          if (v?.restart) endSound();
+          else if (!v?.busy) showVerdict(v, gen);
+        } catch {
+          // the worker is restarting; the next block tries again
+        }
+      };
+      const blocks = new SoundBlocks(plan, sendBlock);
+      stopSound = captureSound(video, blocks, {
+        onNoTrack: () => sendBlock({ run: 0, span: [video.currentTime, video.currentTime], signedLoud: false,
+          result: { status: "missing", worst: 0, offset_ms: 0, changed: [], shifted: [], muted: [] } }),
+      });
+    };
     watcher = new VideoWatcher({
       softTag: (image) => { const { cropper, acc, fullAcc } = current(); return scanTag(verifier, cropper, acc, image, fullAcc); },
       features: timedFeatures,
@@ -168,6 +198,7 @@ function watchVideo(video, verifier) {
         if (gen !== generation) return;
         // final: a verdict with no session behind it (a tag no signed video matches).
         sessionLive = ["green", "amber", "red"].includes(v?.level) && v?.final !== true;
+        if (sessionLive && v?.soundCheck) startSound(gen);
         if (!sessionLive) {
           watcher.stop();               // nothing to keep checking against
           waiting = [];

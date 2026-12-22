@@ -17,7 +17,7 @@ EXT = Path(__file__).resolve().parent.parent
 # Output -> (modules in dependency order: each only uses names from the ones before it, entry).
 _CAPTURE = ["constants.mjs", "crypto.mjs", "verifier.mjs", "frametag.mjs", "bars.mjs", "edgestrip.mjs", "capture.mjs"]
 BUNDLES = {
-    "watch.js": ([*_CAPTURE, "watch.mjs", "badge.mjs"], "watch-entry.js"),
+    "watch.js": ([*_CAPTURE, "watch.mjs", "badge.mjs", "audio.mjs", "sound.mjs"], "watch-entry.js"),
 }
 
 IMPORT = re.compile(r"^import\s[^;]*;\s*$", re.M | re.S)
