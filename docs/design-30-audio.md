@@ -257,7 +257,9 @@ folds the results, and what each verdict says: `docs/extension.md`, "The sound".
 - **Placement:** `currentTime` against the chunks' timestamps places the sound in media time
   within 20–64 ms in tests, inside the comparison's ±152 ms search.
 - **Blocks:** 10 s, every 8 s, at the place in the signed video the picture check found, so
-  excerpts are sound-checked too (the CLI doesn't yet).
+  excerpts are sound-checked too (the CLI doesn't yet). Capture starts with the picture check
+  and keeps the sound until the first verdict says which signed video it is, so the opening
+  seconds are compared too; an unsigned video's sound is dropped unread.
 - **Parity:** `extension/lib/audio.mjs` gives `framemark/audio.py`'s values bit for bit and the
   same outcomes (`tests/test_extension_audio.py`, `tests/test_extension_sound.py`).
 - **Cost:** about 130 ms of CPU per block, run in slices of about 2 ms.

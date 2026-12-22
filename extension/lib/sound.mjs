@@ -7,6 +7,10 @@
 // currentTime minus that timestamp, steady within a run of playback, places the sound in media
 // time. A seek, a source change or a gap starts a new run.
 //
+// Capture starts with the picture check, from the first frame played, before anyone knows which
+// signed video this is: the sound is kept (at most SOUND_KEEP_S a run) and compared once the
+// picture check says (setPlan). An unsigned video's sound is dropped unread.
+//
 // Blocks: every SOUND_STRIDE_S of a run, the last SOUND_BLOCK_S are compared (audio.mjs, in ~2 ms
 // slices) with the signed values at the frames they cover. The sound never leaves the page: only
 // each block's result goes to the service worker, which keeps the verdict (soundsession.mjs).
@@ -22,6 +26,7 @@ export const SOUND_GAP_S = 0.05;        // capture timestamps that skip more: a 
 export const SOUND_KEEP_S = 30;
 export const SOUND_ANCHOR_CHUNKS = 64;  // the clock offset is the median of a run's first chunks
 export const SOUND_NO_TRACK_S = 5;      // playing this long with no audio track: the copy has none
+export const SOUND_HELD_RUNS = 3;       // ended runs kept while waiting for the plan
 
 function median(values) {
   const s = [...values].sort((a, b) => a - b), n = s.length;
@@ -68,7 +73,8 @@ class SoundRun {
 }
 
 /**
- * One source's captured sound, cut into blocks and judged. plan (from the service worker):
+ * One source's captured sound, cut into blocks and judged. plan (from the service worker, or
+ * null until the picture check says which signed video this is; then setPlan):
  * { fps, present, values (9-hex per signed frame, [] when signed silent), frameOffset (signed
  * frame minus media-time frame) }. onBlock({ run, span, result, signedLoud }) for each block:
  * span is in media seconds, result audio.compare's (or checkAdded's), signedLoud whether the
@@ -76,8 +82,37 @@ class SoundRun {
  */
 export class SoundBlocks {
   constructor(plan, onBlock) {
-    this.plan = plan; this.onBlock = onBlock;
+    this.plan = plan ?? null; this.onBlock = onBlock;
     this.run = null; this.runs = 0; this.queue = Promise.resolve();
+    this.held = [];                     // runs that ended before the plan came
+    this.noSoundAt = null;              // no audio track, found before the plan came
+  }
+
+  /** The picture check found the signed video: compare what was kept, then go on as it plays. */
+  setPlan(plan) {
+    const first = this.plan === null;
+    this.plan = plan;
+    if (!first) return this.queue;
+    for (const r of this.held.splice(0)) this.#catchUp(r, true);
+    if (this.noSoundAt !== null) this.missing(this.noSoundAt);
+    if (this.run) this.#catchUp(this.run, false);
+    return this.queue;
+  }
+
+  /** The copy has no audio track (captureSound's onNoTrack), the video then at `currentTime`. */
+  missing(currentTime) {
+    if (!this.plan) { this.noSoundAt = currentTime; return; }
+    this.noSoundAt = null;
+    this.onBlock({ run: 0, span: [currentTime, currentTime], signedLoud: false,
+      result: { status: "missing", worst: 0, offset_ms: 0, changed: [], shifted: [], muted: [] } });
+  }
+
+  /** Every block a run holds that wasn't compared yet; `tail`: the run ended, so its end too. */
+  #catchUp(r, tail) {
+    for (let b = Math.max(r.doneTo + SOUND_STRIDE_S, r.dropped / FS + SOUND_BLOCK_S); b <= r.seconds + 1e-9; b += SOUND_STRIDE_S) {
+      this.block(r, b);
+    }
+    if (tail && r.seconds - r.doneTo >= SOUND_MIN_BLOCK_S) this.block(r);
   }
 
   /** A captured chunk: mono samples at `rate`, captured at clock time `ts` (s), the video then at `currentTime`. */
@@ -90,18 +125,22 @@ export class SoundBlocks {
     }
     if (!r) r = this.run = new SoundRun(++this.runs, rate, ts);
     r.add(mono, ts, d);
-    if (r.frozen !== null && r.seconds >= SOUND_BLOCK_S && r.seconds - r.doneTo >= SOUND_STRIDE_S) this.block(r);
+    if (this.plan && r.frozen !== null && r.seconds >= SOUND_BLOCK_S && r.seconds - r.doneTo >= SOUND_STRIDE_S) this.block(r);
   }
 
   /** The run ended (seek, pause, new source): compare its tail. */
   end() {
     const r = this.run;
     this.run = null;
-    if (r && r.ds.length && r.seconds - r.doneTo >= SOUND_MIN_BLOCK_S) this.block(r);
+    if (!r || !r.ds.length || r.seconds - r.doneTo < SOUND_MIN_BLOCK_S) return;
+    if (this.plan) { this.block(r); return; }
+    this.held.push(r);
+    this.held.splice(0, Math.max(0, this.held.length - SOUND_HELD_RUNS));
   }
 
-  block(r) {
-    const b = r.seconds, a = Math.max(r.dropped / FS, b - SOUND_BLOCK_S, r.doneTo > 0 ? r.doneTo - (SOUND_BLOCK_S - SOUND_STRIDE_S) : 0);
+  /** Compare the SOUND_BLOCK_S of run `r` that end at its second `b` (from its last block on). */
+  block(r, b = r.seconds) {
+    const a = Math.max(r.dropped / FS, b - SOUND_BLOCK_S, r.doneTo > 0 ? r.doneTo - (SOUND_BLOCK_S - SOUND_STRIDE_S) : 0);
     r.doneTo = b;
     const x = r.slice(a, b), startMedia = r.ts0 + r.anchor + a, run = r.id;
     this.queue = this.queue.then(() => this.judge(x, startMedia, run)).catch(() => {});

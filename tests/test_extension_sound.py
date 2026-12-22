@@ -51,8 +51,8 @@ def _run(tmp_path: Path, cases: list[dict]) -> dict:
     return json.loads(out.stdout)
 
 
-def _case(name, pcm, values, pieces, present=True, frame_offset=0, bias=-0.04):
-    return {"name": name, "rate": RATE, "bias": bias, "pieces": pieces,
+def _case(name, pcm, values, pieces, present=True, frame_offset=0, bias=-0.04, **late):
+    return {"name": name, "rate": RATE, "bias": bias, "pieces": pieces, **late,
             "pcm": base64.b64encode(np.asarray(pcm, "<f4").tobytes()).decode(),
             "plan": {"fps": FPS, "present": present, "values": values if present else [], "frameOffset": frame_offset}}
 
@@ -84,6 +84,34 @@ def test_blocks_of_honest_and_edited_sound(tmp_path, sound):
     assert out["muted"]["summary"]["status"] == "muted" and not out["muted"]["summary"]["changed"], out["muted"]
     assert out["cut"]["summary"]["status"] in ("out_of_sync", "changed"), out["cut"]
     assert out["stripped"]["summary"]["status"] == "missing", out["stripped"]
+
+
+def test_sound_kept_until_the_picture_check_says_which_video(tmp_path, sound):
+    """Capture starts with the picture check, before the plan: what was kept is compared once it
+    comes, so the first seconds are checked too, and an edit there is caught."""
+    x, values = sound
+    n, s = len(x), lambda t: int(t * RATE)
+    spliced = x.copy()
+    spliced[s(1.0):s(1.5)] = x[s(6.0):s(6.5)]
+    out = _run(tmp_path, [
+        _case("honest", x, values, [[0, n, 0.0]]),
+        _case("plan at 2.5 s", x, values, [[0, n, 0.0]], planAt=2.5),
+        _case("plan at 25 s", x, values, [[0, n, 0.0]], planAt=25),
+        _case("seek before the plan", x, values, [[0, s(8), 0.0], [s(13), n, 13.0]], planAt=10),
+        _case("short clip, plan after it ended", x[:s(6)], values, [[0, s(6), 0.0]], planAt="end"),
+        _case("spliced at 1 s, plan at 2.5 s", spliced, values, [[0, n, 0.0]], planAt=2.5),
+        _case("no track before the plan", np.zeros(0), values, [], planAt="end", noTrackAt=0.0),
+    ])
+    first = lambda k: min(b["span"][0] for b in out[k]["blocks"])
+    for k in ("plan at 2.5 s", "plan at 25 s", "seek before the plan", "short clip, plan after it ended"):
+        assert out[k]["summary"]["status"] == "match", (k, out[k])
+        assert first(k) == first("honest") < 0.5, (k, first(k))             # from the first frame
+    assert out["plan at 2.5 s"]["blocks"] == out["honest"]["blocks"]        # as if the plan was there
+    assert out["plan at 25 s"]["summary"]["seconds"] > 18, out["plan at 25 s"]["summary"]
+    assert {b["run"] for b in out["seek before the plan"]["blocks"]} == {1, 2}
+    sp = out["spliced at 1 s, plan at 2.5 s"]["summary"]
+    assert sp["status"] == "changed" and any(a - 0.3 <= 1.0 <= b for a, b in sp["changed"]), sp
+    assert out["no track before the plan"]["summary"]["status"] == "missing"
 
 
 def test_silent_signed(tmp_path, sound):
@@ -146,6 +174,10 @@ const cases = {
   screen: { ...base, screen: true, sound: { status: "unchecked" } },
   untrusted: { ...base, status: "revoked", sound: s("changed", { changed: [[1, 2]] }) },
   pictureChanged: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("match") },
+  bothChanged: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("changed", { changed: [[9.1, 14.1]] }) },
+  bothSync: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("out_of_sync", { shifted: [[20, 30]] }) },
+  bothAdded: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("added", { present: false }) },
+  bothMuted: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("muted", { muted: [[1, 2]] }) },
   warning: { ...base, status: "retired_unanchored", sound: s("match") },
   old: base,
 };
@@ -177,9 +209,36 @@ def test_verdict_words_for_the_sound(tmp_path):
     assert o["screen"]["title"] == f"Partly matches · picture signed by {who}"
     assert o["untrusted"]["title"] == "Signature not trusted"           # who signed comes first
     assert o["pictureChanged"]["title"] == "Changed since signing"      # and the picture
+    assert len(o["pictureChanged"]["lines"]) == 1                       # a matching sound adds nothing
+    # Both changed: the picture's title, and what the sound check found, so the red badge keeps it.
+    for k in ("bothChanged", "bothSync", "bothAdded", "bothMuted"):
+        assert (o[k]["level"], o[k]["title"]) == ("red", "Changed since signing"), k
+        assert o[k]["lines"][0] == o["pictureChanged"]["lines"][0], k
+    assert o["bothChanged"]["lines"][1] == "The sound doesn't match either, at 0:09–0:14."
+    assert o["bothSync"]["lines"][1] == "The sound is out of sync too, at 0:20–0:30."
+    assert o["bothAdded"]["lines"][1] == "The video was signed without sound, and this copy has sound."
+    assert len(o["bothMuted"]["lines"]) == 1                            # a mute is amber's news, not red's
     assert o["warning"]["title"] == f"Partly unverified · picture and sound signed by {who}"
     # Manifests before format 5: unchanged, with the 0.2.9 note.
     assert o["old"]["title"] == f"Picture signed by {who}" and o["old"]["lines"][0] == note
     for k, v in o.items():
         if k != "old":
             assert note not in v["lines"], k
+
+
+def test_which_first_verdicts_check_the_sound():
+    """Green and amber, and a red picture (frames changed or cut): its red badge then says what the
+    sound check found too. A key that isn't trusted, or gray, has nothing to compare."""
+    src = """
+import { wantsSound } from "%s";
+const c = (bad) => ({ bad });
+console.log(JSON.stringify({
+  green: wantsSound({ level: "green" }, c(0)), amber: wantsSound({ level: "amber" }, c(0)),
+  pictureRed: wantsSound({ level: "red", title: "Changed since signing" }, c(3)),
+  untrusted: wantsSound({ level: "red", title: "Signature not trusted" }, c(0)),
+  grey: wantsSound({ level: "grey" }, null),
+}));
+""" % (EXT / "lib" / "check.mjs").as_uri()
+    out = subprocess.run([NODE, "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == {"green": True, "amber": True, "pictureRed": True, "untrusted": False, "grey": False}

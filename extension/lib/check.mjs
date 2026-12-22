@@ -214,8 +214,15 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
   const sound = m.signsAudio && !screen ? newSound(m.audioPresent) : null;
   const session = { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false, sound, check };
   const out = verdict({ kind: "checked", ...facts, check, seconds, sound: soundView(session) });
-  if (sound && ["green", "amber"].includes(out.level)) out.soundCheck = true;
+  if (sound && wantsSound(out, check)) out.soundCheck = true;
   return { verdict: out, session };
+}
+
+/** Whether the badge script should check a format 5 video's sound after this first verdict:
+ * green or amber, and red when frames changed or were cut (its verdict then says what the sound
+ * check found as well). Not another red (a key not trusted: nothing it would add), nor gray. */
+export function wantsSound(out, check) {
+  return ["green", "amber"].includes(out.level) || (out.level === "red" && (check?.bad ?? 0) > 0);
 }
 
 /** The sound part of a session's verdict: null before format 5 (the picture only is signed). */

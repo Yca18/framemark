@@ -104,9 +104,10 @@ function watchVideo(video, verifier) {
     shown = view !== null;
   };
 
-  // Format 5: the sound, captured and compared here, one block at a time (sound.mjs).
-  let stopSound = null;
-  const endSound = () => { stopSound?.(); stopSound = null; };
+  // Format 5: the sound, captured here from the first frame and compared once the picture check
+  // says which signed video this is, one block at a time (sound.mjs). It never leaves the page.
+  let stopSound = null, soundBlocks = null;
+  const endSound = () => { stopSound?.(); stopSound = null; soundBlocks = null; };
 
   const start = () => {
     generation += 1;
@@ -153,36 +154,42 @@ function watchVideo(video, verifier) {
       }
       return f;
     };
-    const startSound = async (gen) => {
-      let plan;
+    const sendBlock = async (block) => {
+      if (gen !== generation) return;
+      try {
+        const v = await send({ type: "check-sound", session, tag, block });
+        if (v?.restart) endSound();
+        else if (!v?.busy) showVerdict(v, gen);
+      } catch {
+        // the worker is restarting; the next block tries again
+      }
+    };
+    // Keep the sound from now on, unread until there's a plan.
+    const listen = () => {
+      if (stopSound || gen !== generation) return;
+      const blocks = soundBlocks = new SoundBlocks(null, sendBlock);
+      stopSound = captureSound(video, blocks, { onNoTrack: () => blocks.missing(video.currentTime) });
+    };
+    const startSound = async () => {
+      let plan = null;
       try {
         plan = await send({ type: "sound-plan", session, tag });
       } catch {
-        return;
+        // no plan: the sound stays unchecked
       }
-      if (!plan || gen !== generation || stopSound) return;
-      const sendBlock = async (block) => {
-        if (gen !== generation) return;
-        try {
-          const v = await send({ type: "check-sound", session, tag, block });
-          if (v?.restart) endSound();
-          else if (!v?.busy) showVerdict(v, gen);
-        } catch {
-          // the worker is restarting; the next block tries again
-        }
-      };
-      const blocks = new SoundBlocks(plan, sendBlock);
-      stopSound = captureSound(video, blocks, {
-        onNoTrack: () => sendBlock({ run: 0, span: [video.currentTime, video.currentTime], signedLoud: false,
-          result: { status: "missing", worst: 0, offset_ms: 0, changed: [], shifted: [], muted: [] } }),
-      });
+      if (gen !== generation) return;
+      if (!plan) { endSound(); return; }
+      if (!soundBlocks) listen();       // stopped meanwhile, e.g. by a session restart
+      soundBlocks?.setPlan(plan);
     };
+    listen();
     watcher = new VideoWatcher({
       softTag: (image) => { const { cropper, acc, fullAcc } = current(); return scanTag(verifier, cropper, acc, image, fullAcc); },
       features: timedFeatures,
       onChecking: (videoTag) => {
         tag = videoTag;
         if (gen !== generation) return;
+        listen();                       // a tag found late, in a rescan, after onUnsigned
         report("checking");
         badge.show(checkingView());
         shown = false;                  // nothing on the toolbar until there's a verdict
@@ -198,7 +205,8 @@ function watchVideo(video, verifier) {
         if (gen !== generation) return;
         // final: a verdict with no session behind it (a tag no signed video matches).
         sessionLive = ["green", "amber", "red"].includes(v?.level) && v?.final !== true;
-        if (sessionLive && v?.soundCheck) startSound(gen);
+        if (sessionLive && v?.soundCheck) startSound();
+        else endSound();                // nothing to compare the sound with: drop it
         if (!sessionLive) {
           watcher.stop();               // nothing to keep checking against
           waiting = [];
@@ -207,7 +215,11 @@ function watchVideo(video, verifier) {
         }
       },
       onMore: (frames) => { more(frames); },
-      onUnsigned: () => { if (gen === generation) report("unsigned"); },
+      onUnsigned: () => {
+        if (gen !== generation) return;
+        endSound();                     // no tag: the kept sound is dropped unread
+        report("unsigned");
+      },
     });
     if (handle === null) handle = video.requestVideoFrameCallback(onFrame);
   };
