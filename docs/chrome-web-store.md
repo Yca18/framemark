@@ -28,45 +28,28 @@ Checks framemark signatures on videos: who signed them, and whether the frames s
 
 **Category:** Tools. **Language:** English.
 
-**Description:**
+**Description:** paste the text inside the box as it is: one line per paragraph and bullet, no
+markdown (the store shows its line breaks and any `*` as typed). The same text, ready to copy,
+is in [chrome-web-store-description.txt](chrome-web-store-description.txt).
 
 ```text
-framemark checks whether a video really comes from who it says, and whether it has been
-changed since they published it.
+framemark checks whether a video really comes from who it says, and whether it has been changed since they published it.
 
-Publishers sign their videos frame by frame with framemark. This extension checks those
-signatures while you watch, on the page, without uploading anything.
+Publishers sign their videos frame by frame with framemark. This extension checks those signatures while you watch, on the page, without uploading anything.
 
-• Turn on "Check videos on all websites" (one switch) and signed videos get a badge as they
-  play: "checking…" right away, a verdict about 2 seconds in, kept up to date for as long as
-  the video plays:
-  – Signed: the picture and sound are signed by example.com, and what played matches what
-    they signed. (Videos signed before December 2026 cover the picture only; the badge says so.)
-  – Caution: signed, with a caveat (cropped, sound muted in places, identity not current, a
-    lookalike name).
-  – Failed: frames were edited, cut or replaced since signing, or the sound was replaced or
-    dubbed.
+• Turn on "Check videos on all websites" (one switch) and signed videos get a badge as they play: "checking…" right away, a verdict about 2 seconds in, kept up to date for as long as the video plays:
+  – Signed: the picture and sound are signed by example.com, and what played matches what they signed. (Videos signed before December 2026 cover the picture only; the badge says so.)
+  – Caution: signed, with a caveat (cropped, sound muted in places, identity not current, a lookalike name).
+  – Failed: frames were edited, cut or replaced since signing, or the sound was replaced or dubbed.
   Unsigned videos look exactly as they always did.
-• Prefer fewer permissions? Leave that off and turn framemark on for one site at a time from
-  the toolbar button. Either way the badge sits on the player's edge, with a mark on the
-  toolbar button: framemark never draws inside the picture, so a "Signed by" label inside a
-  video is part of the video, not from us. Nothing runs on a site until you turn it on.
+• Prefer fewer permissions? Leave that off and turn framemark on for one site at a time from the toolbar button. Either way the badge sits on the player's edge, with a mark on the toolbar button: framemark never draws inside the picture, so a "Signed by" label inside a video is part of the video, not from us. Nothing runs on a site until you turn it on.
 • Paste a link to a video file to check it too.
 
-Why Chrome says "read and change": that is Chrome's standard warning for any extension that
-runs on web pages, the same one password managers and ad blockers show. framemark only looks at
-the videos on a page and draws its badge beside the player. It never reads the page's text,
-forms or passwords.
+Why Chrome says "read and change": that is Chrome's standard warning for any extension that runs on web pages, the same one password managers and ad blockers show. framemark only looks at the videos on a page and draws its badge beside the player. It never reads the page's text, forms or passwords.
 
-Private by design: frames and sound are checked on your computer and never leave it. The extension
-sends no browsing history and no page addresses. It contacts only the framemark registry
-(or, while the registry is down, its public mirror), and only to download its public key log
-and to look up the signature of a video that carries a framemark marker. No accounts, no analytics.
+Private by design: frames and sound are checked on your computer and never leave it. The extension sends no browsing history and no page addresses. It contacts only the framemark registry (or, while the registry is down, its public mirror), and only to download its public key log and to look up the signature of a video that carries a framemark marker. No accounts, no analytics.
 
-Open about its limits: videos signed before December 2026 cover the picture, not the sound;
-it checks the frames and sound that play, at least 5 times a second (up to 20 on
-a fast computer), not every frame of the file; skipped parts aren't checked; DRM-protected video can't be read; and a page can draw a fake badge, so
-the verdict that counts is the one in the extension's own popup and toolbar mark.
+Open about its limits: videos signed before December 2026 cover the picture, not the sound; it checks the frames and sound that play, at least 5 times a second (up to 20 on a fast computer), not every frame of the file; skipped parts aren't checked; DRM-protected video can't be read; and a page can draw a fake badge, so the verdict that counts is the one in the extension's own popup and toolbar mark.
 
 About framemark: https://www.framemark.io
 How it works and the registry it trusts: https://registry.framemark.io/getting-started

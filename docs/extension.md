@@ -24,7 +24,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | 0.2.5 | `8ba549a3b00b680ad240cee8d6b05509bceb380e93904608f4cbeae259a0dda2` | A small opaque logo in a corner shows amber "Partly matches", not red: when the first frames can't be placed by their whole-picture hash, the first frame whose tiles match places the stream instead of counting as a cut. |
 | 0.2.7 | `8fca0189bfd166e57a5ba8700f0aca938d0f0690b27913d365c141dbefde1c49` | Signed videos played at 720p and below no longer read red: playback is placed by its media time and allowed one 30 fps player frame of timing (0.2.6, never in the store; 0.2.7 keeps a placement further off than that, for 25 and 30 fps copies). A swapped middle that hides the dctmark tag after the badge's scan reads red, not gray. |
 | 0.2.8 | `654b8a3b25f8c05369e5662677c318c6a2ae13dadb2e2297be6ab0221fca2ff9` | A signed video with its opening or ending cut off shows amber "Excerpt · signed by X", naming the part of the signed video it is, instead of green: the badge now sends the video's duration. A cut-off opening in a still shot no longer reads as a cut. |
-| 0.2.9 | `7930bc8fc917809f21eb527379c3ee123cac5b02a0f1113b34ee656b024a5853` | Says "Picture signed by X", with a first line that the sound isn't checked: only the picture was signed then. |
+| 0.3.0 | `bea0a04303c4cc36fb6f1f9995005594ca1fd38db247739fd4fe27bb3e6e512d` | Checks the sound too, for videos signed in format 5 (framemark 0.3.0): "Picture and sound signed by X", red "Sound changed since signing" for a dubbed or replaced soundtrack, amber where it's muted; a red picture verdict adds a line when the sound fails too. Videos signed before format 5 say "Picture signed by X", with a first line that the sound isn't checked (0.2.9, never in the store). |
 
 ## Layout
 
@@ -259,7 +259,7 @@ How (`lib/sound.mjs`, `lib/audio.mjs`, `lib/soundsession.mjs`):
 - **Not checked:** tab capture from the popup ("The sound isn't checked from a tab capture."),
   and parts of the video the viewer skipped.
 
-**Before format 5 (0.2.9).** Only the picture was signed, so a copy with its soundtrack replaced
+**Videos signed before format 5.** Only the picture was signed, so a copy with its soundtrack replaced
 or dubbed matches as well as the original. For these videos every green and amber verdict says
 "picture signed", and its first line reads "Only the picture is checked, not the sound: the audio
 could have been replaced." Red and gray verdicts vouch for nothing and carry no such line

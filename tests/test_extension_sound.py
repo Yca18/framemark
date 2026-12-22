@@ -219,7 +219,7 @@ def test_verdict_words_for_the_sound(tmp_path):
     assert o["bothAdded"]["lines"][1] == "The video was signed without sound, and this copy has sound."
     assert len(o["bothMuted"]["lines"]) == 1                            # a mute is amber's news, not red's
     assert o["warning"]["title"] == f"Partly unverified · picture and sound signed by {who}"
-    # Manifests before format 5: unchanged, with the 0.2.9 note.
+    # Manifests before format 5: picture only, with the note that the sound isn't checked.
     assert o["old"]["title"] == f"Picture signed by {who}" and o["old"]["lines"][0] == note
     for k, v in o.items():
         if k != "old":
