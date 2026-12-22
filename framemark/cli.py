@@ -776,12 +776,14 @@ def _check_sound(input_path: Path, manifest: SegmentManifest) -> str:
         click.secho(f"\nPARTLY UNVERIFIED — the picture matches; the sound is muted at {spans(res.muted)}, "
                     "so what was said there wasn't checked.", fg="yellow", bold=True)
         sys.exit(EXIT_UNVERIFIED)
-    if res.muted:
-        click.echo(f"Sound          : muted at {spans(res.muted)}")
     if res.ranges:
+        # Changed: only where. Muted and shifted stretches among changed ones say nothing more
+        # (other speech matches somewhere now and then), and the extension shows only these too.
         click.echo(f"Sound          : CHANGED at {spans(res.ranges)} (worst 200 ms: {res.worst:.2f}, "
                    f"threshold {fm_audio.THRESHOLD})")
-    if res.shifted:
+    else:
+        if res.muted:
+            click.echo(f"Sound          : muted at {spans(res.muted)}")
         click.echo(f"Sound          : out of sync at {spans(res.shifted)} (matches, but shifted against the rest)")
     what = "the sound was changed" if res.ranges else "the sound is out of sync"
     click.secho(f"\nFAIL — the picture matches, but {what} since signing.", fg="red", bold=True)

@@ -13,7 +13,9 @@ ever drawn inside the picture.
 
 It compares how each frame looks, not its bytes: the signature covers a perceptual hash of
 every frame, a fingerprint of the picture. So a copy that YouTube or another app re-encoded or
-resized still matches, while frames that were edited, cut or swapped don't.
+resized still matches, while frames that were edited, cut or swapped don't. The sound is
+matched the same way, with a perceptual hash of each frame's sound: a re-encoded soundtrack
+matches, while replaced, dubbed or spliced words don't.
 
 ### Check videos in Chrome
 
@@ -27,17 +29,20 @@ tampered, shuffled and trimmed copies of the same public-domain launch footage.
 
 ### What the badge tells you
 
-- **Green, "Picture signed by example.org":** the frames are the ones its creator signed, and
-  the registry ties their key to that domain. The sound isn't checked: the badge says so.
-- **Amber, such as "Excerpt · picture signed by example.org":** signed, but with something to know.
-  Only part of the video is here, or it's cropped, or something is drawn over its edges, or the
-  name looks like another creator's. The badge says which.
-- **Red, "Changed since signing":** frames were changed, cut out or reordered after signing, or
-  the key isn't the creator's any more.
+- **Green, "Picture and sound signed by example.org":** the frames and the sound are the ones
+  its creator signed, and the registry ties their key to that domain. For the first seconds,
+  while the sound is still being checked, it reads "Picture signed by example.org".
+- **Amber, such as "Excerpt · picture and sound signed by example.org":** signed, but with
+  something to know. Only part of the video is here, or it's cropped, or something is drawn over
+  its edges, or the sound is muted in places, or the name looks like another creator's. The badge
+  says which.
+- **Red, "Changed since signing" or "Sound changed since signing":** frames were changed, cut
+  out or reordered after signing, or the picture matches but the sound was replaced, cut or
+  dubbed; or the key isn't the creator's any more.
 - **Gray, "No framemark signature found":** nothing to check. The video was never signed, or
   its signature didn't survive. Most videos online aren't signed yet.
 
-"Picture signed by example.org" means the owner of example.org signed the picture. It doesn't mean the video is
+"Picture and sound signed by example.org" means the owner of example.org signed them. It doesn't mean the video is
 true: whether to believe example.org is up to you. That's why the badge never says "verified"
 or "authentic".
 
@@ -45,9 +50,11 @@ or "authentic".
 
 - **Computers only.** The extension runs in desktop Chrome. Checking on a phone, from the share
   menu, is planned but not built yet.
-- **The picture, not the sound.** A signed video with its soundtrack replaced or dubbed still
-  shows green, which is why the badge says "picture signed" and "the sound isn't checked".
-  Signing the audio is on the roadmap.
+- **Older videos: the picture only.** Videos signed before framemark 0.3.0 (December 2026)
+  carry no sound hashes, so their soundtrack could have been replaced. Their badge says
+  "Picture signed by" and that the sound isn't checked.
+- **The sound, as it plays.** The badge checks the sound in 10-second stretches while the video
+  plays, muted or not. A part you skipped wasn't checked.
 - **Not DRM-protected video,** such as paid streaming services: the browser doesn't let
   extensions read those frames, so the badge reads "Can't check this video".
 
@@ -66,17 +73,19 @@ To try things out first without writing to it, see [Practice without the registr
 
 ## 1. What framemark proves, and what it doesn't
 
-framemark proves **who signed a video**, and that the frames are the ones they signed,
-in order, with nothing cut from the end.
+framemark proves **who signed a video**, and that the frames and the sound are the ones they
+signed, in order, with nothing cut from the end.
 
 - **Who:** your signing key is registered in a public trust registry against an identity
   you proved: a domain you control. Viewers see "Signed by example.test".
 - **Intact:** every frame is bound to a signed manifest by its perceptual hash: a
   fingerprint of how the frame looks, which survives re-encoding and resizing but not edits.
   Cuts, inserted frames, trims and a re-signed copy all show up.
+- **The sound too:** each frame's sound gets a perceptual hash in the same manifest. A
+  re-encoded soundtrack matches; a replaced, dubbed or spliced one fails, and so does sound
+  added to a video signed without any.
 
-It covers the **picture only, not the sound**: a signed video with a replaced or dubbed
-soundtrack still verifies (signing the audio is roadmap #30).
+Videos signed with framemark before 0.3.0 cover the picture only.
 
 It does **not** prove the video is true, unedited before you signed it, or that you
 filmed it. A signature says "this came from example.test". Whether to believe
@@ -248,8 +257,9 @@ Video       : talk.mp4  (854×480 @ 30.000 fps, ~600 frames)
 Creator     : example.test  |  Video ID: talk
 Style       : dctmark
 Signed 600 frames in 20 segments.
+Sound        : signed (one audio hash per frame)
 Signed video : talk.signed.mp4  (manifest also in MP4 metadata)
-Segments     : talk.signed.segments.json  (197 KB)
+Segments     : talk.signed.segments.json  (205 KB)
   (proof bundle also in talk.signed.mp4's metadata)
 Anchored     : manifest 7f8e96265b8cef84… at log index 1 (2026-11-30T21:51:07+00:00)
 Proof bundle : talk.signed.anchor.json
@@ -258,7 +268,9 @@ Published    : video tag f3e8 at https://…/v1/manifests/f3e8
 ```
 
 `framemark sign` takes a perceptual hash of every frame (the whole frame, and a 4×4 grid of
-tiles), signs the hashes in short segments with your key, and writes them into a manifest.
+tiles) and of the sound at each frame, signs the hashes in short segments with your key, and
+writes them into a manifest. A video with no sound is signed as silent, so sound added to it
+later fails. `--no-audio` leaves the sound unsigned, as before 0.3.0.
 Signing re-encodes every frame, on all your CPU cores (up to 8; `--workers N` to change it).
 On a recent laptop it is faster than the video plays at 480p (this 20-second clip took about
 5 seconds) and about as fast as it plays at 1080p; expect longer on fewer cores.
@@ -356,8 +368,21 @@ Reached end    : yes
 
 PASS  — all frames match the signed manifest.
 TRUSTED — signed by example.test (domain verified); identity verified 2026-11-30T21:49:45+00:00
-Sound not checked: framemark signs the picture only, so the audio could have been replaced.
+Sound          : matches what was signed (worst 200 ms: 0.00, delay +0 ms)
 ```
+
+The same video with other speech dubbed over it:
+
+```
+Frames checked : 600  (ok=600)
+Reached end    : yes
+Sound          : CHANGED at 0:00.0–0:00.2, 0:00.8–0:02.6, 0:02.8–0:03.7, 0:03.9–0:04.2, 0:04.2–0:05.8 … (worst 200 ms: 0.62, threshold 0.29)
+
+FAIL — the picture matches, but the sound was changed since signing.
+```
+
+A copy with no sound at all passes, with "Sound: not checked: this copy has none". A video
+signed before 0.3.0 passes with "Sound not checked: framemark signs the picture only".
 
 A re-uploaded copy with no metadata is looked up by its tag:
 
@@ -383,7 +408,7 @@ re-encodes everything. Play them with the [Chrome extension](#check-videos-in-ch
 ### Reading the result
 
 The players show one colored status bar; `verify` prints the same verdict as text and an
-exit code.
+exit code. The players check the picture only: use `verify` or the extension for the sound.
 
 | Color | Player shows | `verify` says (exit code) | What it means |
 |---|---|---|---|
@@ -395,7 +420,9 @@ exit code.
 | **Amber** | ~ Signed by X, cropped | `CROPPED` (3) | A vertical or square crop of X's signed video: the part shown matches, what was cut away wasn't checked. |
 | **Amber** | ! Partly unverified | warnings | Some frames couldn't be read. |
 | **Amber** | ~ Excerpt, signed by X | `FAIL` (1), "Reached end: NO — trimmed?" | Part of X's signed video, its opening or ending cut off: what's shown matches, and the player names the part that's missing. |
+| **Amber** | (picture only) | `PARTLY UNVERIFIED` (3), "the sound is muted at …" | The picture matches; the sound is muted in places (as a platform's copyright mute leaves it), so what was said there wasn't checked. |
 | **Red** | ✗ Changed since signing / not from creator | `FAIL` or `UNTRUSTED` (1) | Frames changed, missing or reordered; or the key is revoked or not the creator's. `verify` also fails a trimmed file. |
+| **Red** | (picture only) | `FAIL` (1), "the picture matches, but the sound was changed" | The sound was replaced, cut, spliced or dubbed, is out of sync with the picture, or was added to a video signed silent. |
 | **Gray** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
 
 "First signed by X on <date>" in amber means the same footage was anchored earlier by

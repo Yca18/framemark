@@ -18,7 +18,7 @@ White paper · November 2026, updated December 2026 · Sources checked 2026-11-2
 
 People can no longer tell from the pixels whether a video is what it claims to be. In the Reuters Institute's 2025 Digital News Report, 58% of respondents said they worry about telling true from false news online [R13]. The industry's answer so far has two parts. One is metadata that records where a file came from: C2PA Content Credentials [R1]. The other is labels that platforms apply on their own servers [R9, R10, R11]. Both break in the same place. Social platforms re-encode, resize and crop every upload, which strips metadata and moves every pixel. The Content Authenticity Initiative itself says metadata can be removed deliberately or by accident [R2].
 
-framemark signs video frame by frame with Ed25519. It stores the evidence in two forms that survive distribution: marks embedded in the picture, and signed perceptual hashes of each frame (the whole frame plus a 4×4 grid of tiles). A public trust registry binds signing keys to domains and platform accounts. The registry is an append-only Merkle transparency log, like Certificate Transparency. Any viewer can check a downloaded or re-encoded copy on their own device, without trusting the platform that served it.
+framemark signs video frame by frame with Ed25519. It stores the evidence in two forms that survive distribution: marks embedded in the picture, and signed perceptual hashes of each frame (the whole frame plus a 4×4 grid of tiles) and of the sound that goes with it. A public trust registry binds signing keys to domains and platform accounts. The registry is an append-only Merkle transparency log, like Certificate Transparency. Any viewer can check a downloaded or re-encoded copy on their own device, without trusting the platform that served it.
 
 The idea is the one behind a signed software download, or DKIM for email. A publisher signs with a private key that only they hold, and anyone checks the signature with the matching public key; the check fails if the file was changed. DKIM adds the part that ties a key to a name: a domain publishes its key, and any mail server can confirm that a message came from that domain without contacting it. framemark does both for video, in a form that survives re-encoding. Nothing is encrypted: a signed video plays like any other.
 
@@ -26,13 +26,13 @@ framemark is open source (MIT) and open from the start. The signing tool, the ve
 
 The registry aims to be for media what Let's Encrypt is for the web: free, automated issuance, with every binding in a public log. Claiming a domain uses the same kind of proof as Let's Encrypt's ACME protocol [R24]: a DNS record or a file on the site. Today it is a starting point, one hosted service plus an independent mirror, not yet the high availability a standard needs. Its server code is not public yet, because it holds abuse defenses, such as rate limits and lookalike-name detection, that are easier to get around once published; we would like to publish it once those are split out. Nothing depends on trusting it: every client checks the registry's answers against the public log.
 
-framemark is meant as a fully working starting point for an open standard for signed, verifiable video (and audio, once that is covered), to move the conversation forward. It is not meant to be the last word: if the community builds something better, or a standards body takes the format further, that is a good outcome.
+framemark is meant as a fully working starting point for an open standard for signed, verifiable video, picture and sound, to move the conversation forward. It is not meant to be the last word: if the community builds something better, or a standards body takes the format further, that is a good outcome.
 
 In the repository's experiments, the default mark (`dctmark`) verifies 100% of frames after H.264 re-encodes down to CRF 40, rescales to 480p and 360p, and YouTube-like renditions (`docs/verification-markers.md`). Letterboxed 9:16 copies also verify, because the verifier removes the bars first.
 
 framemark is honest about its limits. A result says "Signed by X", never "true". It proves who published a video, not that the video is real. Re-signing and bad actors with valid identities are addressed with visible signals and due process, not with claims that cryptography cannot keep.
 
-Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. The Chrome extension checks videos on YouTube. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are proposed (section 11).
+Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. The Chrome extension checks the picture and sound of videos on YouTube. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are proposed (section 11).
 
 ## 2. The problem
 
@@ -70,11 +70,11 @@ flowchart LR
   V --> S["Signed by X" /<br/>Changed since signing /<br/>No signature]
 ```
 
-1. **Signing.** `framemark sign` hashes every frame and signs a segment manifest with the creator's Ed25519 key. Each frame gets a 256-bit perceptual hash and, from manifest format 3, a 4×4 grid of 64-bit tile hashes. The manifest travels in the MP4, in a sidecar file, and in the registry's manifest store.
+1. **Signing.** `framemark sign` hashes every frame and signs a segment manifest with the creator's Ed25519 key. Each frame gets a 256-bit perceptual hash and, from manifest format 3, a 4×4 grid of 64-bit tile hashes. From format 5 (framemark 0.3.0), each frame's sound gets a 33-bit perceptual hash too: 32 bits, each saying whether the energy difference between two neighboring bands of the speech range (300–3400 Hz) grows or shrinks from one 128 ms window to the next, plus one bit for whether the frame is quiet (`docs/design-30-audio.md`). The manifest travels in the MP4, in a sidecar file, and in the registry's manifest store.
 2. **Marks that survive re-encodes.** The default style, `dctmark`, embeds an invisible low-frequency pattern (PSNR about 37 dB) that carries a short video tag and the segment position. `edgestrip` paints a thin coded strip along the bottom edge, 1/90 of the frame height (8 px at 720p, 21 px on a 1920-tall phone video), carrying the video tag and the exact frame number. `phash` adds nothing to the picture and relies on the signed hashes alone. A verifier reads the tag, fetches the manifest by tag from the registry or a mirror, and compares each frame's hashes with the signed ones (`docs/verification-markers.md`). The choice is a trade between the picture and the mark (§7): `dctmark` is invisible but softens the picture slightly, `edgestrip` leaves the picture alone apart from a visible strip, and a `phash` copy carries no tag, so once a platform strips its metadata it can't be looked up.
 3. **The trust registry.** Creators bind keys to identities by proving a domain (DNS or `.well-known`) or by signing in to a platform account. Each event is a signed record in an append-only Merkle log with signed tree heads, inclusion and consistency proofs, witness cosigning and mirrors. The registry handles freshness checks, revocation, disputes, lookalike-name detection based on Unicode TR39 confusables, and a 72-hour time-lock on identity takeovers (`docs/trust-registry.md` §4).
 4. **Anchoring.** When a registry is configured, signing anchors the video's seal hash in the log, much as RFC 3161 timestamping does. An anchored video keeps verifying after its key expires or is rotated. Signing also writes a proof bundle, kept next to the video and inside the MP4, so verification works offline (§4.6).
-5. **Verifying on the viewer's device.** The CLI, the SDK, the desktop player and the viewer all verify locally. The platform can withhold or alter a file, but it cannot forge a signature, and alterations show up as failures. Results read "Signed by <name> · <assurance level>", an amber "except where something is drawn over it" for overlays, "Changed since signing" for edits, and a gray "No signature" for unsigned footage. Unsigned footage is never labeled fake.
+5. **Verifying on the viewer's device.** The CLI, the SDK, the desktop player and the viewer all verify locally. The platform can withhold or alter a file, but it cannot forge a signature, and alterations show up as failures. Results read "Signed by <name> · <assurance level>", an amber "except where something is drawn over it" for overlays, "Changed since signing" for edits, "Sound changed since signing" when the picture matches but the soundtrack doesn't, and a gray "No signature" for unsigned footage. Unsigned footage is never labeled fake.
 
 ## 5. Security model and honest limits
 
@@ -103,9 +103,8 @@ The open limit: a cropped, mirrored or heavily overlaid re-sign still defeats th
 - Show which registered identity published a video, and that its frames are the ones signed, after the re-encoding, resizing, letterboxing and caption overlays social platforms apply (section 7).
 - Let anyone check that on their own device, against a public append-only log with a pinned key, without trusting the platform that served the video.
 - Keep a video verifiable after its signing key expires, is rotated or is revoked, when the video was anchored while the key was valid.
+- Show that the sound is the one signed with the picture, after AAC or Opus re-encoding: a replaced, dubbed or spliced soundtrack fails, as does one shifted against the picture, or sound added to a video signed silent (from framemark 0.3.0; section 7).
 - Report honestly: "Signed by X", amber for partial matches, red for edits, never "authentic".
-
-Everything above is about the picture. The soundtrack is not signed or checked.
 
 **It cannot, yet.** These are known gaps in the current design, not edge cases. Each names the work that addresses it, all proposed and none built (on the project [roadmap](https://github.com/Yca18/framemark/blob/main/ROADMAP.md)).
 
@@ -114,7 +113,7 @@ Everything above is about the picture. The soundtrack is not signed or checked.
 3. **Verification doesn't happen where most people watch.** Most social video is watched in phone apps, which a third party can't inspect. The browser extension covers desktop browsers, and not DRM-protected players. Until a platform or operating system verifies, checking is something a viewer has to choose to do (P9, #20).
 4. **It shows who published, not who captured.** Signing happens after editing, on the creator's computer. Nothing ties the pixels to a camera or a moment of capture. Proposed: reading C2PA records from capture devices, and device-attested keys (P8).
 5. **An identity is only as strong as its proof and its key.** A domain proof shows control of the domain's DNS, not who a person or organization is. The registry makes a brief or partial takeover harder to use: a DNS proof counts only when the domain's own nameservers and public resolvers agree, a new identity is labeled "new" until the registry re-checks it about a day later, and a subdomain of a registered domain is labeled as a separate identity and reported to that domain's owner. Still, the proof is checked by the registry alone, and nobody else can repeat it afterwards (#28). A creator's signing key is a file: if it is stolen, someone can sign as them until they revoke it, and if it is lost, they cannot sign. Proposed: keys held in the operating system's keychain or hardware, a recovery key, and a key per device (#25).
-6. **The sound isn't covered.** Only the frames are signed. A signed video whose soundtrack was replaced, with a cloned voice dubbed over real footage or words cut or spliced in, still verifies, and "real footage, fake voice" is a cheap and common manipulation. Proposed: a per-segment audio fingerprint in the same manifest, checked with its sync to the picture as its own verdict (#30).
+6. **The sound check is new and coarse.** It looks at about 200 ms at a time: replaced, cut or dubbed words fail, but turning one word up or down passes, and how well the hash resists edits designed to keep it matching hasn't been studied yet. The CLI doesn't check the sound of cropped or overlaid copies yet, and videos signed before framemark 0.3.0 carry no sound hashes, so their soundtrack could have been replaced. Proposed: finer checks where edits matter most, such as mouth movement against the sound (#32).
 7. **The registry is one operator for now.** A single service holds the log. Until independent witnesses and mirrors run, availability depends on that operator, and looking up a video's manifest by its tag tells the operator which video is being checked. Proof bundles avoid the lookup when they travel with the video. Proposed: replicas, CDN and static mirrors, and lookups that reveal less (#14, #26).
 
 ## 6. Cryptography and security level
@@ -155,6 +154,8 @@ All figures come from the repository's benchmarks on the public-domain Apollo 11
 | TikTok-like 9:16 letterbox | 0/150 before bar removal; 150/150 with bars removed. Bar removal is now built into the verifier | same | same | same; `framemark/bars.py` |
 | Center-crop "fill" to 9:16 | 0/150 with format 3. Format 4 (the default from 720p) signs the crop window: 100% of frames at 1080×1920, 720×1280 and 360×640 verify as "cropped" (amber), and 100% at up to 3% off center | same | same | `scripts/bench_crops.py`, `docs/bench/crops.md` (4 clips × 300 frames) |
 | Portrait 1080×1920 phone clip: TikTok-like 2 Mbit/s, HEVC CRF 28, 360×640 and 240×426 | 300/300 in each (tag read on 14–100% of frames; the rest aligned by pHash) | 300/300, tag on every frame | not run | `scripts/experiment_portrait.sh`, `docs/threat-model-adoption.md` §4 |
+
+**Sound** (`scripts/bench_audio.py`, `docs/design-30-audio.md` §3 and §5): on seven clips (two public-domain recordings, synthetic voices, speech over noise, a sung voice), all 70 honest copies match: AAC, HE-AAC, Opus and MP3 down to 32 kbit/s, a 6 dB gain change, loudness normalization and AAC → Opus → AAC (the worst scores 0.21 against a threshold of 0.29). YouTube's own three audio streams of a signed Kennedy clip match at 0.000–0.014. Every edit tested is caught, except a one-word level change: words swapped, replaced, inserted or removed, a dubbed voice, sound shifted against the picture, and a 400 ms mute (amber "muted").
 
 The frame-embedded styles (`qr`, `chromawave`, `pixelcode`) fail most platform renditions, so social video uses the segment styles, with `dctmark` as the default.
 
@@ -211,10 +212,10 @@ Numbers refer to the [roadmap](https://github.com/Yca18/framemark/blob/main/ROAD
 
 In the repository, and running at registry.framemark.io:
 
-- **Signing.** Frame-by-frame Ed25519 signing with six marker styles, `dctmark` by default. Manifest format 3 adds tile hashes for the interior-tile check (#16). Format 4 signs a center crop window per frame, so vertical and square copies verify as "cropped" (#24). Signing can also write signed "derived from" records (#24) and a C2PA record. 1080p30 signs in about real time (#21).
+- **Signing.** Frame-by-frame Ed25519 signing with six marker styles, `dctmark` by default. Manifest format 3 adds tile hashes for the interior-tile check (#16). Format 4 signs a center crop window per frame, so vertical and square copies verify as "cropped" (#24). Format 5 signs the sound with the picture, a perceptual hash per frame (#30). Signing can also write signed "derived from" records (#24) and a C2PA record. 1080p30 signs in about real time (#21).
 - **Verification.** Overlays read as PARTIAL, never a plain pass, in the CLI, SDK and `/v1/verify` (#18). Letterbox and pillarbox bars are removed before checking. A position-free frame index finds trimmed copies and centered crops (P7). Foreign framemark marks are reported, lookalike names are flagged (UTS #39), and results say "Signed by", never "Verified".
 - **Trust registry.** A Merkle log with signed tree heads, witness cosigning and mirrors. Identities from domain proofs and platform sign-in, with freshness reminders, revocation, disputes and a 72-hour takeover time-lock. Anchoring by default, and offline proof bundles in the MP4. A manifest store by video tag and a "first signed by" index. Clients fall back to a public mirror when the registry is down (#26). Every audited trust path has an abuse-case test (#17, #19).
-- **Clients.** The `framemark` CLI and Python SDK on PyPI (#12). The Chrome extension, in the Chrome Web Store with a reproducible build, checks YouTube videos as they play and marks trimmed copies as excerpts (#20).
+- **Clients.** The `framemark` CLI and Python SDK on PyPI (#12). The Chrome extension, in the Chrome Web Store with a reproducible build, checks YouTube videos' picture and sound as they play and marks trimmed copies as excerpts (#20, #30).
 
 ### Planned or open
 
@@ -226,7 +227,6 @@ Planned:
 Proposed, not yet decided:
 
 - Mobile verification: a share-sheet app for iOS and Android that reuses the extension's verifier (P9).
-- Audio: sign and check the soundtrack too (#30).
 - Catching small local edits, such as lip-sync and changed details (#32).
 - Identity beyond DNS: more identity authorities (#33), and witnesses that re-check identity proofs (#29).
 - Hardware-backed keys and key recovery (#25).

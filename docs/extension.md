@@ -24,6 +24,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | 0.2.5 | `8ba549a3b00b680ad240cee8d6b05509bceb380e93904608f4cbeae259a0dda2` | A small opaque logo in a corner shows amber "Partly matches", not red: when the first frames can't be placed by their whole-picture hash, the first frame whose tiles match places the stream instead of counting as a cut. |
 | 0.2.7 | `8fca0189bfd166e57a5ba8700f0aca938d0f0690b27913d365c141dbefde1c49` | Signed videos played at 720p and below no longer read red: playback is placed by its media time and allowed one 30 fps player frame of timing (0.2.6, never in the store; 0.2.7 keeps a placement further off than that, for 25 and 30 fps copies). A swapped middle that hides the dctmark tag after the badge's scan reads red, not gray. |
 | 0.2.8 | `654b8a3b25f8c05369e5662677c318c6a2ae13dadb2e2297be6ab0221fca2ff9` | A signed video with its opening or ending cut off shows amber "Excerpt · signed by X", naming the part of the signed video it is, instead of green: the badge now sends the video's duration. A cut-off opening in a still shot no longer reads as a cut. |
+| 0.2.9 | `7930bc8fc917809f21eb527379c3ee123cac5b02a0f1113b34ee656b024a5853` | Says "Picture signed by X", with a first line that the sound isn't checked: only the picture was signed then. |
 
 ## Layout
 
@@ -208,20 +209,53 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 
 | Color | When | Title |
 |---|---|---|
-| green | trusted key, every checked frame matches | "Picture signed by *X* · *assurance level*" |
-| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · picture signed by *X*" for a crop, "Excerpt · picture signed by *X*" for an excerpt, "Partly signed · picture signed by *X*" for a longer copy |
+| green | trusted key, every checked frame matches (and, format 5, the sound matches or the copy has none) | "Picture and sound signed by *X* · *assurance level*" (format 5); "Picture signed by *X* · …" before format 5, while the sound is still being checked, and for a copy with no sound |
+| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames, the sound muted in places (format 5) | as green, with the reason; "Sound muted in places · picture signed by *X*" for a mute; "Cropped · picture signed by *X*" for a crop, "Excerpt · picture signed by *X*" for an excerpt, "Partly signed · picture signed by *X*" for a longer copy |
 | gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
-| red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
+| red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), a key that isn't trusted, or (format 5) a sound that was changed, is out of sync, or was added to a video signed silent | "Changed since signing", "Signature not trusted", "Sound changed since signing", "Sound added since signing" |
 
 Never "authentic" or "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
 
-**The sound isn't checked (0.2.9).** Only the picture is signed, so a copy with its soundtrack
-replaced or dubbed matches as well as the original. Every green and amber verdict says "picture
-signed", and its first line reads "Only the picture is checked, not the sound: the audio could
-have been replaced." Red and gray verdicts vouch for nothing and carry no such line
+### The sound
+
+**Since 0.3.0**, a video signed in manifest format 5 (framemark 0.3.0 and later) has its sound
+checked too ([design](design-30-audio.md), §5). The verdict says what was found:
+
+| The copy's sound | Verdict |
+|---|---|
+| Matches | green "Picture and sound signed by *X*", "The sound matches what was signed (about N s checked)." |
+| Not checked yet (the first seconds) | green "Picture signed by *X*", "Checking the sound…" |
+| Words replaced, cut or dubbed | red "Sound changed since signing": "The picture matches what *X* signed, but the sound doesn't at 0:09–0:14…" |
+| Shifted against the picture (a cut or an insert) | red "Sound changed since signing" (out of sync) |
+| Added to a video signed silent | red "Sound added since signing" |
+| Muted in places (a copyright mute) | amber "Sound muted in places · picture signed by *X*" |
+| None in this copy | green "Picture signed by *X*", "This copy has no sound, so there was none to check." |
+
+How (`lib/sound.mjs`, `lib/audio.mjs`, `lib/soundsession.mjs`):
+
+- **Capture.** `video.captureStream()`'s audio track, read with `MediaStreamTrackProcessor`.
+  No AudioContext, so no autoplay rules, and nothing the viewer hears changes. It still
+  delivers the sound when the video or the tab is muted. `currentTime` against the chunks'
+  timestamps places the sound in media time.
+- **Compare.** Every 8 s, the last 10 s are compared with the signed audio values at the frames
+  they cover, at the place in the signed video the picture check found (so excerpts are
+  checked too). `lib/audio.mjs` is `framemark/audio.py` in JS: at its step of 1 it gives
+  Python's values bit for bit (`tests/test_extension_audio.py`). A block takes about 130 ms of
+  CPU, run in slices of about 2 ms so the page doesn't stutter.
+- **Privacy.** The sound never leaves the page. The service worker sends the signed audio values
+  (public, in the manifest) and gets back only each block's result.
+- **Fold.** The service worker keeps the worst result. A delay that jumps between blocks means a
+  cut between them (out of sync). Silence where the signed sound was loud is muted, unless the
+  copy has no sound anywhere.
+- **Not checked:** tab capture from the popup ("The sound isn't checked from a tab capture."),
+  and parts of the video the viewer skipped.
+
+**Before format 5 (0.2.9).** Only the picture was signed, so a copy with its soundtrack replaced
+or dubbed matches as well as the original. For these videos every green and amber verdict says
+"picture signed", and its first line reads "Only the picture is checked, not the sound: the audio
+could have been replaced." Red and gray verdicts vouch for nothing and carry no such line
 (`tests/test_extension_sound_note.py`). `framemark verify` prints the same note after a PASS.
-Checking the sound is roadmap #30 ([design](design-30-audio.md)).
 
 ### Excerpts
 
