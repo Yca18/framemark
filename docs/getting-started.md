@@ -11,6 +11,10 @@ framemark checks a video against its creator's signature while it plays. A tab o
 top edge shows the verdict, and the extension's toolbar icon shows the same color. Nothing is
 ever drawn inside the picture.
 
+It compares how each frame looks, not its bytes: the signature covers a perceptual hash of
+every frame, a fingerprint of the picture. So a copy that YouTube or another app re-encoded or
+resized still matches, while frames that were edited, cut or swapped don't.
+
 ### Check videos in Chrome
 
 1. Add the [framemark extension to Chrome](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
@@ -67,8 +71,9 @@ in order, with nothing cut from the end.
 
 - **Who:** your signing key is registered in a public trust registry against an identity
   you proved: a domain you control. Viewers see "Signed by example.test".
-- **Intact:** every frame is bound to a signed manifest. Cuts, inserted frames, trims
-  and a re-signed copy all show up.
+- **Intact:** every frame is bound to a signed manifest by its perceptual hash: a
+  fingerprint of how the frame looks, which survives re-encoding and resizing but not edits.
+  Cuts, inserted frames, trims and a re-signed copy all show up.
 
 It covers the **picture only, not the sound**: a signed video with a replaced or dubbed
 soundtrack still verifies (signing the audio is roadmap #30).
@@ -252,6 +257,8 @@ C2PA         : Content Credentials record embedded (signer shows as untrusted in
 Published    : video tag f3e8 at https://…/v1/manifests/f3e8
 ```
 
+`framemark sign` takes a perceptual hash of every frame (the whole frame, and a 4×4 grid of
+tiles), signs the hashes in short segments with your key, and writes them into a manifest.
 Signing re-encodes every frame, on all your CPU cores (up to 8; `--workers N` to change it).
 On a recent laptop it is faster than the video plays at 480p (this 20-second clip took about
 5 seconds) and about as fast as it plays at 1080p; expect longer on fewer cores.
