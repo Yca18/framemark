@@ -4,7 +4,7 @@
 
 import { CROP_STRIP_ROWS, CROP_WORK_HEIGHT, PHASH_SOFT, TILE_SOFT } from "./constants.mjs";
 
-const ERRORS = { [-1]: "bad frame arguments", [-2]: "frame too large", [-3]: "frame too small" };
+const ERRORS = { [-1]: "bad frame arguments", [-2]: "frame too large" };
 
 export class FrameError extends Error {}
 
@@ -61,12 +61,10 @@ export class Verifier {
     return rc;
   }
 
-  /** dctmark.soft_bits: Float64Array(64), positive means 1. null if the frame is < 512x288. */
+  /** dctmark.soft_bits: Float64Array(64), positive means 1, for a frame of any size. */
   softBits(frame) {
     const f = this._put(frame, 64 * 8);
-    const rc = this.x.fm_soft_bits(f.ptr, f.stride, f.ch, f.w, f.h, f.out);
-    if (rc === -3) return null;
-    this._check(rc);
+    this._check(this.x.fm_soft_bits(f.ptr, f.stride, f.ch, f.w, f.h, f.out));
     return new Float64Array(this.x.memory.buffer.slice(f.out, f.out + 64 * 8));
   }
 
