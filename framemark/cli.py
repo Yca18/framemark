@@ -194,6 +194,10 @@ def well_known(domain: str, key: str, output: str | None) -> None:
                    "a vertical (9:16) or square re-cut of this video verifies as CROPPED (amber) "
                    "instead of failing, and can be found by its frames. On by default for landscape "
                    "or square sources at least 720 px tall; adds about 5 ms and 100 bytes per frame.")
+@click.option("--audio/--no-audio", "sign_audio", default=True, show_default=True,
+              help="Segment styles: also sign the sound (manifest format 5), so a copy with its "
+                   "soundtrack replaced, dubbed, cut or added fails. A video with no sound is signed "
+                   "as silent. --no-audio leaves the sound unsigned (format 3/4). About 5 bytes per frame.")
 @click.option("--workers", type=click.IntRange(min=1), default=None,
               help="Processes that mark frames in parallel (segment styles only). Default: "
                    "FRAMEMARK_SIGN_WORKERS, else one per CPU up to 8. The signed video is the "
@@ -243,6 +247,7 @@ def sign(
     style: str,
     segment_frames: int,
     crops: bool | None,
+    sign_audio: bool,
     workers: int | None,
     preset: str,
     encoder: str,
@@ -336,7 +341,7 @@ def sign(
         sources = [_derived_source(s, registry) for s in derived_from]
         seg_manifest = _sign_segments(input_path, output_path, manifest_path, creator_key, creator_id,
                                       video_id, style, segment_frames, info, no_overlay, workers,
-                                      encoder, preset, crops, sources, derived_kind)
+                                      encoder, preset, crops, sources, derived_kind, sign_audio)
         if anchor:
             _anchor_seal(registry, creator_id, creator_key, seg_manifest,  # type: ignore[arg-type]
                          manifest_path, key, password,
@@ -588,7 +593,7 @@ def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_k
                    info: dict, no_overlay: bool, workers: int = 1, encoder: str = "libx264",
                    preset: str = "medium", crops: bool | None = None,
                    derived_from: list[SegmentManifest] | None = None,
-                   derived_kind: str = "clip") -> SegmentManifest:
+                   derived_kind: str = "clip", sign_audio: bool = True) -> SegmentManifest:
     """Sign in a segment style (``segment_sign.sign_segment_video``, shared with hosted signing)
     and write the sidecar next to the video."""
     from .segment_sign import sign_segment_video
@@ -600,7 +605,7 @@ def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_k
                 width=info["width"], height=info["height"], fps=info["fps"], has_audio=info["has_audio"],
                 segment_frames=segment_frames, progress=bar.update, workers=workers,
                 encoder=encoder, preset=preset, crops=crops, derived_from=derived_from or (),
-                derived_kind=derived_kind)
+                derived_kind=derived_kind, audio=sign_audio)
     except ValueError as exc:
         if derived_from:
             raise click.ClickException(f"Not signed: {exc}. Check --derived-from.")
@@ -615,6 +620,12 @@ def _sign_segments(input_path: Path, output_path: Path, sidecar: Path, creator_k
             click.echo(f"Derived from : {rec.kind} of {src.creator_id}'s {src.video_id}, {spans}")
     if not no_overlay:
         click.echo(f"\nSigned {manifest.total_frames} frames in {len(manifest.segments)} segments.")
+    if manifest.audio_present:
+        click.echo("Sound        : signed (one audio hash per frame)")
+    elif manifest.audio_present is False:
+        click.echo("Sound        : none; signed as silent, so sound added later fails")
+    else:
+        click.echo("Sound        : not signed (--no-audio)")
         click.echo(f"Signed video : {output_path}  (manifest also in MP4 metadata)")
     click.echo(f"Segments     : {sidecar}  ({sidecar.stat().st_size // 1024} KB)")
     return manifest
@@ -724,12 +735,57 @@ def _verify_segments(input_path: Path, manifest: SegmentManifest,
                     "the rest match the signed manifest.", fg="yellow", bold=True)
         sys.exit(EXIT_UNVERIFIED)
     if bad == 0 and complete:
+        sound = _check_sound(input_path, manifest) if manifest.signs_audio else None
         _pass_or_unverified("all frames match the signed manifest", manifest.creator_id,
                             public_key or CreatorPublicKey.from_base64(manifest.public_key_b64), manifest,
-                            key_pinned=public_key is not None)
+                            key_pinned=public_key is not None, sound=sound)
     else:
         click.echo(click.style("\nFAIL — see above.", fg="red", bold=True))
         sys.exit(1)
+
+
+def _clock(s: float) -> str:
+    return f"{int(s // 60)}:{s % 60:04.1f}"
+
+
+def _check_sound(input_path: Path, manifest: SegmentManifest) -> str:
+    """A v5 manifest whose picture matches: compare the sound.  Returns the line printed after
+    PASS; a changed, out-of-sync or added sound is a FAIL (exit 1) here.  The picture's verdict
+    is printed first, so the output says which part failed (docs/design-30-audio.md, P4)."""
+    from . import audio as fm_audio
+
+    sound = fm_audio.decode(input_path)
+    if not manifest.audio_present:
+        res = fm_audio.check_added(sound)
+        if res.ok:
+            return "Sound          : none, as signed"
+        click.echo("Sound          : this copy has sound; the video was signed without any")
+        click.secho("\nFAIL — the picture matches, but sound was added since signing.", fg="red", bold=True)
+        sys.exit(1)
+    res = fm_audio.compare(manifest.all_audio(), sound, manifest.fps)
+    if res.status == "missing":
+        return ("Sound          : not checked: this copy has none (the video was signed with sound, "
+                "so nothing it says was changed)")
+    if res.ok:
+        return f"Sound          : matches what was signed (worst 200 ms: {res.worst:.2f}, delay {res.offset_ms:+d} ms)"
+    spans = lambda rs: ", ".join(f"{_clock(a)}–{_clock(b)}" for a, b in rs[:5]) + (" …" if len(rs) > 5 else "")
+    if res.status == "muted":
+        # Amber, as an overlay is: nothing new is said, but what was muted wasn't checked.
+        click.echo(f"Sound          : muted at {spans(res.muted)}; the rest matches what was signed")
+        _trust_gate(manifest.creator_id, CreatorPublicKey.from_base64(manifest.public_key_b64), manifest)
+        click.secho(f"\nPARTLY UNVERIFIED — the picture matches; the sound is muted at {spans(res.muted)}, "
+                    "so what was said there wasn't checked.", fg="yellow", bold=True)
+        sys.exit(EXIT_UNVERIFIED)
+    if res.muted:
+        click.echo(f"Sound          : muted at {spans(res.muted)}")
+    if res.ranges:
+        click.echo(f"Sound          : CHANGED at {spans(res.ranges)} (worst 200 ms: {res.worst:.2f}, "
+                   f"threshold {fm_audio.THRESHOLD})")
+    if res.shifted:
+        click.echo(f"Sound          : out of sync at {spans(res.shifted)} (matches, but shifted against the rest)")
+    what = "the sound was changed" if res.ranges else "the sound is out of sync"
+    click.secho(f"\nFAIL — the picture matches, but {what} since signing.", fg="red", bold=True)
+    sys.exit(1)
 
 
 # ---------------------------------------------------------------------------
@@ -1081,7 +1137,8 @@ SOUND_NOTE = "Sound not checked: framemark signs the picture only, so the audio 
 
 
 def _pass_or_unverified(what: str, creator_id: str | None, public_key: CreatorPublicKey | None,
-                        seal: VideoSeal | SegmentManifest | None, *, key_pinned: bool) -> None:
+                        seal: VideoSeal | SegmentManifest | None, *, key_pinned: bool,
+                        sound: str | None = None) -> None:
     """The video is intact.  It is a PASS only if its key was checked: given with --key, or
     trusted by the registry (``_trust_gate``).  A key taken from the video itself proves only
     that the video is self-consistent -- anyone can sign under any creator id -- so without
@@ -1094,7 +1151,7 @@ def _pass_or_unverified(what: str, creator_id: str | None, public_key: CreatorPu
     if note is None and (key_pinned or _TRUST_REGISTRY is not None):
         click.secho(f"\nPASS  — {what}.", fg="green", bold=True)
         _trust_gate(creator_id, public_key, seal)
-        click.echo(SOUND_NOTE)
+        click.echo(sound or SOUND_NOTE)
         sys.exit(0)
     click.echo(f"\n{what[0].upper()}{what[1:]} (key taken from the video itself).")
     if note:

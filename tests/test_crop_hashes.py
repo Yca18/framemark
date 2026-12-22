@@ -282,7 +282,7 @@ def test_sign_with_crops_writes_v4_and_cli_says_cropped(tmp_path, key):
                             "--no-publish", "--no-c2pa", "--registry", "off"])
     assert r.exit_code == 0, r.output
     m = SegmentManifest.load(out.with_suffix(".segments.json"))
-    assert m.format == sg.FORMAT_V4
+    assert m.format == sg.FORMAT_V5 and m.has_crops      # v4's picture, and the sound
     crop = tmp_path / "crop.mp4"
     _encode(_crop(_read(out)), crop, 26)
     r = runner.invoke(cli, ["verify", str(crop), "-s", str(out.with_suffix(".segments.json")),
@@ -296,7 +296,7 @@ def test_crops_are_on_by_default_where_the_source_allows(tmp_path, key):
     src = tmp_path / "in.mp4"
     _encode(_natural(20, size=HD), src, 18)
     sign = lambda path, w, h, **kw: sign_segment_video(path, None, key, CID, "ep1", "phash", width=w,
-                                                        height=h, fps=30, has_audio=False, **kw)
+                                                        height=h, fps=30, has_audio=False, audio=False, **kw)
     assert sign(src, 1280, 720, crops=False).format == sg.FORMAT_V3
     m = sign(src, 1280, 720)
     assert m.format == sg.FORMAT_V4 and len(m.all_crop_phashes()) == 20
