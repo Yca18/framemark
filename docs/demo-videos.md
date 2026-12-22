@@ -4,7 +4,7 @@ The [framemark YouTube channel](https://www.youtube.com/@framemark-io) has signe
 deliberately tampered copies of the same public-domain clips, so you can see what the
 [Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) shows on each. Play one with the extension installed: a
 signed video should show a green badge, a trimmed one amber, and a tampered one red. Use version
-0.2.8 or later: 0.2.7 shows a trimmed copy as plain green, and earlier versions could show red
+0.2.8 or later (0.2.9 says "picture signed" and that the sound isn't checked): 0.2.7 shows a trimmed copy as plain green, and earlier versions could show red
 on a signed video played at 720p or below, and gray on a dctmark center swap.
 
 All clips are from NASA's Artemis I launch from Kennedy Space Center, November 16, 2022
@@ -48,7 +48,7 @@ Each one is a signed video above, edited after signing in one of two ways:
 
 Each one is the signed launch video above with 8 of its 25 seconds cut from one end, and nothing
 else changed. Every frame left is signed and plays in order, so nothing shown was changed, but
-the viewer is told what was left out: the badge reads "Excerpt · signed by identity.framemark.io"
+the viewer is told what was left out: the badge reads "Excerpt · picture signed by identity.framemark.io"
 and names the part of the signed video the copy is.
 
 | Video | Style | Cut | Badge says | Link |

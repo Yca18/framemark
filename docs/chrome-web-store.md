@@ -40,7 +40,8 @@ signatures while you watch, on the page, without uploading anything.
 • Turn on "Check videos on all websites" (one switch) and signed videos get a badge as they
   play: "checking…" right away, a verdict about 2 seconds in, kept up to date for as long as
   the video plays:
-  – Verified: signed by example.com, and the frames checked match what they signed.
+  – Signed: the picture is signed by example.com, and the frames checked match what they
+    signed. The sound isn't checked yet, and the badge says so.
   – Caution: signed, with a caveat (cropped, identity not current, a lookalike name).
   – Failed: frames were edited, cut or replaced since signing.
   Unsigned videos look exactly as they always did.
@@ -77,7 +78,7 @@ cropped to 1280×800, with the popup open where it applies):
 1. The in-page badge on a signed video on YouTube (the Earth A dctmark example,
    https://youtu.be/dF-NYPY5GVs): the green tab on the player's top edge (outside the picture,
    never on it), the ✓ on the toolbar icon, and the badge's tooltip visible.
-2. The same video with the popup open: the green "Signed by …" card, "Check videos on all
+2. The same video with the popup open: the green "Picture signed by …" card, "Check videos on all
    websites" on.
 3. The red "Changed since signing" badge and popup card on the tampered example with a region
    blacked out (https://youtu.be/iqCrR0xvx84).

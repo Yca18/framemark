@@ -120,13 +120,13 @@ def test_a_cut_copy_is_an_amber_excerpt_with_its_range(got):
         # From the first verdict on, and every one after: never green, never red.
         assert set(_levels(vs)) == {"amber"}, (name, [(v["level"], v["title"]) for v in vs])
         for v in vs:
-            assert v["title"] == f"Excerpt · signed by {CID}", (name, v["title"])
+            assert v["title"] == f"Excerpt · picture signed by {CID}", (name, v["title"])
             assert line in v["lines"], (name, v["lines"])
 
 
 def test_an_unsigned_part_beyond_the_signed_video_is_named(got):
     v = got["unsigned ending"][-1]
-    assert v["level"] == "amber" and v["title"] == f"Partly signed · signed by {CID}", v
+    assert v["level"] == "amber" and v["title"] == f"Partly signed · picture signed by {CID}", v
     assert f"0:02 of this copy is not part of what {CID} signed, and wasn't checked." in v["lines"], v["lines"]
 
 

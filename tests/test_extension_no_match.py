@@ -174,7 +174,7 @@ def got(clips, tmp_path_factory):
 
 
 def test_honest_copies_keep_their_verdicts(got):
-    assert (got["re-encode"]["level"], got["re-encode"]["title"]) == ("green", f"Signed by {CID}")
+    assert (got["re-encode"]["level"], got["re-encode"]["title"]) == ("green", f"Picture signed by {CID}")
     assert got["captions"]["level"] == "amber" and "Partly matches" in got["captions"]["title"]
     v = got["cropped, no tag"]
     assert (v["level"], v["title"]) == ("grey", "No framemark signature found") and v["requested"] == []
@@ -233,7 +233,7 @@ def test_tab_capture_makes_it_amber(got):
 def test_reads_made_while_scanning_count_for_an_honest_copy_too(got):
     """The tag fading after the gate doesn't turn an honest copy gray."""
     v = got["re-encode, tag read only while scanning"]
-    assert (v["level"], v["title"]) == ("green", f"Signed by {CID}"), v
+    assert (v["level"], v["title"]) == ("green", f"Picture signed by {CID}"), v
 
 
 @pytest.mark.parametrize("name", ["registry has none", "registry unreachable", "only an invalid manifest",

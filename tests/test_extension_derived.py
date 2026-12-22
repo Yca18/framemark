@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+SOUND_NOTE = "Only the picture is checked, not the sound: the audio could have been replaced."
+
 from framemark import derived as dv
 from framemark.keys import CreatorKey
 from framemark.registry import canonical_json, seal_hash
@@ -119,7 +121,8 @@ def test_extension_matches_the_core(tmp_path):
 
     def verdict(name):
         v = got[name]["verdict"]
-        return v["level"], v["lines"]
+        assert v["lines"][0] == SOUND_NOTE, name       # the picture is signed, not the sound
+        return v["level"], v["lines"][1:]
 
     assert verdict("match") == ("green", [f"Clip of {X}'s video."])          # D9: a neutral note
     assert verdict("source missing") == ("green", [f"Says it uses {X}'s video (not checked)."])

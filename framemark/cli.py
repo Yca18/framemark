@@ -1075,6 +1075,10 @@ def _trust_gate(creator_id: str | None, public_key: CreatorPublicKey | None,
 # registry's "partly unverified" warning): distinct from 1, which means tampered or not signed.
 EXIT_UNVERIFIED = 3
 
+# After every PASS: the signature covers the picture, not the sound (roadmap #30), so a copy
+# with replaced audio passes too.  The extension says the same (extension/lib/verdict.mjs).
+SOUND_NOTE = "Sound not checked: framemark signs the picture only, so the audio could have been replaced."
+
 
 def _pass_or_unverified(what: str, creator_id: str | None, public_key: CreatorPublicKey | None,
                         seal: VideoSeal | SegmentManifest | None, *, key_pinned: bool) -> None:
@@ -1090,6 +1094,7 @@ def _pass_or_unverified(what: str, creator_id: str | None, public_key: CreatorPu
     if note is None and (key_pinned or _TRUST_REGISTRY is not None):
         click.secho(f"\nPASS  — {what}.", fg="green", bold=True)
         _trust_gate(creator_id, public_key, seal)
+        click.echo(SOUND_NOTE)
         sys.exit(0)
     click.echo(f"\n{what[0].upper()}{what[1:]} (key taken from the video itself).")
     if note:
