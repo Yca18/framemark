@@ -1,8 +1,8 @@
 # Design: signing the soundtrack (roadmap #30)
 
 Status: **accepted** 2026-12-21. **Built:** signing and checking in the CLI and the Python SDK
-(manifest format 5, `framemark/audio.py`; section 5). **Not built yet:** the extension, which
-still checks the picture only. Measurements: `docs/bench/audio.md`, made by
+(manifest format 5, `framemark/audio.py`; section 5), and in the Chrome extension from 0.3.0
+(section 6). Measurements: `docs/bench/audio.md`, made by
 `scripts/bench_audio.py`.
 
 ## 1. Problem
@@ -245,3 +245,19 @@ and every edit through AAC 128 and Opus 32:
 
 Tests: `tests/test_audio.py`, on the repo's Apollo 11 sample (NASA, public domain).
 
+## 6. As built (the extension, 0.3.0)
+
+The extension checks the sound of format 5 videos as they play. How it captures, compares and
+folds the results, and what each verdict says: `docs/extension.md`, "The sound".
+
+- **Capture:** `video.captureStream()`'s audio track, read with `MediaStreamTrackProcessor`. It
+  needs no AudioContext, changes nothing the viewer hears, and delivers the sound when the video
+  or tab is muted. On YouTube the track ends when the player swaps its source, and the
+  extension takes the new one.
+- **Placement:** `currentTime` against the chunks' timestamps places the sound in media time
+  within 20–64 ms in tests, inside the comparison's ±152 ms search.
+- **Blocks:** 10 s, every 8 s, at the place in the signed video the picture check found, so
+  excerpts are sound-checked too (the CLI doesn't yet).
+- **Parity:** `extension/lib/audio.mjs` gives `framemark/audio.py`'s values bit for bit and the
+  same outcomes (`tests/test_extension_audio.py`, `tests/test_extension_sound.py`).
+- **Cost:** about 130 ms of CPU per block, run in slices of about 2 ms.

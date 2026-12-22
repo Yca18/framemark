@@ -78,7 +78,8 @@ came from example.com"; whether to believe example.com is up to the viewer.
   or a file at `https://<domain>/.well-known/framemark.json`. The registry re-checks the
   proof regularly. Keys can be rotated and revoked; videos anchored before a rotation or
   revocation keep verifying.
-- **Signing.** `framemark sign` computes a perceptual hash of every frame, signs the hashes in
+- **Signing.** `framemark sign` computes a perceptual hash of every frame and of the sound that
+  goes with it, signs the hashes in
   short segments with your key, and seals the whole sequence: its length, order and last
   frame. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
   metadata on upload, also published to the registry. A small **tag** in the picture itself
@@ -90,7 +91,8 @@ came from example.com"; whether to believe example.com is up to the viewer.
 - **Verifying.** The verifier reads the tag, fetches the manifest by it, checks every
   signature and the key's status in the registry's log (against a log key built into the
   client, so a tampered registry can't lie), then compares each frame's perceptual hash with
-  the signed one. Perceptual hashes survive re-encoding and resizing; edits don't.
+  the signed one, and the sound's with the sound's. Perceptual hashes survive re-encoding and
+  resizing; edits don't.
 - **The registry is only a mirror.** It can withhold a manifest (the video is then
   unverifiable), but it can't make a forgery pass: every answer is checked on the client.
 
@@ -117,6 +119,8 @@ Two tampered copies of Earth A, which should fail:
 Each one carries its framemark tag through YouTube's re-encode, so a verifier can find the
 signed manifest in the registry and check the frames: the eight signed videos should read
 "Picture signed by identity.framemark.io", and the two tampered copies "Changed since signing".
+These clips are silent and were signed before framemark 0.3.0 signed the sound, so they cover
+the picture only.
 The [framemark Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) checks videos like these as they play. Its
 code is in [`extension/`](extension/) ([how it works](docs/extension.md)).
 
@@ -289,7 +293,8 @@ everything a client needs to check its answers is.
 ## Trust model
 
 **A green result means:** the frames you watched are the ones the key signed, in the signed
-order, with none inserted, removed or trimmed off the end; and the registry's log ties that key
+order, with none inserted, removed or trimmed off the end, and (for videos signed with 0.3.0 or
+later) the sound is the one signed with them; and the registry's log ties that key
 to the creator named, whose identity was proved and current when the video was anchored.
 
 **It does not mean:**
@@ -307,8 +312,9 @@ to the creator named, whose identity was proved and current when the video was a
 
 **Known limits:**
 
-- **Picture only.** framemark signs and checks the frames, not the sound: a signed video with a
-  replaced or dubbed soundtrack still verifies. Signing the audio is roadmap #30.
+- **The sound, coarsely.** Since 0.3.0 framemark signs the sound with the picture, and a
+  replaced, dubbed or spliced soundtrack fails. It looks at about 200 ms at a time, so a word
+  turned up or down passes. Videos signed before 0.3.0 cover the picture only.
 - **Re-signing.** Anyone can sign a copy of someone else's video under their own name. The
   signature then correctly names the re-signer. "First signed by X on <date>" (in amber) flags
   footage anchored earlier by someone else, including a clip cut from a longer video, but a

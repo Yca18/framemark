@@ -83,9 +83,10 @@ an independent party has seen the proof.
 
 Frame hashes have to tolerate re-encoding, so they also tolerate some small edits confined to
 one part of the picture: a re-synced mouth, a changed number or caption. That's the heart of a
-deepfake of a real, signed video, especially with new audio (#30). Proposed: finer checks where
-edits matter most (faces and text, located at signing), and, once #30 signs audio, checking
-mouth movement against the sound. Each must still pass a YouTube re-encode without false
+deepfake of a real, signed video, especially with new audio. The sound itself is signed since
+#30, but at about 200 ms at a time, so a word turned up or down passes. Proposed: finer checks
+where edits matter most (faces and text, located at signing), and checking mouth movement
+against the signed sound. Each must still pass a YouTube re-encode without false
 alarms, measured on the example videos first. Open: the cost in manifest size and per-frame
 CPU, which the browser extension has a tight budget for.
 
@@ -127,34 +128,6 @@ default by the end of 2027.
 - **Open:** `cryptography` and WebCrypto support for ML-DSA; signature size (about 3.3 KB
   each, so larger segments or one hybrid signature over the chain); SLH-DSA for long-lived keys.
 
-### 30. Audio: sign and check the soundtrack too *(proposed, later)*
-
-framemark signs the picture only. A signed video whose soundtrack was replaced, with a cloned
-voice dubbed over a real speech, a line cut out or words spliced in, still verifies: every
-frame matches. "Real footage, fake voice" is a common and cheap manipulation, so this gap
-matters more as framemark is used for speeches and news.
-
-- **What to sign:** a perceptual audio fingerprint per segment (for example spectral-peak or
-  band-energy hashes over short windows), alongside the frame hashes in the same manifest,
-  so one seal covers both. It must survive what platforms do to audio: AAC or Opus
-  re-encoding, resampling, loudness normalization, mono downmix.
-- **What to check:** that the audio matches what was signed, and stays in sync with the
-  frames (a shifted or swapped track is a change too). A mismatch would be its own verdict
-  ("the picture matches; the sound was changed"), not folded into the picture's.
-- **Where:** the CLI and SDK first (whole files); then the extension, reading the playing
-  audio through Web Audio, which has its own limits (cross-origin media, muted tabs).
-- **Open:** how robust audio fingerprints are against deliberate edits that keep them
-  matching; music and background noise under speech; videos whose audio is legitimately
-  replaced (translations, dubbing), which may want a derived record like #24; and the
-  signing cost on long recordings.
-- **Until then:** the verdict covers the picture, not the sound. The docs should say so
-  wherever they list what framemark checks.
-- **Design and first measurements:** `docs/design-30-audio.md`. A 33-bit hash per video frame
-  (about 124 bytes a second) passed every honest re-encode and caught all 49 test edits with one
-  threshold. Those include a 150 ms splice and Kennedy's "ask not" line with its two
-  clauses swapped, which inverts its meaning in his own voice. It was measured on seven clips, two of them real recordings.
-  YouTube's own audio streams of the signed Kennedy clip matched at 0.014 or less.
-
 ### 34. Excerpts and mixed signers *(proposed, later)*
 
 A news excerpt or compilation holds stretches signed by different creators, or a fair excerpt
@@ -178,8 +151,9 @@ it reaches them, and they ease with adoption or better techniques. More are welc
 - **A forger just doesn't sign.** An unsigned video means little until people expect
   signatures from the sources they trust, like HTTP before HTTPS. Meanwhile #23 flags an
   unsigned upload from a creator who always signs.
-- **Small local edits and new audio make the classic deepfake.** The verdict covers the picture
-  today, not the sound (#30), and very small edits are the hardest to catch (#32).
+- **Small local edits and new audio make the classic deepfake.** A replaced or dubbed
+  soundtrack fails since #30, for videos signed with framemark 0.3.0 or later; very small
+  edits are the hardest to catch (#32).
 - **Fair excerpts can read as tampering.** Signed "derived from" (#24) is built; one verdict for
   mixed signers is #34.
 - **A domain is weak identity for viewers.** Lookalike domains fool people. Identity beyond DNS
@@ -250,3 +224,11 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
   signing.
 - Proof bundles for offline verification (§4.6), registry longevity: witnesses, mirrors and
   their commitments (§4.13), and seal anchoring for long-term validity.
+- **#30** The sound is signed with the picture (manifest format 5, framemark 0.3.0): a 33-bit
+  perceptual hash per video frame, about 4% more manifest. A replaced, dubbed or spliced
+  soundtrack, one out of sync with the picture, or sound added to a video signed silent fails;
+  a copyright mute is amber. The CLI and SDK check whole files; the extension (0.3.0) checks
+  the sound as the video plays, muted or not, on the viewer's computer. Design and
+  measurements: `docs/design-30-audio.md`. Still open: deliberate edits that keep the hash
+  matching, and legitimately replaced sound (translations, dubbing), which may want a derived
+  record like #24.

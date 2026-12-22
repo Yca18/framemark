@@ -40,10 +40,12 @@ signatures while you watch, on the page, without uploading anything.
 • Turn on "Check videos on all websites" (one switch) and signed videos get a badge as they
   play: "checking…" right away, a verdict about 2 seconds in, kept up to date for as long as
   the video plays:
-  – Signed: the picture is signed by example.com, and the frames checked match what they
-    signed. The sound isn't checked yet, and the badge says so.
-  – Caution: signed, with a caveat (cropped, identity not current, a lookalike name).
-  – Failed: frames were edited, cut or replaced since signing.
+  – Signed: the picture and sound are signed by example.com, and what played matches what
+    they signed. (Videos signed before December 2026 cover the picture only; the badge says so.)
+  – Caution: signed, with a caveat (cropped, sound muted in places, identity not current, a
+    lookalike name).
+  – Failed: frames were edited, cut or replaced since signing, or the sound was replaced or
+    dubbed.
   Unsigned videos look exactly as they always did.
 • Prefer fewer permissions? Leave that off and turn framemark on for one site at a time from
   the toolbar button. Either way the badge sits on the player's edge, with a mark on the
@@ -56,13 +58,13 @@ runs on web pages, the same one password managers and ad blockers show. framemar
 the videos on a page and draws its badge beside the player. It never reads the page's text,
 forms or passwords.
 
-Private by design: frames are checked on your computer and never leave it. The extension
+Private by design: frames and sound are checked on your computer and never leave it. The extension
 sends no browsing history and no page addresses. It contacts only the framemark registry
 (or, while the registry is down, its public mirror), and only to download its public key log
 and to look up the signature of a video that carries a framemark marker. No accounts, no analytics.
 
-Open about its limits: it checks the picture, not the sound (a replaced soundtrack isn't
-detected); it checks the frames that play, at least 5 times a second (up to 20 on
+Open about its limits: videos signed before December 2026 cover the picture, not the sound;
+it checks the frames and sound that play, at least 5 times a second (up to 20 on
 a fast computer), not every frame of the file; skipped parts aren't checked; DRM-protected video can't be read; and a page can draw a fake badge, so
 the verdict that counts is the one in the extension's own popup and toolbar mark.
 
@@ -78,7 +80,8 @@ cropped to 1280×800, with the popup open where it applies):
 1. The in-page badge on a signed video on YouTube (the Earth A dctmark example,
    https://youtu.be/dF-NYPY5GVs): the green tab on the player's top edge (outside the picture,
    never on it), the ✓ on the toolbar icon, and the badge's tooltip visible.
-2. The same video with the popup open: the green "Picture signed by …" card, "Check videos on all
+2. The same video with the popup open: the green "Picture and sound signed by …" card (once a
+   demo video signed with sound is up; until then "Picture signed by …"), "Check videos on all
    websites" on.
 3. The red "Changed since signing" badge and popup card on the tampered example with a region
    blacked out (https://youtu.be/iqCrR0xvx84).
@@ -88,6 +91,10 @@ cropped to 1280×800, with the popup open where it applies):
 
 **Small promo tile** (440×280, the dashboard asks for it): the 128 px icon on the accent blue
 `#3b4fd8` with "framemark" and "Check who signed this video" in white.
+
+**What's new in 0.3.0** (for the listing's description, if it has a changes line): "Checks the
+sound too, for videos signed with framemark 0.3.0: a dubbed or spliced soundtrack reads red."
+No permission changes: the sound is read from the playing video on the page, like its frames.
 
 **Homepage URL:** `https://www.framemark.io`
 **Support URL:** `https://registry.framemark.io/getting-started`. The dashboard's account
