@@ -388,7 +388,7 @@ def test_cli_sign_writes_v3_and_verify_reports_overlay_amber(tmp_path):
                             "-o", str(out), "--style", "phash"])
     assert r.exit_code == 0, r.output
     m = SegmentManifest.load(out.with_suffix(".segments.json"))
-    assert m.format == FORMAT_V3
+    assert m.has_tiles and not m.has_crops      # format 5: v3's picture, and the sound (silent here)
     r = runner.invoke(cli, ["verify", str(out), "--key", str(tmp_path / "k.pub.pem")])
     assert r.exit_code == 0 and "PASS" in r.output, r.output
 

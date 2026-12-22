@@ -78,9 +78,35 @@ def test_verdicts_that_vouch_for_nothing_carry_no_sound_note(got):
         assert "picture signed by" not in out[k]["title"].lower(), (k, out[k]["title"])
 
 
-def test_cli_pass_says_the_sound_is_not_checked():
-    from framemark.cli import SOUND_NOTE
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_cli_pass_says_the_sound_is_not_checked(tmp_path):
+    """A manifest from before format 5 (here --no-audio, format 3) signs the picture only:
+    `framemark verify` passes it and says the sound wasn't checked."""
+    import click.testing
+    import cv2
+    import numpy as np
+
+    from framemark.cli import SOUND_NOTE, cli
+    from framemark.keys import CreatorKey
+    from framemark.segments import FORMAT_V3, SegmentManifest
+
     assert SOUND_NOTE.startswith("Sound not checked")
-    src = (ROOT / "framemark" / "cli.py").read_text()
-    gate = src.index("_trust_gate(creator_id, public_key, seal)\n        click.echo(SOUND_NOTE)")
-    assert src.rfind('click.secho(f"\\nPASS', 0, gate) != -1
+    src = tmp_path / "in.mp4"
+    writer = cv2.VideoWriter(str(src), cv2.VideoWriter_fourcc(*"mp4v"), 30, (640, 360))
+    rng = np.random.default_rng(3)
+    base = cv2.resize(rng.integers(0, 255, (45, 80, 3), dtype=np.uint8), (640, 360), interpolation=cv2.INTER_CUBIC)
+    for i in range(20):
+        writer.write(np.roll(base, i * 4, axis=1))
+    writer.release()
+    key = CreatorKey.generate()
+    key.save(tmp_path / "k.pem")
+    key.public_key.save(tmp_path / "k.pub.pem")
+    runner = click.testing.CliRunner()
+    out = tmp_path / "signed.mp4"
+    r = runner.invoke(cli, ["sign", str(src), "-k", str(tmp_path / "k.pem"), "--creator-id", "studio.example",
+                            "-o", str(out), "--style", "phash", "--no-audio"])
+    assert r.exit_code == 0 and "Sound        : not signed (--no-audio)" in r.output, r.output
+    assert SegmentManifest.load(out.with_suffix(".segments.json")).format == FORMAT_V3
+    r = runner.invoke(cli, ["verify", str(out), "--key", str(tmp_path / "k.pub.pem")])
+    assert r.exit_code == 0 and "PASS" in r.output, r.output
+    assert SOUND_NOTE in r.output, r.output

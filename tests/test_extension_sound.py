@@ -1,0 +1,185 @@
+"""The badge's sound check (format 5): sound.mjs cuts a tab's captured sound into blocks and
+compares them, soundsession.mjs folds the blocks into the video's state, verdict.mjs words it.
+
+The captured sound is simulated: the Apollo 11 sample (public domain) at 44.1 kHz in 1024-sample
+chunks, with a capture clock and currentTime as Chrome gives them (tests/test_extension_audio.py
+pins the comparison itself to framemark/audio.py).
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from framemark import audio as A
+
+ROOT = Path(__file__).resolve().parent.parent
+EXT = ROOT / "extension"
+SAMPLE = ROOT / "samples" / "apollo11_one_small_step.mp4"
+NODE = shutil.which("node")
+FPS, RATE = 30.0, 44100
+
+pytestmark = pytest.mark.skipif(NODE is None, reason="node not installed")
+
+
+def _decode(rate: int) -> np.ndarray:
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(SAMPLE), "-map", "0:a:0",
+                          "-ac", "1", "-ar", str(rate), "-f", "f32le", "-"], capture_output=True, check=True)
+    return np.frombuffer(out.stdout, dtype=np.float32).astype(np.float64)
+
+
+@pytest.fixture(scope="module")
+def sound():
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("needs ffmpeg")
+    x8 = _decode(A.FS)
+    values = A.frame_values(x8, FPS, int(len(x8) / A.FS * FPS))
+    return _decode(RATE), [f"{v:09x}" for v in values]
+
+
+def _run(tmp_path: Path, cases: list[dict]) -> dict:
+    p = tmp_path / "cases.json"
+    p.write_text(json.dumps(cases))
+    out = subprocess.run([NODE, str(EXT / "tests" / "sound.mjs"), str(p)], capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def _case(name, pcm, values, pieces, present=True, frame_offset=0, bias=-0.04):
+    return {"name": name, "rate": RATE, "bias": bias, "pieces": pieces,
+            "pcm": base64.b64encode(np.asarray(pcm, "<f4").tobytes()).decode(),
+            "plan": {"fps": FPS, "present": present, "values": values if present else [], "frameOffset": frame_offset}}
+
+
+def test_blocks_of_honest_and_edited_sound(tmp_path, sound):
+    x, values = sound
+    n, s = len(x), lambda t: int(t * RATE)
+    spliced = x.copy()
+    spliced[s(9.6):s(10.1)] = x[s(2.0):s(2.5)]
+    muted = x.copy()
+    muted[s(12):s(15)] = 0
+    cut = np.concatenate([x[:s(9.0)], x[s(9.08):], np.zeros(s(0.08))])      # 80 ms cut: within the search
+    out = _run(tmp_path, [
+        _case("honest", x, values, [[0, n, 0.0]]),
+        _case("late", np.concatenate([np.zeros(s(0.096)), x[:-s(0.096)]]), values, [[0, n, 0.0]]),
+        _case("seek", x, values, [[0, s(8), 0.0], [s(13), n, 13.0]]),
+        _case("excerpt", x[s(5):], values, [[0, n - s(5), 0.0]], frame_offset=150),
+        _case("spliced", spliced, values, [[0, n, 0.0]]),
+        _case("muted", muted, values, [[0, n, 0.0]]),
+        _case("cut", cut, values, [[0, n, 0.0]]),
+        _case("stripped", np.zeros(n), values, [[0, n, 0.0]]),
+    ])
+    for k in ("honest", "late", "seek", "excerpt"):
+        assert out[k]["summary"]["status"] == "match", (k, out[k])
+        assert out[k]["summary"]["seconds"] > 8, (k, out[k]["summary"])
+    assert {b["run"] for b in out["seek"]["blocks"]} == {1, 2}
+    assert out["spliced"]["summary"]["status"] == "changed"
+    assert any(a - 0.3 <= 9.6 <= b for a, b in out["spliced"]["summary"]["changed"]), out["spliced"]["summary"]
+    assert out["muted"]["summary"]["status"] == "muted" and not out["muted"]["summary"]["changed"], out["muted"]
+    assert out["cut"]["summary"]["status"] in ("out_of_sync", "changed"), out["cut"]
+    assert out["stripped"]["summary"]["status"] == "missing", out["stripped"]
+
+
+def test_silent_signed(tmp_path, sound):
+    x, _ = sound
+    out = _run(tmp_path, [_case("quiet", np.zeros(len(x)), [], [[0, len(x), 0.0]], present=False),
+                          _case("narrated", x, [], [[0, len(x), 0.0]], present=False)])
+    assert out["quiet"]["summary"]["status"] == "match"
+    assert out["narrated"]["summary"]["status"] == "added"
+
+
+FOLD = """
+import { addSoundBlock, newSound, soundSummary } from "%s";
+const ok = (offset, span, run = 1) => ({ run, span, signedLoud: true,
+  result: { status: "match", worst: 0.05, offset_ms: offset, changed: [], shifted: [], muted: [] } });
+const silent = (span) => ({ run: 1, span, signedLoud: true,
+  result: { status: "missing", worst: 0, offset_ms: 0, changed: [], shifted: [], muted: [] } });
+const fold = (blocks, present = true) => { const s = newSound(present); const took = blocks.map((b) => addSoundBlock(s, b)); return { took, summary: soundSummary(s) }; };
+console.log(JSON.stringify({
+  steady: fold([ok(-40, [0, 10]), ok(-36, [8, 18]), ok(-44, [16, 26])]),
+  jump: fold([ok(-40, [0, 10]), ok(-40, [8, 18]), ok(60, [16, 26])]),
+  newRun: fold([ok(-40, [0, 10]), ok(20, [30, 40], 2)]),
+  partSilent: fold([ok(-40, [0, 10]), silent([8, 18])]),
+  allSilent: fold([silent([0, 10]), silent([8, 18])]),
+  junk: fold([{ run: 1, span: [5, 1], result: { status: "match" } }, { run: 1, span: [0, 1], result: { status: "fine" } },
+              { run: "x", span: [0, 1], result: { status: "match" } }, null]),
+}));
+"""
+
+
+def test_folding_blocks(tmp_path):
+    src = FOLD % (EXT / "lib" / "soundsession.mjs").as_uri()
+    out = subprocess.run([NODE, "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    assert got["steady"]["summary"]["status"] == "match"
+    assert got["jump"]["summary"]["status"] == "out_of_sync" and got["jump"]["summary"]["shifted"] == [[16, 26]]
+    assert got["newRun"]["summary"]["status"] == "match"            # a seek's run has its own delay
+    assert got["partSilent"]["summary"]["status"] == "muted" and got["partSilent"]["summary"]["muted"] == [[8, 18]]
+    assert got["allSilent"]["summary"]["status"] == "missing"       # no sound anywhere: none to check
+    assert got["junk"]["took"] == [False, False, False, False] and got["junk"]["summary"]["status"] == "pending"
+
+
+WORDS = """
+import { verdict, SOUND_NOTE } from "%s";
+const m = { creatorId: "example.com", fps: 25, totalFrames: 250 };
+const check = (o = {}) => ({ bad: 0, checked: 50, counts: { ok: 50 }, partialFrames: 0, croppedFrames: 0,
+  tileShare: null, trimStart: 0, trimEnd: 0, extra: 0, foreignMarks: false, complete: false, ...o });
+const base = { kind: "checked", manifest: m, status: "active", identity: { level: "domain" }, seconds: 2, check: check() };
+const s = (status, o = {}) => ({ status, seconds: 42, present: true, changed: [], shifted: [], muted: [], ...o });
+const cases = {
+  match: { ...base, sound: s("match") },
+  pending: { ...base, sound: s("pending") },
+  missing: { ...base, sound: s("missing") },
+  silentSigned: { ...base, sound: s("match", { present: false }) },
+  changed: { ...base, sound: s("changed", { changed: [[9.1, 14.1]] }) },
+  sync: { ...base, sound: s("out_of_sync", { shifted: [[16, 26]] }) },
+  added: { ...base, sound: s("added", { present: false }) },
+  muted: { ...base, sound: s("muted", { muted: [[12, 15]] }) },
+  excerpt: { ...base, check: check({ trimStart: 50 }), sound: s("match") },
+  screen: { ...base, screen: true, sound: { status: "unchecked" } },
+  untrusted: { ...base, status: "revoked", sound: s("changed", { changed: [[1, 2]] }) },
+  pictureChanged: { ...base, check: check({ bad: 3, counts: { ok: 47, mismatch: 3 } }), sound: s("match") },
+  warning: { ...base, status: "retired_unanchored", sound: s("match") },
+  old: base,
+};
+console.log(JSON.stringify({ note: SOUND_NOTE, out: Object.fromEntries(Object.entries(cases).map(([k, v]) => [k, verdict(v)])) }));
+"""
+
+
+def test_verdict_words_for_the_sound(tmp_path):
+    src = WORDS % (EXT / "lib" / "verdict.mjs").as_uri()
+    out = subprocess.run([NODE, "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    o, note = got["out"], got["note"]
+    who = "example.com · domain verified"
+    assert (o["match"]["level"], o["match"]["title"]) == ("green", f"Picture and sound signed by {who}")
+    assert o["match"]["lines"][0] == "The sound matches what was signed (about 42 s checked)."
+    assert (o["pending"]["level"], o["pending"]["title"]) == ("green", f"Picture signed by {who}")
+    assert o["pending"]["lines"][0] == "Checking the sound…"
+    assert o["missing"]["title"] == f"Picture signed by {who}" and "no sound" in o["missing"]["lines"][0]
+    assert o["silentSigned"]["title"] == f"Picture and sound signed by {who}"
+    for k in ("changed", "sync"):
+        assert (o[k]["level"], o[k]["title"]) == ("red", "Sound changed since signing"), k
+        assert o[k]["lines"][0].startswith("The picture matches what example.com signed, but the sound"), k
+    assert "0:09–0:14" in o["changed"]["lines"][0]
+    assert (o["added"]["level"], o["added"]["title"]) == ("red", "Sound added since signing")
+    assert (o["muted"]["level"], o["muted"]["title"]) == ("amber", f"Sound muted in places · picture signed by {who}")
+    assert o["excerpt"]["title"] == f"Excerpt · picture and sound signed by {who}"
+    assert o["screen"]["level"] == "amber" and "tab capture" in o["screen"]["lines"][0]
+    assert o["screen"]["title"] == f"Partly matches · picture signed by {who}"
+    assert o["untrusted"]["title"] == "Signature not trusted"           # who signed comes first
+    assert o["pictureChanged"]["title"] == "Changed since signing"      # and the picture
+    assert o["warning"]["title"] == f"Partly unverified · picture and sound signed by {who}"
+    # Manifests before format 5: unchanged, with the 0.2.9 note.
+    assert o["old"]["title"] == f"Picture signed by {who}" and o["old"]["lines"][0] == note
+    for k, v in o.items():
+        if k != "old":
+            assert note not in v["lines"], k

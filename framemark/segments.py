@@ -74,7 +74,8 @@ FORMAT_V1 = "framemark-segments/1"     # 64-bit pHash
 FORMAT = "framemark-segments/2"        # 256-bit pHash
 FORMAT_V3 = "framemark-segments/3"     # 256-bit pHash + per-frame tile hashes (current default)
 FORMAT_V4 = "framemark-segments/4"     # v3 + per-frame hashes of a center crop window (opt-in)
-SEGMENT_FORMATS = (FORMAT_V4, FORMAT_V3, FORMAT, FORMAT_V1)   # every format from_dict reads
+FORMAT_V5 = "framemark-segments/5"     # v3 or v4 + per-frame audio hashes (framemark.audio)
+SEGMENT_FORMATS = (FORMAT_V5, FORMAT_V4, FORMAT_V3, FORMAT, FORMAT_V1)   # every format from_dict reads
 HASH_BITS = 256
 SEGMENT_FRAMES = 30
 GENESIS = bytes(16)
@@ -415,9 +416,22 @@ def _segment_payload(creator_id: str, video_id: str, index: int, first_frame: in
     )
 
 
+def _audio_part(audio_version: int, audio_present: bool, values: list[int] | None) -> bytes:
+    """v5: the audio hash version, whether the video was signed with sound, and every frame's
+    ``quiet << 32 | bits`` (framemark.audio) as 5 bytes."""
+    head = struct.pack(">BB", audio_version, 1 if audio_present else 0)
+    return head + (b"".join(v.to_bytes(5, "big") for v in values) if audio_present and values else b"")
+
+
 def _seal_payload(creator_id: str, video_id: str, total_frames: int, n_segments: int,
                   final_chain_hash: bytes, hash_bits: int = HASH_BITS, tiled: bool = False,
-                  cropped: bool = False) -> bytes:
+                  cropped: bool = False, audio: tuple[int, bool] | None = None) -> bytes:
+    if audio is not None:
+        # v5: the picture's shape (crops or not) and the sound's, signed in the seal too, so a
+        # manifest can't be relabeled as signed without sound.
+        return (b"FMSEAL5\x00" + creator_id.encode() + b"\x00" + video_id.encode() + b"\x00"
+                + struct.pack(">II", total_frames, n_segments) + final_chain_hash
+                + struct.pack(">BBB", 1 if cropped else 0, audio[0], 1 if audio[1] else 0))
     tag = (b"FMSEAL4\x00" if cropped else b"FMSEAL3\x00" if tiled
            else b"FMSEAL1\x00" if hash_bits == 64 else b"FMSEAL2\x00")
     return (
@@ -447,6 +461,7 @@ class Segment:
     tiles: list[list[int]] | None = None     # v3: per frame, grid*grid tile hashes
     crop_phashes: list[int] | None = None    # v4: per frame, the crop window's pHash
     crop_tiles: list[list[int]] | None = None  # v4: per frame, the crop window's tile hashes
+    audio: list[int] | None = None           # v5, signed with sound: per frame, quiet << 32 | bits
 
     def chain_hash(self) -> bytes:
         return _chain(self.signature)
@@ -467,6 +482,8 @@ class Segment:
             tw = tile_bits // 4
             d["crop_phashes"] = [f"{p:0{width}x}" for p in self.crop_phashes]
             d["crop_tiles"] = ["".join(f"{t:0{tw}x}" for t in frame) for frame in self.crop_tiles or []]
+        if self.audio is not None:
+            d["audio"] = [f"{v:09x}" for v in self.audio]
         return d
 
     @staticmethod
@@ -480,14 +497,21 @@ class Segment:
         return out
 
     @classmethod
-    def from_dict(cls, d: dict, tile_grid: int = 0, tile_bits: int = 0, crops: bool = False) -> "Segment":
+    def from_dict(cls, d: dict, tile_grid: int = 0, tile_bits: int = 0, crops: bool = False,
+                  audio: bool = False) -> "Segment":
         tiles = cls._tile_rows(d["tiles"], tile_grid, tile_bits) if tile_grid else None
         crop_ph = crop_tl = None
         if crops:
             crop_ph = [int(p, 16) for p in d["crop_phashes"]]
             crop_tl = cls._tile_rows(d["crop_tiles"], tile_grid, tile_bits)
+        values = None
+        if audio:
+            values = [int(v, 16) for v in d["audio"]]
+            if any(v >> 33 for v in values):
+                raise ValueError("audio hashes wider than 33 bits")
         return cls(d["index"], d["first_frame"], [int(p, 16) for p in d["phashes"]],
-                   bytes.fromhex(d["prev_hash"]), bytes.fromhex(d["signature"]), tiles, crop_ph, crop_tl)
+                   bytes.fromhex(d["prev_hash"]), bytes.fromhex(d["signature"]), tiles, crop_ph, crop_tl,
+                   values)
 
 
 @dataclass
@@ -525,9 +549,15 @@ class SegmentManifest:
     # None.  Outside everything this manifest signs: it is signed on its own, with this
     # manifest's key, and bound to its seal hash.  Readers that don't know it ignore it.
     derived: dict | None = None
+    # v5 only: the audio hash version (framemark.audio.VERSION) and whether the video was signed
+    # with sound.  None: a manifest from before audio was signed (v1-v4).
+    audio_version: int = 0
+    audio_present: bool | None = None
 
     @property
     def format(self) -> str:
+        if self.audio_present is not None:
+            return FORMAT_V5
         if self.source_width:
             return FORMAT_V4
         if self.tile_grid:
@@ -543,6 +573,15 @@ class SegmentManifest:
         return self.source_width > 0
 
     @property
+    def signs_audio(self) -> bool:
+        """A v5 manifest: its sound was signed, as hashes or as "no sound"."""
+        return self.audio_present is not None
+
+    def all_audio(self) -> list[int]:
+        """Every frame's audio value (v5, signed with sound), or []."""
+        return [v for s in self.segments for v in (s.audio or [])] if self.audio_present else []
+
+    @property
     def tile_threshold(self) -> int:
         return TILE_THRESHOLDS[self.tile_bits]
 
@@ -553,16 +592,23 @@ class SegmentManifest:
                           self.source_height, seg.crop_phashes or [], seg.crop_tiles or [])
 
     def _payload(self, seg: Segment) -> bytes:
-        return _segment_payload(self.creator_id, self.video_id, seg.index, seg.first_frame,
+        body = _segment_payload(self.creator_id, self.video_id, seg.index, seg.first_frame,
                                 seg.phashes, seg.prev_hash, self.hash_bits,
                                 seg.tiles if self.tile_grid else None, self.tile_grid, self.tile_bits,
                                 self._crops(seg))
+        if self.audio_present is None:
+            return body
+        # v5: v3's or v4's fields (without their tag and chain link), which one in a flag byte,
+        # then the audio, then the chain link, under the v5 domain tag.
+        return (b"FMSEG5\x00" + bytes([1 if self.source_width else 0]) + body[7:-16]
+                + _audio_part(self.audio_version, self.audio_present, seg.audio) + seg.prev_hash)
 
     def _seal_bytes(self) -> bytes:
         s = self.seal
         return _seal_payload(self.creator_id, self.video_id, s.total_frames, s.n_segments,
                              s.final_chain_hash, self.hash_bits, bool(self.tile_grid),
-                             bool(self.source_width))
+                             bool(self.source_width),
+                             None if self.audio_present is None else (self.audio_version, self.audio_present))
 
     @property
     def threshold(self) -> int:
@@ -576,11 +622,15 @@ class SegmentManifest:
               hash_bits: int = HASH_BITS, tile_hashes: list[list[int]] | None = None,
               tile_grid: int = TILE_GRID, tile_bits: int = TILE_BITS,
               crop_hashes: list[tuple[int, list[int]]] | None = None,
-              source_size: tuple[int, int] | None = None) -> "SegmentManifest":
+              source_size: tuple[int, int] | None = None,
+              audio: list[int] | None | bool = False) -> "SegmentManifest":
         """*phashes* must come from ``compute_phash(frame, hash_bits)``.  With *tile_hashes*
         (``compute_tile_hashes(frame, tile_grid, tile_bits)`` per frame) it is a v3 manifest.
         With *crop_hashes* too (:func:`compute_crop_hashes` per frame) and *source_size* (the
-        signed frame's width and height, which :func:`signs_crops` must accept) it is v4."""
+        signed frame's width and height, which :func:`signs_crops` must accept) it is v4.
+        With *audio* it is v5: a list is every frame's :func:`framemark.audio.frame_values`
+        (signed with sound), None means signed with no sound, False (the default) leaves the
+        sound unsigned (v3/v4)."""
         if hash_bits not in THRESHOLDS:
             raise ValueError(f"hash_bits must be one of {sorted(THRESHOLDS)}")
         if any(p >> hash_bits for p in phashes):
@@ -607,8 +657,16 @@ class SegmentManifest:
                     p >> HASH_BITS or len(t) != tile_grid * tile_grid or any(x >> tile_bits for x in t)
                     for p, t in crop_hashes):
                 raise ValueError("need one crop pHash and one full set of crop tiles per frame")
+        if audio is not False:
+            if tile_hashes is None:
+                raise ValueError("audio hashes need tile hashes (format 5 extends 3 and 4)")
+            if audio is not None and (len(audio) != len(phashes) or any(v < 0 or v >> 33 for v in audio)):
+                raise ValueError("need one 33-bit audio value per frame")
         m = cls(creator_id, video_id, key.public_key.to_base64(), fps, segment_frames, [],
                 SegmentSeal(0, 0, b"", b""), hash_bits, tile_grid, tile_bits, sw, sh)
+        if audio is not False:
+            from .audio import VERSION as AUDIO_VERSION
+            m.audio_version, m.audio_present = AUDIO_VERSION, audio is not None
         prev = GENESIS
         for idx, start in enumerate(range(0, len(phashes), segment_frames)):
             chunk = list(phashes[start:start + segment_frames])
@@ -617,6 +675,8 @@ class SegmentManifest:
             if crop_hashes is not None:
                 part = crop_hashes[start:start + segment_frames]
                 seg.crop_phashes, seg.crop_tiles = [p for p, _ in part], [list(t) for _, t in part]
+            if audio:
+                seg.audio = list(audio[start:start + segment_frames])
             seg.signature = key.sign(m._payload(seg))
             m.segments.append(seg)
             prev = seg.chain_hash()
@@ -694,6 +754,12 @@ class SegmentManifest:
                 prev = seg.chain_hash()
                 expected_first += len(seg.phashes)
                 continue
+            if (self.audio_present and (seg.audio is None or len(seg.audio) != len(seg.phashes))) or (
+                    self.audio_present is False and seg.audio is not None):
+                errors.append(f"segment {i}: audio hashes missing")
+                prev = seg.chain_hash()
+                expected_first += len(seg.phashes)
+                continue
             try:
                 key.verify(seg.signature, self._payload(seg))
             except InvalidSignatureError:
@@ -733,6 +799,8 @@ class SegmentManifest:
         if self.source_width:
             d["crop"] = {"aspect": list(self.crop_aspect), "inner_permille": self.crop_inner_permille,
                          "source": [self.source_width, self.source_height]}
+        if self.audio_present is not None:
+            d["audio"] = {"version": self.audio_version, "present": self.audio_present}
         if self.derived is not None:
             d["derived"] = self.derived
         return d
@@ -741,16 +809,16 @@ class SegmentManifest:
     def from_dict(cls, d: dict) -> "SegmentManifest":
         fmt = d.get("format")
         if fmt not in SEGMENT_FORMATS:
-            raise ValueError(f"not a {FORMAT_V4} (or {FORMAT_V3}, {FORMAT}, {FORMAT_V1}) manifest")
+            raise ValueError(f"not a {FORMAT_V5} (or {FORMAT_V4}, {FORMAT_V3}, {FORMAT}, {FORMAT_V1}) manifest")
         hash_bits = 64 if fmt == FORMAT_V1 else HASH_BITS
         grid = bits = 0
-        if fmt in (FORMAT_V3, FORMAT_V4):
+        if fmt in (FORMAT_V3, FORMAT_V4, FORMAT_V5):
             grid, bits = int(d["tile_grid"]), int(d["tile_bits"])
             if bits not in TILE_THRESHOLDS or not 2 <= grid <= 8:
                 raise ValueError("unsupported tile grid")
         sw = sh = 0
         aspect, inner = CROP_ASPECT, CROP_INNER_PERMILLE
-        if fmt == FORMAT_V4:
+        if fmt == FORMAT_V4 or (fmt == FORMAT_V5 and "crop" in d):
             c = d["crop"]
             aspect, inner = (int(c["aspect"][0]), int(c["aspect"][1])), int(c["inner_permille"])
             sw, sh = int(c["source"][0]), int(c["source"][1])
@@ -758,14 +826,23 @@ class SegmentManifest:
             # claims another window can't verify as this one anyway.
             if (aspect, inner) != (CROP_ASPECT, CROP_INNER_PERMILLE) or not signs_crops(sw, sh):
                 raise ValueError("unsupported crop window")
+        a_version, a_present = 0, None
+        if fmt == FORMAT_V5:
+            from .audio import VERSION as AUDIO_VERSION
+            a = d["audio"]
+            a_version, a_present = int(a["version"]), a["present"]
+            if a_version != AUDIO_VERSION or not isinstance(a_present, bool):
+                raise ValueError("unsupported audio hashes")
         s = d["seal"]
-        return cls(d["creator_id"], d["video_id"], d["public_key_b64"], d["fps"],
+        m = cls(d["creator_id"], d["video_id"], d["public_key_b64"], d["fps"],
                    d["segment_frames"],
-                   [Segment.from_dict(x, grid, bits, crops=bool(sw)) for x in d["segments"]],
+                   [Segment.from_dict(x, grid, bits, crops=bool(sw), audio=bool(a_present)) for x in d["segments"]],
                    SegmentSeal(s["total_frames"], s["n_segments"],
                                bytes.fromhex(s["final_chain_hash"]), bytes.fromhex(s["signature"])),
                    hash_bits, grid, bits, sw, sh, aspect, inner,
                    d["derived"] if isinstance(d.get("derived"), dict) else None)
+        m.audio_version, m.audio_present = a_version, a_present
+        return m
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(self.to_dict()))

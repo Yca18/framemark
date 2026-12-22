@@ -1,7 +1,9 @@
 # Design: signing the soundtrack (roadmap #30)
 
-Status: **proposed** 2026-12-21. Nothing here is built; the signing format is unchanged.
-Measurements: `docs/bench/audio.md`, made by `scripts/bench_audio.py`.
+Status: **accepted** 2026-12-21. **Built:** signing and checking in the CLI and the Python SDK
+(manifest format 5, `framemark/audio.py`; section 5). **Not built yet:** the extension, which
+still checks the picture only. Measurements: `docs/bench/audio.md`, made by
+`scripts/bench_audio.py`.
 
 ## 1. Problem
 
@@ -61,7 +63,8 @@ or extra language tracks. A plain red badge would teach viewers to ignore warnin
 derived-work record, like #24's, could later cover dubbing.
 
 **P5. A new manifest version.** Older clients keep checking the picture of new videos and say
-they can't check the sound. Signing needs no new dependency: ffmpeg already decodes the
+they can't check the sound. *As built (section 5), older clients can't read format 5 at all:
+extensions before 0.3.0 show a format 5 video as gray "No framemark signature found".* Signing needs no new dependency: ffmpeg already decodes the
 audio, and the hash is a few FFTs. The 128 ms window hashed 60 s of audio in 16 ms on one core
 (numpy, M3 Max).
 
@@ -193,3 +196,52 @@ but its YouTube streams can't be fetched without signing in, so they aren't meas
   hundreds of honest copies, as the picture's tolerances did.
 - **The browser.** Whether Web Audio capture in the extension gives the same hashes as the
   CLI's ffmpeg decode, and what it costs per second of playback.
+
+## 5. As built (CLI and SDK)
+
+**Format 5** (`framemark-segments/5`) is format 3 or 4 plus the sound.
+- **Each segment** signs its frames' audio values, 5 bytes each (`quiet << 32 | bits`), after
+  the picture's hashes, under the domain tag `FMSEG5`. A flag byte says whether the picture part
+  is v3 or v4.
+- **The seal** (`FMSEAL5`) signs the audio hash version and whether the video had sound. A
+  manifest can't be relabeled as "signed without sound", and a video signed silent can show
+  that sound was added later.
+- **Size:** about 4% more than format 3 or 4 (305 KB against 293 KB for the 29 s Kennedy clip).
+- **`framemark sign`** signs the sound by default (`--no-audio` leaves it unsigned, format 3/4).
+  A video with no sound, or a track quieter than −55 dBFS throughout, is signed as silent.
+  Hosted signing does the same.
+
+**Checking** (`framemark.audio.compare`), changed from section 2 where the first real tests
+showed it was needed:
+- **The offset is chosen by the median frame error, not the mean,** so an edited stretch can't
+  pull it away from the rest of the clip.
+- **Four outcomes besides a match**, each with its time ranges:
+
+| Outcome | What it means | CLI | SDK |
+|---|---|---|---|
+| changed | a stretch matches the signed sound at no offset | FAIL, exit 1 | INVALID, `sound_changed` |
+| out of sync | a stretch matches, but shifted against the rest: something was cut or inserted | FAIL, exit 1 | INVALID, `sound_out_of_sync` |
+| muted | the copy is silent where the signed sound wasn't, as a copyright mute leaves it | PARTLY UNVERIFIED, exit 3 | UNVERIFIED, `sound_muted` |
+| added | the video was signed silent and the copy has sound | FAIL, exit 1 | INVALID, `sound_added` |
+
+- **A copy with no sound at all passes,** with "Sound: not checked: this copy has none". Nothing
+  it says was changed.
+- **A frame signed loud that the copy has turned down more than 6 dB under its quiet line counts
+  as a mismatch.** The band bits alone miss it, because a band shape survives any gain: a word
+  turned down 66 dB passed before this rule.
+- **The picture is checked first, and the output says which part failed.** The sound is
+  checked when the picture passes in full. Cropped, overlaid and trimmed copies aren't
+  sound-checked yet.
+
+**Measured with the built module** on the benchmark's seven clips, with every honest encode
+and every edit through AAC 128 and Opus 32:
+- **Honest:** all 70 copies match; the worst is 0.21 (HE-AAC 48 on speech over background
+  noise), against the threshold of 0.29.
+- **Edits:** all caught, as "changed", except the 400 ms mute, now "muted" on every clip, and
+  the one-word level change, which still passes (section 3).
+- **Kennedy:** YouTube's three streams match at 0.000–0.014. The clauses swap fails as
+  "changed" at 9.1–14.1 s, exactly the moved clauses. The rest of that copy reads "out of
+  sync": the edit's crossfades shortened it by 80 ms.
+
+Tests: `tests/test_audio.py`, on the repo's Apollo 11 sample (NASA, public domain).
+

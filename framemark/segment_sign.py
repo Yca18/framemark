@@ -180,7 +180,7 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
                        workers: int | None = 1, encoder: str = "libx264",
                        preset: str = "medium", crops: bool | None = None,
                        derived_from: Sequence[SegmentManifest] = (),
-                       derived_kind: str = "clip") -> SegmentManifest:
+                       derived_kind: str = "clip", audio: bool = True) -> SegmentManifest:
     """Sign ``input_path``; write the marked video, with its manifest in the MP4 metadata, to
     ``output_path`` (None: hashes only, nothing written).  Returns the signed manifest.
 
@@ -198,7 +198,11 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
     frames are found in this video's (``derived.find_ranges``) and a signed ``framemark-derived/1``
     record naming them goes into the manifest (``derived_kind``: "clip", "crop", ...; roadmap
     #24).  ValueError, with nothing written, if a source doesn't verify or none of this video's
-    frames match it."""
+    frames match it.
+    ``audio``: also sign the sound (manifest format 5, roadmap #30): each frame's audio hash
+    (``framemark.audio``), or, for a video with no sound or a silent track, that it was signed
+    without sound, so sound added later shows.  The soundtrack is copied into the output as it
+    is, so these are the hashes of what's published.  False: the sound is left unsigned (3/4)."""
     if crops is None:
         crops = signs_crops(width, height)
     for src in derived_from:
@@ -244,10 +248,16 @@ def sign_segment_video(input_path: Path, output_path: Path | None, key: CreatorK
             writer.wait()
     if not phashes:
         raise ValueError(f"{input_path}: no frames")
+    audio_values: list[int] | None | bool = False
+    if audio:
+        from . import audio as fm_audio
+        sound = fm_audio.decode(input_path) if has_audio else None
+        audio_values = None if fm_audio.is_silent(sound) else fm_audio.frame_values(sound, fps, len(phashes))
     manifest = SegmentManifest.build(key, creator_id, video_id, phashes,
                                      fps=fps, segment_frames=segment_frames, tile_hashes=tiles,
                                      crop_hashes=crop_hashes if crops else None,
-                                     source_size=(width, height) if crops else None)
+                                     source_size=(width, height) if crops else None,
+                                     audio=audio_values)
     if derived_from:
         try:
             _attach_derived(manifest, key, derived_from, derived_kind)

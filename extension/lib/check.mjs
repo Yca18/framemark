@@ -12,6 +12,7 @@
 // the manifest list of the source's tag, once the video's own key is trusted. Key checks use the
 // local log mirror.
 
+import { addSoundBlock, newSound, soundSummary } from "./soundsession.mjs";
 import * as C from "./constants.mjs";
 import { MIN_TAG_FRAMES, revive, dominantTag, tagReads as wellFormedReads } from "./capture.mjs";
 import { SegmentManifest } from "./manifest.mjs";
@@ -209,10 +210,33 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
     similar: similarCreators(m.creatorId, mirror.states.keys()),
     delegation: state ? delegationFor(state, m.publicKeyB64) : null,
   };
-  return {
-    verdict: verdict({ kind: "checked", ...facts, check, seconds }),
-    session: { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false },
-  };
+  // Format 5: the badge script checks the sound too (sound.mjs), against this session.
+  const sound = m.signsAudio && !screen ? newSound(m.audioPresent) : null;
+  const session = { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false, sound, check };
+  const out = verdict({ kind: "checked", ...facts, check, seconds, sound: soundView(session) });
+  if (sound && ["green", "amber"].includes(out.level)) out.soundCheck = true;
+  return { verdict: out, session };
+}
+
+/** The sound part of a session's verdict: null before format 5 (the picture only is signed). */
+function soundView(session) {
+  if (!session.facts.manifest.signsAudio) return null;
+  return session.screen ? { status: "unchecked" } : soundSummary(session.sound);
+}
+
+/** What the badge script compares a video's sound with (sound.mjs SoundBlocks), or null. */
+export function soundPlan(session) {
+  const m = session.facts.manifest;
+  if (!session.sound) return null;
+  return { fps: m.fps, present: m.audioPresent, values: m.allAudio(), frameOffset: session.sampled.offset ?? 0 };
+}
+
+/** A block of the video's sound the badge script compared: the verdict with it, or null if the
+ * block isn't well formed. */
+export function addSound(session, block) {
+  if (!session.sound || !addSoundBlock(session.sound, block)) return null;
+  return verdict({ kind: "checked", ...session.facts, check: session.check, seconds: session.sampled.seconds,
+    sound: soundView(session) });
 }
 
 /** Check a later stretch of a video's frames against its session (no lookups, no new choice of
@@ -228,5 +252,6 @@ export async function continueSession(session, rawFrames, { verifier = null, med
   const ends = session.screen ? {} : mediaEnds(frames, media, session.facts.manifest.fps);
   const check = session.sampled.result({ fromStart: session.fromStart, toEnd: ends.toEnd ?? false,
     duration: ends.duration ?? null });
-  return verdict({ kind: "checked", ...session.facts, check, seconds: session.sampled.seconds });
+  session.check = check;
+  return verdict({ kind: "checked", ...session.facts, check, seconds: session.sampled.seconds, sound: soundView(session) });
 }

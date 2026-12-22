@@ -392,7 +392,8 @@ def wasm(tmp_path_factory) -> Path:
     pytest.skip("no WASM toolchain (clang + wasm-ld) and no built extension/lib/verifier.wasm")
 
 
-def _signed_manifest(tiles: bool, hash_bits: int = 256, crops: bool = False) -> tuple[CreatorKey, dict]:
+def _signed_manifest(tiles: bool, hash_bits: int = 256, crops: bool = False,
+                     audio: str = "unsigned") -> tuple[CreatorKey, dict]:
     key = CreatorKey.generate()
     rng = np.random.default_rng(7)
     n = 70
@@ -401,17 +402,23 @@ def _signed_manifest(tiles: bool, hash_bits: int = 256, crops: bool = False) -> 
     # v4 (--crops): a 256-bit pHash and 16 tile hashes of the center crop window per frame.
     crop_hashes = [(int(rng.integers(0, 2 ** 62)) << 194, [int(rng.integers(0, 2 ** 62)) for _ in range(16)])
                    for _ in range(n)] if crops else None
+    # v5: one 33-bit audio value per frame ("sound"), or signed as silent ("silent").
+    values = {"unsigned": False, "silent": None,
+              "sound": [int(rng.integers(0, 2 ** 33)) for _ in range(n)]}[audio]
     m = SegmentManifest.build(key, "example.com", "clip-é", phashes, hash_bits=hash_bits,
                               tile_hashes=tile_hashes, crop_hashes=crop_hashes,
-                              source_size=(1920, 1080) if crops else None)
+                              source_size=(1920, 1080) if crops else None, audio=values)
     return key, m.to_dict()
 
 
 def _cases() -> tuple[dict, dict]:
     """Inputs for the JS side, and what Python says about each."""
     manifests, expect_manifests = [], []
-    for tiles, bits, crops in ((True, 256, True), (True, 256, False), (False, 256, False), (False, 64, False)):
-        _, d = _signed_manifest(tiles, bits, crops)
+    for tiles, bits, crops, audio in ((True, 256, True, "unsigned"), (True, 256, False, "unsigned"),
+                                      (False, 256, False, "unsigned"), (False, 64, False, "unsigned"),
+                                      (True, 256, False, "sound"), (True, 256, True, "sound"),
+                                      (True, 256, False, "silent")):
+        _, d = _signed_manifest(tiles, bits, crops, audio)
         m = SegmentManifest.from_dict(d)
         manifests.append(d)
         expect_manifests.append({"parsed": True, "valid": True, "errors": [],
@@ -443,6 +450,35 @@ def _cases() -> tuple[dict, dict]:
         assert not check.valid
         manifests.append(t)
         expect_manifests.append({"parsed": True, "valid": False, "errors": check.errors})
+    # v5: the sound, and whether there was any, are signed.
+    _, v5 = _signed_manifest(True, audio="sound")
+    _, v5s = _signed_manifest(True, audio="silent")
+    v5_tampers = []
+    t = json.loads(json.dumps(v5)); t["segments"][1]["audio"][3] = f"{int(t['segments'][1]['audio'][3], 16) ^ 1:09x}"
+    v5_tampers.append(t)
+    t = json.loads(json.dumps(v5)); t["audio"]["present"] = False; v5_tampers.append(t)      # relabeled silent
+    t = json.loads(json.dumps(v5)); t["format"] = "framemark-segments/3"; v5_tampers.append(t)  # downgrade
+    t = json.loads(json.dumps(v5)); t["segments"][0]["audio"].pop(); v5_tampers.append(t)
+    t = json.loads(json.dumps(v5s)); t["audio"]["present"] = True
+    t["segments"] = [dict(x, audio=["0" * 9] * len(x["phashes"])) for x in t["segments"]]; v5_tampers.append(t)
+    for t in v5_tampers:
+        check = SegmentManifest.from_dict(t).verify()
+        assert not check.valid
+        manifests.append(t)
+        expect_manifests.append({"parsed": True, "valid": False, "errors": check.errors})
+    for change in ({"version": 99}, {"present": "yes"}, None):
+        bad = json.loads(json.dumps(v5))
+        if change is None:
+            del bad["audio"]
+        else:
+            bad["audio"].update(change)
+        with pytest.raises((ValueError, KeyError)):
+            SegmentManifest.from_dict(bad)
+        manifests.append(bad)
+        expect_manifests.append({"parsed": False})
+    bad = json.loads(json.dumps(v5)); bad["segments"][0]["audio"][0] = "3" + "0" * 8     # 34 bits
+    manifests.append(bad)
+    expect_manifests.append({"parsed": False})
     for change in ({"aspect": [1, 1]}, {"inner_permille": 500}, {"source": [1080, 1920]},
                    {"source": [1280, 719]}, None):
         bad = json.loads(json.dumps(v4))

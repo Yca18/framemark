@@ -265,6 +265,13 @@ PARTIAL_FRAMES_REASON = "partial_frames"
 # "warning" level (amber, "CROPPED", CLI exit 3), never VALID.  Takes precedence over
 # partial_frames when both occur.
 CROPPED_FRAMES_REASON = "cropped_frames"
+# Format v5 (roadmap #30): the picture matches, the sound doesn't.  Changed, out of sync, or
+# added to a video signed silent: INVALID, the message saying the picture matched.  Muted
+# (silent where the signed sound wasn't, as a copyright mute leaves it): UNVERIFIED, amber.
+SOUND_CHANGED_REASON = "sound_changed"
+SOUND_OUT_OF_SYNC_REASON = "sound_out_of_sync"
+SOUND_ADDED_REASON = "sound_added"
+SOUND_MUTED_REASON = "sound_muted"
 
 
 class VerifyStatus(enum.Enum):
@@ -335,6 +342,11 @@ class VerifyResult:
     # label next to "Signed by": neutral for "neutral" (D9), amber for "noted" (D10).  Never
     # changes ``status``.
     derived: dict | None = None
+    # Segment videos checked frame by frame: the sound (format v5), ``AudioCheck.to_dict()``
+    # (status "match" | "changed" | "out_of_sync" | "muted" | "added" | "missing", worst,
+    # offset_ms, and the changed / shifted / muted time ranges), {"status": "unsigned"} for a
+    # manifest from before the sound was signed, or None when the picture already failed.
+    sound: dict | None = None
 
     @property
     def partial(self) -> bool:
@@ -879,6 +891,7 @@ class VideoVerifier:
                         + ("" if res.complete else "; the last signed frame was not seen (trimmed?)") + ".",
                 key_status=result.key_status, delegation=result.delegation, foreign_frames=res.foreign)
         result.frame_count = res.checked
+        self._check_sound(video, manifest, result)
         result.partial_frames, result.tile_share = res.partial_frames, res.tile_share
         result.cropped_frames = res.cropped_frames
         if res.cropped_frames and result.valid:
@@ -894,6 +907,30 @@ class VideoVerifier:
                               f"except where something is drawn over them (median {res.tile_share:.0%} "
                               f"of tiles matched); the rest match the signed manifest. " + result.message)
         return result
+
+    @staticmethod
+    def _check_sound(video: Path, manifest: SegmentManifest, result: VerifyResult) -> None:
+        """Format v5: compare the copy's sound with the signed hashes (framemark.audio)."""
+        if not manifest.signs_audio:
+            result.sound = {"status": "unsigned"}
+            return
+        from . import audio as fm_audio
+
+        sound = fm_audio.decode(video)
+        res = (fm_audio.compare(manifest.all_audio(), sound, manifest.fps) if manifest.audio_present
+               else fm_audio.check_added(sound))
+        result.sound = res.to_dict()
+        reason = {"changed": SOUND_CHANGED_REASON, "out_of_sync": SOUND_OUT_OF_SYNC_REASON,
+                  "added": SOUND_ADDED_REASON}.get(res.status)
+        if reason is not None:
+            what = {"changed": "the sound was changed", "out_of_sync": "the sound is out of sync",
+                    "added": "sound was added to a video signed without any"}[res.status]
+            result.status, result.reason, result.notice = VerifyStatus.INVALID, reason, None
+            result.message = f"The picture matches, but {what} since signing. " + result.message
+        elif res.status == "muted" and result.valid:
+            result.status, result.reason, result.notice = VerifyStatus.UNVERIFIED, SOUND_MUTED_REASON, None
+            result.message = ("PARTLY UNVERIFIED: the picture matches; the sound is muted in places, so "
+                              "what was said there wasn't checked. " + result.message)
 
     def segment_stream_verifier(self, manifest: SegmentManifest, **kwargs) -> SegmentStreamVerifier:
         """A ``SegmentStreamVerifier`` for this manifest whose ``key_status`` / ``anchor`` /
