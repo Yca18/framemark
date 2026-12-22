@@ -244,6 +244,19 @@ How (`lib/sound.mjs`, `lib/audio.mjs`, `lib/soundsession.mjs`):
   No AudioContext, so no autoplay rules, and nothing the viewer hears changes. It still
   delivers the sound when the video or the tab is muted. `currentTime` against the chunks'
   timestamps places the sound in media time.
+- **The output device's delay.** `currentTime` is what the viewer hears, so Chrome holds it back
+  by the audio output latency, while the captured sound is the decoded audio, ahead of it by that
+  much. Measured on a MacBook: about 50 ms on its speakers, about 170 ms on AirPods; AirPlay can
+  add up to 2 s. So each run of playback first calibrates. Its first block is searched down to
+  −2.5 s on that side, and the offset where most of its frames match is locked in as the run's
+  delay. Every block is then compared ±150 ms around it, as `framemark verify` compares a file
+  around 0. A run ends where `currentTime` moves against the capture clock and stays moved (a
+  different output device, such as headphones connecting), or where the capture clock moves
+  against the samples (chunks dropped while the page was busy). The next run calibrates again.
+  Both are judged on the median of recent chunks, so the timestamps' jitter (±35 ms on
+  Bluetooth) ends nothing. What this accepts: a soundtrack early as a whole by up to 2.5 s reads
+  as in sync. A stretch shifted against the rest still reads out of sync, and a replaced or
+  dubbed voice fails at any offset.
 - **From the first frame.** Capture starts with the picture check, before anyone knows which
   signed video this is, and keeps up to 30 s. Once the first verdict names a format 5 video, the
   kept sound is compared too, so the opening seconds are checked. Any other verdict, or no tag

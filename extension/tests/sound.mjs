@@ -2,7 +2,9 @@
 // as a tab would, fold the blocks as the service worker does (soundsession.mjs), and print both.
 // Usage: node sound.mjs <cases.json>. A case: { name, plan, rate, pcm (base64 float32 mono),
 // pieces: [[fromSample, toSample, mediaStartS]] played in order (a new mediaStart = a seek),
-// bias (currentTime minus true media time, s), planAt (optional: seconds played before the plan
+// bias (currentTime minus true media time, s), biasFrom (optional: [[mediaS, bias]], the bias from
+// that media time on: the output device changed), jitter (optional: capture timestamps off by
+// ±jitter s, alternating), drops (optional: [[mediaS, seconds]], chunks never delivered), planAt (optional: seconds played before the plan
 // comes, as the picture check would give it, or "end": after playback stopped), noTrackAt
 // (optional: no audio track was found, at that media time, before the plan) }.
 import { readFileSync } from "node:fs";
@@ -24,7 +26,11 @@ for (const c of cases) {
     for (let i = from; i < to; i += 1024) {
       const chunk = pcm.subarray(i, Math.min(i + 1024, to));
       const t = media + (i - from) / c.rate;
-      sb.push(chunk, c.rate, clock + (i - from) / c.rate, t + (c.bias ?? 0));
+      let bias = c.bias ?? 0;
+      for (const [at, b] of c.biasFrom ?? []) if (t >= at) bias = b;
+      const dropped = (c.drops ?? []).some(([at, len]) => t >= at && t < at + len);
+      const jitter = (c.jitter ?? 0) * (((i - from) / 1024) % 2 ? 1 : -1);
+      if (!dropped) sb.push(chunk, c.rate, clock + (i - from) / c.rate + jitter, t + bias);
       played += chunk.length / c.rate;
       maybePlan();
     }

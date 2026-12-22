@@ -217,7 +217,8 @@ function berSpans(flags, k, firstFrame, fps) {
  * Compare captured sound `x` (8 kHz mono) with the signed `values` (9-hex strings) from signed
  * frame `firstFrame`, which plays `lead` seconds into `x` (audio.compare's lead_s: keep the sound
  * before a stretch's first frame, which its window and the offset search reach into). Returns Python's AudioCheck.to_dict()
- * shape: { status, worst, offset_ms, changed, shifted, muted }.
+ * shape: { status, worst, offset_ms, changed, shifted, muted }. `offsets` (ms) defaults to
+ * Python's ±150 ms; the badge centers it on the delay it calibrated (sound.mjs).
  */
 export function compare(values, x, fps, opts = {}) {
   const steps = compareSteps(values, x, fps, opts);
@@ -231,7 +232,36 @@ export async function compareSliced(values, x, fps, opts = {}, pause = () => new
   for (;;) { const { value, done } = steps.next(); if (done) return value; await pause(); }
 }
 
-function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0 } = {}) {
+/** The offset where `x` best matches the signed values, searched over `offsets` (ms), and the
+ * median frame bit error there: { ms, median }, or null for silence or no frames. The badge's
+ * calibration (sound.mjs): one wide search per playback finds the output device's delay. It
+ * yields to the page every `every` offsets (~2 ms each). */
+export async function bestOffset(values, x, fps, { firstFrame = 0, hop = 16, lead = 0, offsets, every = 4 } = {},
+  pause = () => new Promise((r) => setTimeout(r, 0))) {
+  if (isSilent(x)) return null;
+  const signed = unpack(values.slice(firstFrame));
+  const n = Math.min(signed.n, Math.trunc((x.length / FS - lead) * fps));
+  if (n <= 0) return null;
+  const sig = { n, bits: signed.bits.subarray(0, n * 32), quiet: signed.quiet.subarray(0, n) };
+  const sp = new Spectra(x, hop);
+  let best = null;
+  for (const [i, ms] of offsets.entries()) {
+    if (i % every === 0) await pause();
+    const score = offsetScore(sig, fingerprint(sp, fps, n, ms / 1000 + lead), ms);
+    if (!best || less(score, best.score)) best = { score, ms };
+  }
+  return { ms: best.ms, median: best.score[0] };
+}
+
+// An offset's score, compared in order: median hard bit error, then mean, then distance from 0.
+function offsetScore(signed, c, ms) {
+  const hard = frameBer(signed, c, 0);
+  let mean = 0; for (const v of hard) mean += v / hard.length;
+  return [audioMedian(hard), mean, Math.abs(ms)];
+}
+const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
+
+function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0, offsets = OFFSETS_MS } = {}) {
   const result = (status, worst = 0, offset = 0, changed = [], shifted = [], muted = []) =>
     ({ status, worst, offset_ms: offset, changed, shifted, muted });
   if (isSilent(x)) return result("missing");
@@ -241,16 +271,12 @@ function* compareSteps(values, x, fps, { firstFrame = 0, hop = 16, lead = 0 } = 
   signed = { n, bits: signed.bits.subarray(0, n * 32), quiet: signed.quiet.subarray(0, n) };
   const k = windowFrames(fps), sp = new Spectra(x, hop), all = [];
   let best = null;
-  for (const [j, ms] of OFFSETS_MS.entries()) {
+  for (const [j, ms] of offsets.entries()) {
     yield;
     const c = fingerprint(sp, fps, n, ms / 1000 + lead);
-    const hard = frameBer(signed, c, 0);
     all.push(berWindows(frameBer(signed, c), k));
-    let mean = 0; for (const v of hard) mean += v / hard.length;
-    const score = [audioMedian(hard), mean, Math.abs(ms)];
-    const less = !best || score[0] < best.score[0] || (score[0] === best.score[0] &&
-      (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2])));
-    if (less) best = { score, j, ms };
+    const score = offsetScore(signed, c, ms);
+    if (!best || less(score, best.score)) best = { score, j, ms };
   }
   const w = all[best.j];
   let worst = -Infinity; for (const v of w) worst = Math.max(worst, v);

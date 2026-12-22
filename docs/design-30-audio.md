@@ -164,7 +164,9 @@ you can do for your country".
 - **Sync: a shift under 150 ms passes, a 250 ms shift fails** (0.63 or more). Honest copies
   arrive up to ~100 ms late, so the check can't be stricter than that. It also doesn't need to
   be: viewers notice sound more than about 45 ms early or 125 ms late (ITU-R BT.1359), and a
-  shift changes no words. Beyond ±150 ms, the verdict is "the sound is out of sync".
+  shift changes no words. Beyond ±150 ms, the verdict is "the sound is out of sync". The badge
+  is looser on one side: it can't tell a soundtrack that is early as a whole from the output
+  device's delay, so it accepts one up to 2.5 s early (§6).
 
 **YouTube's own copies.** The Kennedy clip, signed for its picture, was uploaded to YouTube.
 YouTube's three audio streams were downloaded and compared, as they are, with the audio hashes
@@ -254,12 +256,18 @@ folds the results, and what each verdict says: `docs/extension.md`, "The sound".
   needs no AudioContext, changes nothing the viewer hears, and delivers the sound when the video
   or tab is muted. On YouTube the track ends when the player swaps its source, and the
   extension takes the new one.
-- **Placement:** `currentTime` against the chunks' timestamps places the sound in media time
-  within 20–64 ms in tests, inside the comparison's ±152 ms search.
+- **Placement:** `currentTime` against the chunks' timestamps places the sound in media time,
+  apart from the output device's delay: `currentTime` follows what the viewer hears, about 50 ms
+  behind the decoded sound on built-in speakers and about 170 ms on AirPods, past the ±152 ms
+  search. So each run calibrates: one wide search on its first block (down to −2.5 s, coarse,
+  then fine) finds the delay, and every block is compared ±150 ms around it. A run ends where the
+  device changes or capture chunks were dropped, judged on the median of recent chunks.
+  (`docs/extension.md`, "The output device's delay".)
 - **Blocks:** 10 s, every 8 s, at the place in the signed video the picture check found, so
   excerpts are sound-checked too (the CLI doesn't yet). Capture starts with the picture check
   and keeps the sound until the first verdict says which signed video it is, so the opening
   seconds are compared too; an unsigned video's sound is dropped unread.
 - **Parity:** `extension/lib/audio.mjs` gives `framemark/audio.py`'s values bit for bit and the
   same outcomes (`tests/test_extension_audio.py`, `tests/test_extension_sound.py`).
-- **Cost:** about 130 ms of CPU per block, run in slices of about 2 ms.
+- **Cost:** about 130 ms of CPU per block, run in slices of about 2 ms, plus about 0.7 s once per
+  run for the calibration.
