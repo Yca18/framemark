@@ -23,9 +23,9 @@ tampered, shuffled and trimmed copies of the same public-domain launch footage.
 
 ### What the badge tells you
 
-- **Green, "Signed by example.org":** the frames are the ones its creator signed, and the
-  registry ties their key to that domain.
-- **Amber, such as "Excerpt · signed by example.org":** signed, but with something to know.
+- **Green, "Picture signed by example.org":** the frames are the ones its creator signed, and
+  the registry ties their key to that domain. The sound isn't checked: the badge says so.
+- **Amber, such as "Excerpt · picture signed by example.org":** signed, but with something to know.
   Only part of the video is here, or it's cropped, or something is drawn over its edges, or the
   name looks like another creator's. The badge says which.
 - **Red, "Changed since signing":** frames were changed, cut out or reordered after signing, or
@@ -33,7 +33,7 @@ tampered, shuffled and trimmed copies of the same public-domain launch footage.
 - **Gray, "No framemark signature found":** nothing to check. The video was never signed, or
   its signature didn't survive. Most videos online aren't signed yet.
 
-"Signed by example.org" means the owner of example.org signed it. It doesn't mean the video is
+"Picture signed by example.org" means the owner of example.org signed the picture. It doesn't mean the video is
 true: whether to believe example.org is up to you. That's why the badge never says "verified"
 or "authentic".
 
@@ -41,7 +41,8 @@ or "authentic".
 
 - **Computers only.** The extension runs in desktop Chrome. Checking on a phone, from the share
   menu, is planned but not built yet.
-- **The picture, not the sound.** A signed video with its soundtrack replaced still shows green.
+- **The picture, not the sound.** A signed video with its soundtrack replaced or dubbed still
+  shows green, which is why the badge says "picture signed" and "the sound isn't checked".
   Signing the audio is on the roadmap.
 - **Not DRM-protected video,** such as paid streaming services: the browser doesn't let
   extensions read those frames, so the badge reads "Can't check this video".
@@ -348,6 +349,7 @@ Reached end    : yes
 
 PASS  — all frames match the signed manifest.
 TRUSTED — signed by example.test (domain verified); identity verified 2026-11-30T21:49:45+00:00
+Sound not checked: framemark signs the picture only, so the audio could have been replaced.
 ```
 
 A re-uploaded copy with no metadata is looked up by its tag:

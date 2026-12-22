@@ -174,7 +174,7 @@ bucket routes gets nothing, never the full tag.
 (`fm_crop_strip`) bit for bit as Pillow makes it. The strip is the one thing besides hashes
 that leaves the page, to the extension's service worker, in memory only: the worker hashes
 windows of it (`fm_phash` / `fm_tiles` on gray input) as `SegmentStreamVerifier.check_crop_strip`
-slides the signed window across it, and a match is CROPPED (amber "Cropped · signed by X").
+slides the signed window across it, and a match is CROPPED (amber "Cropped · picture signed by X").
 About 52 KB per frame for a 9:16 frame; nothing is stored.
 
 Frames from a page are a sample: playback starts anywhere, and frames are skipped when the
@@ -208,13 +208,20 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 
 | Color | When | Title |
 |---|---|---|
-| green | trusted key, every checked frame matches | "Signed by *X* · *assurance level*" |
-| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · signed by *X*" for a crop, "Excerpt · signed by *X*" for an excerpt, "Partly signed · signed by *X*" for a longer copy |
+| green | trusted key, every checked frame matches | "Picture signed by *X* · *assurance level*" |
+| amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames | as green, with the reason; "Cropped · picture signed by *X*" for a crop, "Excerpt · picture signed by *X*" for an excerpt, "Partly signed · picture signed by *X*" for a longer copy |
 | gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
 | red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), or a key that isn't trusted | "Changed since signing", "Signature not trusted" |
 
 Never "authentic" or "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
+
+**The sound isn't checked (0.2.9).** Only the picture is signed, so a copy with its soundtrack
+replaced or dubbed matches as well as the original. Every green and amber verdict says "picture
+signed", and its first line reads "Only the picture is checked, not the sound: the audio could
+have been replaced." Red and gray verdicts vouch for nothing and carry no such line
+(`tests/test_extension_sound_note.py`). `framemark verify` prints the same note after a PASS.
+Checking the sound is roadmap #30 ([design](design-30-audio.md)).
 
 ### Excerpts
 
@@ -223,7 +230,7 @@ with its opening or ending cut off shows only what was signed, in order, so ever
 Cutting away context can still mislead: the part before or after may be what the clip means.
 So a copy that is part of a signed video says which part, wherever the viewer joins:
 
-> **Excerpt · signed by *X*** (amber). Excerpt: this copy is 0:12–0:40 of a 2:00 video *X*
+> **Excerpt · picture signed by *X*** (amber). Excerpt: this copy is 0:12–0:40 of a 2:00 video *X*
 > signed. The first 0:12 and the last 1:20 are not in it.
 
 Amber, not green: a viewer is told what isn't in it. Not red: nothing shown was changed, and

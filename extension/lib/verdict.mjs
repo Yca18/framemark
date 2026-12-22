@@ -1,7 +1,7 @@
 // What the extension shows: the trust table of framemark/CLAUDE.md ("Trust statuses and
 // colors"), the same mapping as cli_registry.registry_verdict, in four colors:
 //
-//   green  "Signed by X · level"      trusted key, every checked frame matches
+//   green  "Picture signed by X · level"   trusted key, every checked frame matches
 //   amber  noted / partial / cropped / an excerpt / lookalike / foreign marks / retired_unanchored /
 //          tab capture / an edited or false "derived from" claim (a matching one is a neutral line)
 //   grey   no signature found, protected video, nothing could be checked
@@ -9,7 +9,9 @@
 //          signed video under it matches), or a key that is not trusted
 //
 // Never "authentic" or "verified": a signature says who signed these pixels, not whether
-// what they show is true (tests/test_extension_check.py checks the wording).
+// what they show is true (tests/test_extension_check.py checks the wording). And always
+// "picture signed": the sound isn't signed yet, so a dubbed copy matches as well as the
+// original (docs/design-30-audio.md). Every verdict that names a signer says so (SOUND_NOTE).
 
 import * as C from "./constants.mjs";
 import { skeleton } from "./registry.mjs";
@@ -71,13 +73,16 @@ function excerptLines(check, m, cid) {
 export const SCREEN_NOTE = "Checked from what's on screen (tab capture): the picture was scaled, and anything the "
   + "page draws over it can't be told apart from the video, so this is at most a partial match.";
 
+/** On every green or amber verdict: only the picture is signed (roadmap #30). */
+export const SOUND_NOTE = "Only the picture is checked, not the sound: the audio could have been replaced.";
+
 export function verdict(v) {
   const out = verdictOf(v);
   if (!v.screen || v.kind !== "checked") return out;
   // Tab capture sees the page's composited output, so a full match is still only partial.
   if (out.level === "green") {
     out.level = "amber";
-    out.title = out.title.replace(/^Signed by /, "Partly matches · signed by ");
+    out.title = out.title.replace(/^Picture signed by /, "Partly matches · picture signed by ");
   }
   out.lines.push(SCREEN_NOTE);
   return out;
@@ -133,7 +138,8 @@ function verdictOf(v) {
   }
   if (C.WARNING_STATUSES.includes(status)) {
     const [reason, template] = C.WARNING_STATUS_TEXT[status];
-    return { level: "amber", title: `Partly unverified · signed by ${who}`, lines: [`${fill(template, cid)} (${reason})`] };
+    return { level: "amber", title: `Partly unverified · picture signed by ${who}`,
+      lines: [SOUND_NOTE, `${fill(template, cid)} (${reason})`] };
   }
   if (!C.TRUSTED_STATUSES.includes(status)) {
     const known = C.UNTRUSTED_STATUS_TEXT[status];
@@ -142,7 +148,8 @@ function verdictOf(v) {
   }
 
   let level = "green";
-  let title = `Signed by ${who}`;
+  let title = `Picture signed by ${who}`;
+  lines.push(SOUND_NOTE);
   if (v.delegation) lines.push(`Signed for ${cid} by ${v.delegation.operator} (a delegated key, expires ${v.delegation.expires_at}).`);
   if (status === "retired") lines.push("Signed with a key the creator has since retired.");
   if (v.anchor) {
@@ -160,7 +167,7 @@ function verdictOf(v) {
   }
   if (check && check.partialFrames > 0) {
     level = "amber";
-    title = `Partly matches · signed by ${who}`;
+    title = `Partly matches · picture signed by ${who}`;
     const share = check.tileShare === null ? "" : `, about ${Math.round(check.tileShare * 100)}% of each picture`;
     lines.push(`${plural(check.partialFrames, "frame")} match only where nothing is drawn over the picture${share}.`);
   }
@@ -168,7 +175,7 @@ function verdictOf(v) {
     // segments CROPPED (format 4): a vertical or square cut of the signed picture. Amber, never
     // green, because what was cut away wasn't checked; it outranks "partly matches".
     level = "amber";
-    title = `Cropped · signed by ${who}`;
+    title = `Cropped · picture signed by ${who}`;
     const n = check.croppedFrames;
     lines.push(`${plural(n, "frame")} ${n === 1 ? "is" : "are"} a vertical or square cut of what ${cid} signed: `
       + "only the part shown was checked.");
@@ -178,7 +185,7 @@ function verdictOf(v) {
     // Outranks "partly matches" and "cropped" in the title: missing context is what a viewer
     // most needs told (docs/extension.md "Excerpts").
     level = "amber";
-    title = `${check.trimStart > 0 || check.trimEnd > 0 ? "Excerpt" : "Partly signed"} · signed by ${who}`;
+    title = `${check.trimStart > 0 || check.trimEnd > 0 ? "Excerpt" : "Partly signed"} · picture signed by ${who}`;
     lines.push(...excerpt);
   }
   if (check && check.foreignMarks) {
