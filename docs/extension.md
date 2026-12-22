@@ -239,6 +239,13 @@ How (`lib/sound.mjs`, `lib/audio.mjs`, `lib/soundsession.mjs`):
   No AudioContext, so no autoplay rules, and nothing the viewer hears changes. It still
   delivers the sound when the video or the tab is muted. `currentTime` against the chunks'
   timestamps places the sound in media time.
+- **From the first frame.** Capture starts with the picture check, before anyone knows which
+  signed video this is, and keeps up to 30 s. Once the first verdict names a format 5 video, the
+  kept sound is compared too, so the opening seconds are checked. Any other verdict, or no tag
+  after 3 s of scanning (an unsigned video), drops the kept sound unread.
+- **Also on red.** When frames changed or were cut, the sound check still runs, and the red
+  verdict says what it found ("The sound doesn't match either, at …"). Not when the key isn't
+  trusted, or no signed video matched.
 - **Compare.** Every 8 s, the last 10 s are compared with the signed audio values at the frames
   they cover, at the place in the signed video the picture check found (so excerpts are
   checked too). `lib/audio.mjs` is `framemark/audio.py` in JS: at its step of 1 it gives
