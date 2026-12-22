@@ -186,20 +186,23 @@ def _spans(flags: np.ndarray, k: int, first_frame: int, fps: float) -> list[tupl
 OFFSETS_MS = range(-OFFSET_MAX_MS - OFFSET_MAX_MS % OFFSET_STEP_MS, OFFSET_MAX_MS + 1, OFFSET_STEP_MS)
 
 
-def compare(values: list[int], x: np.ndarray | None, fps: float, first_frame: int = 0) -> AudioCheck:
+def compare(values: list[int], x: np.ndarray | None, fps: float, first_frame: int = 0,
+            lead_s: float = 0.0) -> AudioCheck:
     """Compare a copy's sound ``x`` (from :func:`decode`) with the signed per-frame ``values``
-    starting at signed frame ``first_frame`` (the copy's first frame)."""
+    starting at signed frame ``first_frame``, which plays ``lead_s`` seconds into ``x`` (a stretch
+    cut from a longer copy keeps the sound before its first frame: that frame's window and the
+    offset search reach into it)."""
     if is_silent(x):
         return AudioCheck("missing")
     sb, sq = _unpack(values[first_frame:])
-    n = min(len(sb), int(len(x) / FS * fps))          # type: ignore[arg-type]
+    n = min(len(sb), int((len(x) / FS - lead_s) * fps))          # type: ignore[arg-type]
     if n <= 0:
         return AudioCheck("missing")
     sb, sq = sb[:n], sq[:n]
     k = window_frames(fps)
     best, windows = None, []
     for j, ms in enumerate(OFFSETS_MS):
-        c = fingerprint(x, fps, n, ms / 1000)          # type: ignore[arg-type]
+        c = fingerprint(x, fps, n, ms / 1000 + lead_s)          # type: ignore[arg-type]
         hard = frame_ber(sb, sq, c, 0)
         windows.append(_windows(frame_ber(sb, sq, c), k))
         # The median, not the mean: an edited stretch must not pull the offset off the rest.
@@ -215,7 +218,7 @@ def compare(values: list[int], x: np.ndarray | None, fps: float, first_frame: in
     anywhere = np.min(np.stack(windows), axis=0) <= THRESHOLD
     # Muted frames: the copy is quiet where the signed sound was loud.  A window that fails only
     # because of them is "muted"; one that still fails without them was changed.
-    c = fingerprint(x, fps, n, ms / 1000)              # type: ignore[arg-type]
+    c = fingerprint(x, fps, n, ms / 1000 + lead_s)              # type: ignore[arg-type]
     ber = frame_ber(sb, sq, c)
     unmuted = _windows(np.where((c.above < -QUIET_MARGIN_DB) & ~sq, 0.0, ber), k) > THRESHOLD
     ranges = _spans(over & ~anywhere & unmuted, k, first_frame, fps)
