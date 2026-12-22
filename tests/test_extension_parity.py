@@ -125,8 +125,8 @@ def reference(rgb: np.ndarray) -> dict:
     crop = bars.detect_bars(rgb)
     pic = rgb if crop is None else crop.apply(rgb)
     tiles, contrast, tile_masks = segments.tile_hashes_contrast_masks(pic)
-    soft = dctmark.soft_bits(pic) if pic.shape[0] >= 288 and pic.shape[1] >= 512 else None
-    tag = None if soft is None else dctmark.FrameTag.from_bits((soft > 0).astype(np.uint8))
+    soft = dctmark.soft_bits(pic)
+    tag = dctmark.FrameTag.from_bits((soft > 0).astype(np.uint8))
     return {
         "flat": bars._flat(rgb),
         "bars": None if crop is None else [crop.top, crop.bottom, crop.left, crop.right],
@@ -154,7 +154,7 @@ def _same_bits(name: str, what: str, want: int, got: int, n: int, decided: np.nd
 
 
 def assert_matches(name: str, ref: dict, got: dict) -> None:
-    """*got*: the same fields from the C core, hashes as ints, soft bits as a list or None."""
+    """*got*: the same fields from the C core, hashes as ints, soft bits as a list."""
     assert got["flat"] == ref["flat"], name
     assert got["bars"] == ref["bars"], name
     _same_bits(name, "phash256", ref["phash256"], got["phash256"], 256, ref["phash256_decided"])
@@ -167,14 +167,12 @@ def assert_matches(name: str, ref: dict, got: dict) -> None:
                    ref["tiles_mask_decided"][i])
         _same_bits(name, f"tile16 {i}", ref["tiles16"][i], got["tiles16"][i], 16, ref["tiles16_decided"][i])
     assert got["contrast"] == pytest.approx(ref["contrast"], abs=1e-9), name
-    if ref["soft"] is None:
-        assert got["soft"] is None, name
-    else:
-        soft = np.asarray(got["soft"])
-        assert soft == pytest.approx(ref["soft"], abs=1e-3), name
-        sure = np.abs(ref["soft"]) > 1e-3
-        assert ((soft > 0) == (ref["soft"] > 0))[sure].all(), name
-        assert got["tag"] == ref["tag"], name
+    assert got["soft"] is not None, name
+    soft = np.asarray(got["soft"])
+    assert soft == pytest.approx(ref["soft"], abs=1e-3), name
+    sure = np.abs(ref["soft"]) > 1e-3
+    assert ((soft > 0) == (ref["soft"] > 0))[sure].all(), name
+    assert got["tag"] == ref["tag"], name
 
 
 REFS = {name: reference(rgb) for name, rgb in FRAMES.items()}
@@ -359,7 +357,7 @@ def test_native_core_refuses_bad_frames(native):
     assert native.fm_phash(buf.ctypes.data_as(P), 20, 3, 10, 10, 16, out) == -1     # stride
     assert native.fm_phash(buf.ctypes.data_as(P), 30, 3, 10, 10, 12, out) == -1     # hash size
     sb = (ctypes.c_double * 64)()
-    assert native.fm_soft_bits(buf.ctypes.data_as(P), 30, 3, 10, 10, sb) == -3      # < 512x288
+    assert native.fm_soft_bits(buf.ctypes.data_as(P), 30, 3, 10, 10, sb) == 0       # any size reads
 
 
 # -- the WASM build and the JS modules, in node -------------------------------------------------

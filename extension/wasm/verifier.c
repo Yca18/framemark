@@ -4,8 +4,9 @@
  *
  * What runs on every frame has to give the same answer as the Python core, bit for bit:
  *
- *   fm_soft_bits   dctmark.soft_bits: float32 luma, OpenCV INTER_AREA to 512x288, 8x8 DCT,
- *                  chip correlation. The tag decode (CRC) is in JS (lib/frametag.mjs).
+ *   fm_soft_bits   dctmark.soft_bits: float32 luma, OpenCV INTER_AREA to 512x288 (its linear
+ *                  path for smaller frames), 8x8 DCT, chip correlation. The tag decode (CRC)
+ *                  is in JS (lib/frametag.mjs).
  *   fm_phash       imagehash.phash(hash_size=16 or 8): Pillow convert("L"), Pillow Lanczos
  *                  resize (fixed point), DCT-II as scipy.fftpack computes it, median.
  *   fm_tiles       segments.tile_hashes_and_contrast: one Lanczos resize, per-tile DCT.
@@ -40,7 +41,6 @@ enum {
     FM_OK = 0,
     FM_E_ARGS = -1,      /* bad size, channels or stride */
     FM_E_MEMORY = -2,    /* frame too large for the scratch arena */
-    FM_E_SMALL = -3,     /* dctmark: frame smaller than 512x288 (INTER_AREA upscale not ported) */
 };
 
 #define MAX_SIDE 8192
@@ -531,6 +531,62 @@ static int area_tab(int ssize, int dsize, double scale, decimate_t *tab) {
     return k;
 }
 
+/* OpenCV resize.cpp's coefficients for INTER_AREA where it doesn't shrink (area_mode): source
+ * index ofs[d], weight alpha[d] for index ofs[d] + 1 and 1 - alpha[d] for ofs[d]. */
+static void area_linear_tab(int ssize, int dsize, int *ofs, float *alpha) {
+    double inv = (double)dsize / ssize, scale = 1.0 / inv;
+    for (int d = 0; d < dsize; d++) {
+        int s = fm_floor(d * scale);
+        float f = (float)((d + 1) - (s + 1) * inv);
+        f = f <= 0 ? 0.f : f - (float)fm_floor(f);
+        ofs[d] = s;
+        alpha[d] = f;
+    }
+}
+
+/* One source row resized to CANON_W: linear, and the last source pixel alone past the edge. */
+static void linear_row(const float *row, int w, const int *xofs, const float *xalpha, float *out) {
+    for (int dx = 0; dx < CANON_W; dx++) {
+        int sx = xofs[dx];
+        out[dx] = sx >= w - 1 ? row[w - 1] : row[sx] * (1.f - xalpha[dx]) + row[sx + 1] * xalpha[dx];
+    }
+}
+
+/* cv2.resize(luma, (512, 288), interpolation=INTER_AREA) for a frame narrower or shorter than
+ * that. OpenCV averages areas only when it shrinks both ways (scale_x >= 1 && scale_y >= 1);
+ * otherwise it interpolates linearly with area-mode weights, both ways, and so does this. A
+ * 4:3 frame at 360p (480x360) and every frame at 240p land here. */
+static int to_canon_linear(const uint8_t *px, int stride, int ch, int w, int h, float *canon) {
+    int *xofs = take(sizeof(int) * CANON_W), *yofs = take(sizeof(int) * CANON_H);
+    float *xalpha = take(sizeof(float) * CANON_W), *yalpha = take(sizeof(float) * CANON_H);
+    float *luma = take(sizeof(float) * (size_t)w);
+    float *r0 = take(sizeof(float) * CANON_W), *r1 = take(sizeof(float) * CANON_W);
+    if (!xofs || !yofs || !xalpha || !yalpha || !luma || !r0 || !r1) return FM_E_MEMORY;
+    area_linear_tab(w, CANON_W, xofs, xalpha);
+    area_linear_tab(h, CANON_H, yofs, yalpha);
+    int have0 = -1, have1 = -1;
+    for (int dy = 0; dy < CANON_H; dy++) {
+        int s0 = yofs[dy] < h - 1 ? yofs[dy] : h - 1, s1 = yofs[dy] + 1 < h - 1 ? yofs[dy] + 1 : h - 1;
+        if (s0 == have1) {                       /* the next row down: reuse it */
+            float *t = r0; r0 = r1; r1 = t;
+            have0 = have1; have1 = -1;
+        }
+        if (s0 != have0) {
+            luma_row(px + (size_t)s0 * stride, ch, w, luma);
+            linear_row(luma, w, xofs, xalpha, r0);
+            have0 = s0;
+        }
+        if (s1 != have1) {
+            luma_row(px + (size_t)s1 * stride, ch, w, luma);
+            linear_row(luma, w, xofs, xalpha, r1);
+            have1 = s1;
+        }
+        float b1 = yalpha[dy], b0 = 1.f - b1;
+        for (int dx = 0; dx < CANON_W; dx++) canon[dy * CANON_W + dx] = r0[dx] * b0 + r1[dx] * b1;
+    }
+    return FM_OK;
+}
+
 /* cv2.resize(luma, (512, 288), interpolation=INTER_AREA) for a frame at least that large. */
 static int to_canon(const uint8_t *px, int stride, int ch, int w, int h, float *canon) {
     double inv_sx = (double)CANON_W / w, inv_sy = (double)CANON_H / h;
@@ -605,10 +661,11 @@ EXPORT int fm_soft_bits(const uint8_t *px, int stride, int channels, int w, int 
     arena_top = 0;
     int rc = check_frame(stride, channels, w, h);
     if (rc) return rc;
-    if (w < CANON_W || h < CANON_H) return FM_E_SMALL;
     float *canon = take(sizeof(float) * CANON_W * CANON_H);
     if (!canon) return FM_E_MEMORY;
-    if ((rc = to_canon(px, stride, channels, w, h, canon))) return rc;
+    rc = w < CANON_W || h < CANON_H ? to_canon_linear(px, stride, channels, w, h, canon)
+                                    : to_canon(px, stride, channels, w, h, canon);
+    if (rc) return rc;
     static const int rows[5] = { 0, 1, 1, 0, 2 }, cols[5] = { 1, 0, 1, 2, 0 };
     for (int b = 0; b < FM_TAG_BITS; b++) out[b] = 0.0;
     int chip = 0;

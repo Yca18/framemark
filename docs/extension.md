@@ -101,9 +101,14 @@ compares:
 
 Builds use `-ffp-contract=off`, so the compiler never fuses a multiply and an add.
 
-Known gap: frames smaller than 512×288, such as 240p, return no soft bits. OpenCV's
-`INTER_AREA` upscale path isn't ported, so on those frames the tag isn't read and only pHash
-alignment works. Python reads tags at that size.
+Frames narrower or shorter than the 512×288 grid the tag is read on (4:3 at 360p is 480×360;
+every frame at 240p) take OpenCV's other `INTER_AREA` path, which resizes linearly instead of
+averaging areas. The core reproduces that path too, so the tag reads at those sizes wherever
+Python reads it (`tests/test_extension_small_frames.py`, which also checks that unmarked frames
+at those sizes read no tag). Through 0.3.0 such frames returned no soft bits: 4:3 video at 360p
+got no badge, though `framemark verify` read the same file by its tag. The tag is weaker there
+than on 16:9 at 360p, as fewer pixels carry it, so Python and the extension both miss it on
+some frames of a CRF 28 copy.
 
 ## How a check runs (phase 1)
 
