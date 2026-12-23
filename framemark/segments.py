@@ -12,7 +12,7 @@ or fragile.  This module separates the two concerns:
   hash.  A :class:`SegmentSeal` at the end signs the total frame count and
   the final chain hash, so trimming the end is still detectable.
 * **What is in the frame** — at most a 64-bit :class:`~framemark.frametag.FrameTag`
-  (``dctmark`` invisible, ``edgestrip`` thin visible strip) saying *which*
+  (``dctmark`` visible texture, ``edgestrip`` thin strip) saying *which*
   manifest entry this frame claims to be — or nothing at all
   (``PHashSync`` finds the entry from the frame's own pHash).
 

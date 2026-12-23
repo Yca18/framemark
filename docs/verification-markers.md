@@ -15,8 +15,8 @@ visibility, robustness to re-encoding, and how self-contained the file is. The
 |---|---|---|
 | `qr` | QR code in a corner (~3.4 % of the frame at 720p) | in every frame |
 | `chromawave` | 176 px ring seal in the bottom-right corner (2.6 %) | in every frame |
-| `pixelcode` | nothing visible (fine luma pattern over the whole frame) | in every frame |
-| `dctmark` *(new)* | nothing visible (low-frequency pattern, PSNR ≈ 37 dB) | segment manifest |
+| `pixelcode` | fine grain (a luma pattern over the whole frame) | in every frame |
+| `dctmark` *(new)* | visible texture (a low-frequency pattern over the whole frame, PSNR ≈ 37 dB) | segment manifest |
 | `edgestrip` *(new)* | strip along the bottom edge, 1/90 of the frame height (8 px at 720p, 1.1 %) | segment manifest |
 | `phash` *(new)* | nothing at all | segment manifest |
 
@@ -37,8 +37,8 @@ bottom left; signing no longer draws it.)
 | `dctmark` | [frame](screenshots/markers/dctmark.jpg) | [difference ×20](screenshots/markers/dctmark-detail.jpg) | [player](screenshots/markers/dctmark-player.jpg) |
 | `phash` | [frame](screenshots/markers/phash.jpg) | [difference ×20](screenshots/markers/phash-detail.jpg) | [player](screenshots/markers/phash-player.jpg) |
 
-* **Close-ups** of the visible styles are the marker area at 4× zoom. For the
-  invisible styles there is nothing to zoom into, so the close-up is the
+* **Close-ups** of `qr`, `chromawave` and `edgestrip` are the marker area at 4×
+  zoom. The other styles have no one area to zoom into, so the close-up is the
   difference from the unsigned source frame, amplified 20×. That difference
   includes ordinary re-encode noise. `phash` adds no marker, so its image shows
   the noise floor; anything beyond it in `pixelcode` or `dctmark` is the mark.
@@ -83,11 +83,11 @@ pHash same-video collision rate (frames within the match threshold of a signed f
 
 Notes on reading the table:
 
-* **Footprint** is the share of the picture a visible marker covers. PSNR/SSIM
+* **Footprint** is the share of the picture a marker covers up. PSNR/SSIM
   compare the marked frame with the unmarked one *before* encoding, so they
-  measure the marker's own distortion. The visible markers have low PSNR because
-  they replace pixels outright; the number says nothing about how distracting
-  they are.
+  measure the marker's own distortion. The markers that cover part of the
+  picture have low PSNR because they replace pixels outright; the number says
+  nothing about how distracting they are.
 * **The legacy schemes got an assist.** `qr`, `chromawave` and `pixelcode` are
   tied to the master's pixel grid, so for the 480p/360p rows the frame was resized
   back to 1280×720 before decoding. A real verifier would have to guess that size.
@@ -120,10 +120,11 @@ Notes on reading the table:
    ~1000 bits/frame needs either a big visible block or a fine, fragile pattern.
    Moving the signatures out of the frame (one per second, in a manifest) and
    putting at most 64 bits in the picture is what makes the new schemes survive.
-4. **dctmark needed one non-obvious design change.** An invisible mark whose
-   payload changes every frame does not survive a re-encode at any invisible
-   strength. The encoder's inter-frame prediction treats the frame-to-frame
-   change of the mark as residual noise and quantizes it away. On 30 sample
+4. **dctmark needed one non-obvious design change.** A whole-picture mark whose
+   payload changes every frame does not survive a re-encode at any strength
+   that is still comfortable to watch. The encoder's inter-frame prediction
+   treats the frame-to-frame change of the mark as residual noise and quantizes
+   it away. On 30 sample
    frames at CRF 40, a per-frame pattern kept only ~10 % of its energy while the
    picture itself came through almost untouched. Holding the payload constant
    for a whole signed segment (the tag carries the *segment* index) lets
@@ -572,22 +573,23 @@ as before. The search costs up to ~120 window pHashes on a frame that matches no
 
 | If you… | Use | Why |
 |---|---|---|
-| distribute the file yourself and want it fully self-contained, invisible | `dctmark` | Invisible. Manifest rides in the MP4 metadata. Survives the CDN/player re-encodes you control |
+| distribute the file yourself and want it fully self-contained, with nothing drawn on it | `dctmark` | A visible texture, no graphic. Manifest rides in the MP4 metadata. Survives the CDN/player re-encodes you control |
 | expect re-uploads to social platforms | `dctmark` (or `phash`) + publish the manifest | Survives CRF 28–35, 480p/360p and YouTube-like encodes. Manifest from your site/registry |
-| want viewers to *see* that the video is signed | `edgestrip` | 1.1 % of the frame along the bottom edge (where a player's progress bar sits), survives everything tested including CRF 40 |
+| want the cleanest picture, or want viewers to *see* that the video is signed | `edgestrip` | 1.1 % of the frame along the bottom edge (where a player's progress bar sits), survives everything tested including CRF 40 |
 | can't modify the pixels at all | `phash` | Zero change to the picture. Relies entirely on the manifest *and* on pHash discriminating frames, which is weak for low-detail footage (see above) |
 | need compatibility with existing signed videos / verifiers | `qr` | The most robust legacy scheme. Biggest visual cost |
 | — | `chromawave` | **Deprecated** for signing (`framemark sign` warns; removal planned). Existing videos still verify |
 | — | `pixelcode` | Kept for compatibility. Only verifies the exact as-signed file |
 
-If one default is needed for new videos, **`dctmark`** is the best overall: it is
-invisible (PSNR 37 dB, low-frequency, luma-only), it verifies on 100 % of frames
-under every tested condition, and it falls back to pHash wherever its own tag
-doesn't read (CRF 35–40). If a visible signal is acceptable, **`edgestrip`** is
-the strongest: its exact per-frame index read on 100 % of frames everywhere,
-including CRF 40, for 1.1 % of the picture. `framemark sign --style` defaults to `dctmark`
-(it was `qr` until segment manifests became anchorable); pass `--style qr` to keep the old
-per-frame QR.
+If one default is needed for new videos, **`dctmark`** is the best overall. It
+adds a visible texture (PSNR 37 dB, low-frequency, luma-only) but covers nothing
+up, it verifies on 100 % of frames under every tested condition, and it falls
+back to pHash wherever its own tag doesn't read (CRF 35–40). If a thin strip
+along the edge is acceptable, **`edgestrip`** is the strongest: its exact
+per-frame index read on 100 % of frames everywhere, including CRF 40, for 1.1 %
+of the picture, and it leaves the rest untouched. `framemark sign --style`
+defaults to `dctmark` (it was `qr` until segment manifests became anchorable);
+pass `--style qr` to keep the old per-frame QR.
 
 ## Player and viewer
 

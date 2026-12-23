@@ -301,8 +301,8 @@ Signing re-encodes every frame, on all your CPU cores (up to 8; `--workers N` to
 On a recent laptop it is faster than the video plays at 480p (this 20-second clip took about
 5 seconds) and about as fast as it plays at 1080p; expect longer on fewer cores.
 
-`--creator-id` must be the domain you registered. The default style, `dctmark`, hides an
-invisible tag in every frame. Pick another with `--style` (below).
+`--creator-id` must be the domain you registered. The default style, `dctmark`, spreads a
+tag over every frame, which shows as a visible texture. Pick another with `--style` (below).
 
 ### Choosing a style
 
@@ -312,7 +312,7 @@ stripped the file's metadata.
 
 | `--style` | What viewers see | Picture quality | Found again on YouTube etc.? | Signing speed |
 |---|---|---|---|---|
-| `dctmark` (default) | Nothing obvious. A faint texture can show on flat areas (sky, sea, walls) | About 37 dB PSNR: slightly softer than the original | Yes, by the tag hidden in the picture | Baseline |
+| `dctmark` (default) | A visible texture over the whole picture, strongest on smooth or dark areas (sky, sea, walls, night scenes) | About 37 dB PSNR: slightly softer than the original | Yes, by the tag in the picture | Baseline |
 | `edgestrip` | A thin coded strip along the bottom edge (about 1% of the frame, where the player's progress bar sits) | The rest of the picture is untouched | Yes, by the tag in the strip. It's the most robust style: reads after CRF 40 | 1.5–2.5× faster than `dctmark` |
 | `phash` | Nothing: the picture isn't changed | Identical to the original | **No.** There's no tag, so a copy can only be checked with its manifest file | Fast |
 
@@ -322,8 +322,9 @@ framemark sign talk.mp4 --key my-key.pem --creator-id example.test --style edges
 
 - **Want viewers to see the video is signed, or care most about a clean picture?** Use
   `edgestrip`.
-- **Want nothing visible?** Keep the default, `dctmark`. Check a frame of the signed file on
-  your footage first: fine detail hides the mark, smooth gradients show it most.
+- **Don't want a strip on the picture?** Keep the default, `dctmark`, which adds a visible texture
+  instead. Watch the signed file before you post it: fine detail covers the texture, while smooth
+  and dark areas show it most.
 - **Posting upright phone video to TikTok, Reels or Shorts?** Both styles verify a 9:16
   clip after platform-style compression, down to 240p. `edgestrip` still reads its tag on
   every frame there; `dctmark`'s tag fades at low bitrates, so frames are matched by
@@ -342,7 +343,7 @@ re-encode, downscale and platform rendition, and the legacy `qr`, `chromawave` a
 
 | File | What it is | Do you share it? |
 |---|---|---|
-| `talk.signed.mp4` | The video, with its tag in every frame (invisible with the default style). Its MP4 metadata also holds the manifest, the proof bundle and, with the `framemark[c2pa]` extra, a C2PA record. | Yes: this is what you post. |
+| `talk.signed.mp4` | The video, with its tag in every frame (a visible texture with the default style). Its MP4 metadata also holds the manifest, the proof bundle and, with the `framemark[c2pa]` extra, a C2PA record. | Yes: this is what you post. |
 | `talk.signed.segments.json` | The **manifest**: one signature per second of video, covering every frame's fingerprint. | Optional. The registry has a copy. |
 | `talk.signed.anchor.json` | The **proof bundle**: the registry's receipt that this manifest was logged at a given time, plus the proofs to check it offline. | Optional. Keep it; post it next to the video if you can. |
 

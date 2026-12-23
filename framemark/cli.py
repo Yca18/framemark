@@ -33,8 +33,9 @@ SEGMENT_STYLES = ("dctmark", "edgestrip", "phash")
 # so videos already signed with it keep checking out.
 CHROMAWAVE_DEPRECATION = (
     "Warning: --style chromawave is deprecated and will be removed in a future "
-    "release. It does not survive re-encoding. Use --style dctmark (invisible) or "
-    "--style edgestrip (visible). Existing chromawave videos will keep verifying."
+    "release. It does not survive re-encoding. Use --style dctmark (visible texture) or "
+    "--style edgestrip (thin strip along the bottom edge). Existing chromawave "
+    "videos will keep verifying."
 )
 
 
@@ -183,10 +184,11 @@ def well_known(domain: str, key: str, output: str | None) -> None:
               show_default=True,
               help="Verification marker. Segment-signed (signatures in <output>.segments.json + "
                    "MP4 metadata, one per second, binding every frame's pHash): 'dctmark' "
-                   "(default; invisible 64-bit frame tag, survives re-encode and downscale), "
+                   "(default; 64-bit frame tag spread over the picture as a visible texture, "
+                   "survives re-encode and downscale), "
                    "'edgestrip' (thin strip along the bottom edge), 'phash' (no marker at all). "
                    "Full signature in every frame: 'qr' (visible corner QR, the previous "
-                   "default), 'chromawave' (DEPRECATED visible ring seal), 'pixelcode' (invisible). "
+                   "default), 'chromawave' (DEPRECATED visible ring seal), 'pixelcode' (fine grain over the picture). "
                    "chromawave and pixelcode only verify against the as-signed file -- any "
                    "re-encode breaks them (scripts/bench_markers.py). See docs/verification-markers.md.")
 @click.option("--segment-frames", default=30, show_default=True,

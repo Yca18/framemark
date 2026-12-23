@@ -67,7 +67,7 @@ came from example.com"; whether to believe example.com is up to the viewer.
    1. hash every frame (perceptual hash)                                  framemark-player copy.mp4
    2. sign the hashes in segments (Ed25519)                               SDK: VideoVerifier
    3. write a small tag into the picture   ──►  manifest published,        1. read the tag from the picture
-      (invisible by default)                    seal anchored in the log   2. fetch the manifest by tag
+      (a visible texture by default)            seal anchored in the log   2. fetch the manifest by tag
    4. embed the signed manifest in the MP4                                 3. check signatures + key in the log
                                                                            4. compare every frame's hash
                                                                            5. "Signed by example.com" / red / grey
@@ -85,8 +85,9 @@ came from example.com"; whether to believe example.com is up to the viewer.
   video is its own signed packet, chained to the one before, so a check can say which part
   changed. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
   metadata on upload, also published to the registry. A small **tag** in the picture itself
-  (invisible with the default `dctmark` style) lets a verifier find that manifest from any
-  copy, even a re-encoded one with no metadata left.
+  (a visible texture over the whole picture with the default `dctmark` style, a thin strip along
+  the bottom edge with `edgestrip`) lets a verifier find that manifest from any copy, even a
+  re-encoded one with no metadata left.
 - **Anchoring.** With a registered identity, `sign` also logs the manifest's seal in the
   registry and writes a **proof bundle** (`signed.anchor.json`), so the video keeps
   verifying, even offline, after the key is rotated, revoked or expires.
@@ -193,7 +194,7 @@ This writes:
 
 | File | What it is |
 |---|---|
-| `talk.signed.mp4` | The video, with an invisible tag in every frame and the signed manifest in its metadata |
+| `talk.signed.mp4` | The video, with a tag in every frame (a visible texture by default) and the signed manifest in its metadata |
 | `talk.signed.segments.json` | The same manifest as a file (also published to the registry) |
 | `talk.signed.anchor.json` | The proof bundle: the anchor and its log proofs, for offline checks |
 
@@ -273,11 +274,11 @@ browser extension) from a stripped re-upload back to the signed manifest.
 
 | `--style` | Recommended | In the picture | Survives a platform re-encode / resize? | Use when |
 |---|:---:|---|---|---|
-| `dctmark` (default) | ✅ | Nothing visible | Yes, in every condition benchmarked | Most videos |
-| `edgestrip` | ✅ | A thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
+| `dctmark` (default) | ✅ | A visible texture over the whole picture, strongest on smooth or dark areas | Yes, in every condition benchmarked | Most videos |
+| `edgestrip` | ✅ | A thin strip along the bottom edge; the rest is untouched | Yes, including CRF 40 | You want the cleanest picture, or want viewers to see the video is signed |
 | `phash` | | No change at all | Yes, but there's no tag to find the manifest by | You can't modify the pixels at all |
 | `qr` | | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
-| `pixelcode` | | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
+| `pixelcode` | | A fine grain over the whole picture | **No**: only the exact file `sign` wrote | Kept for compatibility |
 | `chromawave` | | A colored ring seal in a corner | **No** | **Deprecated** for signing |
 
 `dctmark`, `edgestrip` and `phash` keep their signatures in the segment manifest. `qr`,

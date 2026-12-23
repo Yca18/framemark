@@ -2,9 +2,9 @@
 framemark — frame-by-frame Ed25519 signing and verification for video.
 
 Publishers sign each frame of a video with their private key. The signature
-is embedded in the frame as a QR code, a chromawave ring, or an invisible
-pixelcode watermark, and each frame is chained to the previous one. A signed
-seal frame commits to the total length. Viewers and platforms holding the
+is embedded in the frame as a QR code, a chromawave ring, or a
+whole-frame pixelcode watermark, and each frame is chained to the previous
+one. A signed seal frame commits to the total length. Viewers and platforms holding the
 publisher's public key can then check, from the video file alone, that it
 was signed by that key and hasn't been trimmed, reordered or spliced.
 

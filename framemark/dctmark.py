@@ -1,8 +1,9 @@
 """
-framemark.dctmark — invisible, resolution-normalized DCT spread-spectrum tag.
+framemark.dctmark — whole-frame, resolution-normalized DCT spread-spectrum tag.
 
 Carries a 64-bit :class:`framemark.frametag.FrameTag` (version, video tag,
-frame number, CRC-16) across the *whole* frame with no visible graphic.
+frame number, CRC-16) across the *whole* frame with no graphic drawn on it.  It is
+not invisible: it shows as a texture, strongest on smooth and dark areas.
 Unlike :mod:`framemark.pixelcode` it is designed to survive a downstream
 re-encode and a resize, because:
 
@@ -63,7 +64,7 @@ ALPHA = 120.0           # target |projection| per bit (orthonormal-DCT luma unit
                         # 360p and YouTube-like 720p/360p with TagAccumulator.  Requires
                         # the payload to be held constant per segment -- a per-frame
                         # payload is quantized away by inter prediction at any alpha
-                        # that stays invisible.
+                        # that is still comfortable to watch.
 LAMBDA = 1.0            # fraction of host interference canceled (1 = full ISS)
 _REFINE_ITERS = 2       # top-up passes after upsampling + rounding
 _MASK_MIN, _MASK_MAX = 0.4, 2.5
