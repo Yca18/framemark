@@ -14,14 +14,15 @@ Signed with framemark 0.3.0, which signs the sound as well as the picture. **Pla
 sound on, for at least 15 seconds:** the badge starts as green "Picture signed by" and settles
 once it has heard enough of the sound.
 
-| Video | What was done | Badge | Link |
-|---|---|---|---|
-| Kennedy inaugural address | signed, picture and sound | green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/_j1p8PKKPYM) |
-| Kennedy inaugural address | two clauses of one sentence swapped after signing; the picture is untouched | red, "Sound changed since signing" | [Watch](https://youtu.be/cCsLmN8E_Zk) |
-| Kennedy inaugural address, silent | signed without sound | green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/a9atmlYxptQ) |
-| Kennedy inaugural address, silent | sound from later in the speech added after signing | red, "Sound added since signing" | [Watch](https://youtu.be/it4cQpAw6AQ) |
+| Video | What was done | Badge | dctmark | edgestrip |
+|---|---|---|---|---|
+| Kennedy inaugural address | signed, picture and sound | green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/_j1p8PKKPYM) | [Watch](https://youtu.be/RyGY83j5dG4) |
+| Kennedy inaugural address | two clauses of one sentence swapped after signing; the picture is untouched | red, "Sound changed since signing" | [Watch](https://youtu.be/cCsLmN8E_Zk) | [Watch](https://youtu.be/J52qhi79UlQ) |
+| Kennedy inaugural address, silent | signed without sound | green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/a9atmlYxptQ) | [Watch](https://youtu.be/4oajgOWoUV0) |
+| Kennedy inaugural address, silent | sound from later in the speech added after signing | red, "Sound added since signing" | [Watch](https://youtu.be/it4cQpAw6AQ) | [Watch](https://youtu.be/4WwXanTkKuU) |
 
-All four use the dctmark style. The sound is checked the same way in either style. The film is
+The tag in the picture, dctmark or edgestrip, only finds the signed record. Nothing is added to
+the sound: it is checked against signed fingerprints in that record. The film is
 President John F. Kennedy's Inaugural Address, January 20, 1961 (USG-17), from the John F. Kennedy
 Presidential Library and Museum, public domain. The Library does not endorse framemark.
 
