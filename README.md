@@ -111,7 +111,7 @@ and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/ve
 **Picture and sound:** a [signed Kennedy speech](https://youtu.be/_j1p8PKKPYM) and [the same video
 with two clauses swapped in the sound](https://youtu.be/cCsLmN8E_Zk). With the sound on, the first
 settles on "Picture and sound signed by identity.framemark.io" and the second turns to "Sound
-changed since signing". These two and 18 more are on the
+changed since signing". These two and 22 more are on the
 [demo videos page](https://registry.framemark.io/demo-videos).
 
 **Picture only:** ten silent videos, signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
