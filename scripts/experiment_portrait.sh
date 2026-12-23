@@ -21,7 +21,7 @@ CROP_X="${CROP_X:-690}"; CROP_Y="${CROP_Y:-60}"; SS="${SS:-5}"
 fm() { PYTHONPATH="$ROOT" "$PY" -c 'import sys; from framemark.cli import cli; sys.argv[0] = "framemark"; cli()' "$@"; }
 
 KEY=$D/creator.pem
-[[ -f $KEY ]] || fm keygen -o "$KEY" > /dev/null
+[[ -f $KEY ]] || fm keygen --no-password -o "$KEY" > /dev/null
 
 # 10 s at 30 fps (phone default), 1080x1920: a 540x960 window inside the globe, scaled 2x.
 CROP="crop=540:960:$CROP_X:$CROP_Y,scale=1080:1920:flags=lanczos,fps=30"

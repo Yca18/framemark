@@ -69,7 +69,7 @@ def chromawave_seal_box(width: int, height: int) -> tuple[int, int, int, int]:
 def step_sign() -> None:
     print("\n=== Step 1: keygen + sign ===")
     if not KEY_PRIV.exists():
-        run(FRAMEMARK_CMD, "keygen", "--output", KEY_PRIV)
+        run(FRAMEMARK_CMD, "keygen", "--no-password", "--output", KEY_PRIV)
     else:
         print(f"  Key already exists: {KEY_PRIV}")
 

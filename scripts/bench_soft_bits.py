@@ -104,7 +104,7 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     key = a.out / "bench.pem"
     if not key.exists():
-        _cli("keygen", "-o", str(key))
+        _cli("keygen", "--no-password", "-o", str(key))
     rows = []
     for clip in a.clips:
         for style in STYLES:

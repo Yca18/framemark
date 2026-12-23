@@ -57,7 +57,7 @@ def test_video(tmp_path) -> Path:
 
 def test_keygen_creates_key_files(tmp_path):
     priv = tmp_path / "mykey.pem"
-    result = runner.invoke(cli, ["keygen", "--output", str(priv)])
+    result = runner.invoke(cli, ["keygen", "--no-password", "--output", str(priv)])
     assert result.exit_code == 0, result.output
     assert priv.exists()
     assert priv.with_suffix(".pub.pem").exists()
@@ -65,7 +65,7 @@ def test_keygen_creates_key_files(tmp_path):
 
 def test_keygen_output_contains_public_key(tmp_path):
     priv = tmp_path / "key.pem"
-    result = runner.invoke(cli, ["keygen", "--output", str(priv)])
+    result = runner.invoke(cli, ["keygen", "--no-password", "--output", str(priv)])
     assert "Public key" in result.output
     assert len(result.output.split("base64):")[1].strip()) == 44  # Ed25519 base64 is always 44 chars
 

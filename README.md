@@ -170,7 +170,7 @@ The full walkthrough, with real output, is [Getting started](https://registry.fr
 what to publish to prove the domain:
 
 ```bash
-framemark register example.com --key my-key.pem --password
+framemark register example.com --key my-key.pem
 #   DNS   TXT  _framemark.example.com  "framemark-v1 key=2f66…"
 #   HTTPS publish example.com.framemark.json at https://example.com/.well-known/framemark.json
 # Published? Submit registration now [Y/n]
@@ -178,15 +178,15 @@ framemark register example.com --key my-key.pem --password
 
 Publish one of the two, press Enter, and the registry checks it and logs your key. Prefer the
 browser? Use <https://registry.framemark.io/claim>: the key is made in your browser and never
-uploaded. `--password` encrypts the key file with a passphrase you choose; without it, anyone who
-gets the file can sign as you. Keep the file and the passphrase backed up in a password manager.
+uploaded. The key file is encrypted with a passphrase you choose, and `sign` asks for it. Keep the
+file and the passphrase backed up in a password manager.
 ([Adding a password to a key you already have, and automated
 signing](https://registry.framemark.io/getting-started#3-make-a-key-and-keep-it-safe).)
 
 **2. Sign each video:**
 
 ```bash
-framemark sign talk.mp4 --key my-key.pem --password --creator-id example.com --output talk.signed.mp4
+framemark sign talk.mp4 --key my-key.pem --creator-id example.com --output talk.signed.mp4
 ```
 
 This writes:
@@ -207,11 +207,12 @@ registry out of it. If anchoring fails, the signed files are kept and `sign` pri
 
 ```bash
 framemark lookup example.com                       # your identity and keys, as verifiers see them
-framemark rotate example.com --key my-key.pem --password   # replace the key; anchored videos keep verifying
-framemark revoke example.com --key old.pem --password --reason compromised   # if a key leaks
+framemark rotate example.com --key my-key.pem   # replace the key; anchored videos keep verifying
+framemark revoke example.com --key old.pem --reason compromised   # if a key leaks
 ```
 
-After `rotate`, add a password to the new key: framemark 0.3.0 saves it without one.
+Key passphrases are the default since framemark 0.3.1. On an older version, run
+`pipx upgrade framemark` first.
 
 ## Quickstart for viewers and platforms
 
@@ -371,7 +372,7 @@ public registry:
 
 ```bash
 export FRAMEMARK_REGISTRY_URL=off
-framemark keygen --output /tmp/practice.pem
+framemark keygen --no-password --output /tmp/practice.pem
 framemark sign samples/apollo11_one_small_step.mp4 -k /tmp/practice.pem \
   --creator-id example.test -o /tmp/practice.signed.mp4
 framemark verify /tmp/practice.signed.mp4 -k /tmp/practice.pub.pem

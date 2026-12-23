@@ -129,7 +129,7 @@ framemark uses only standard, widely reviewed primitives, through the Python `cr
 | The transparency log | SHA-256 Merkle tree with RFC 6962 leaf and node prefixes [R17]; tree heads signed with the log's Ed25519 key, which every client pins; witness cosignatures in Ed25519 | 128-bit collision resistance; about 128-bit signatures |
 | Order of segments in a video | Each segment signs the first 16 bytes of SHA-256 of the previous segment's signature, so segments can't be dropped, reordered or spliced from another video | 128-bit second-preimage resistance, inside signed data |
 | Anchors and key IDs | SHA-256, with a distinct domain prefix for each kind of input so that two kinds can never hash the same bytes | 128-bit collision resistance |
-| Creator private keys | PKCS#8 PEM files, optionally encrypted with a passphrase (`framemark keygen --password`). The `/claim` page creates keys in the browser with WebCrypto, so the server never receives them | Rests on the creator's device and passphrase |
+| Creator private keys | PKCS#8 PEM files, encrypted with a passphrase by default (PBKDF2-HMAC-SHA256 with 600,000 rounds, AES-256-CBC). The `/claim` page creates keys in the browser with WebCrypto, so the server never receives them | Rests on the creator's device and passphrase |
 
 **What is not cryptographic, by design.** Two parts of the system have to survive re-encoding, and nothing that survives re-encoding can be an exact hash:
 

@@ -11,6 +11,7 @@ from pathlib import Path
 import click
 
 from . import cli_registry as _cr
+from .cli_keys import load_key
 from .keys import CreatorKey
 from .translog import key_id_for
 
@@ -47,7 +48,7 @@ def witness_run(registry: str, key_path: str, state_path: str | None, log_key: s
 
     path = Path(key_path).expanduser()
     if path.exists():
-        key = CreatorKey.load(path)
+        key = load_key(path)
     else:
         key = CreatorKey.generate()
         path.parent.mkdir(parents=True, exist_ok=True)
