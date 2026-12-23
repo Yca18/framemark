@@ -108,7 +108,13 @@ and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/ve
 
 ## Examples on YouTube
 
-Ten public videos, signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
+**Picture and sound:** a [signed Kennedy speech](https://youtu.be/_j1p8PKKPYM) and [the same video
+with two clauses swapped in the sound](https://youtu.be/cCsLmN8E_Zk). With the sound on, the first
+settles on "Picture and sound signed by identity.framemark.io" and the second turns to "Sound
+changed since signing". These two and 18 more are on the
+[demo videos page](https://registry.framemark.io/demo-videos).
+
+**Picture only:** ten silent videos, signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
 Each clip is signed in two [marker styles](#marker-styles):
 
 | Video | dctmark | edgestrip |
@@ -126,8 +132,7 @@ Two tampered copies of Earth A, which should fail:
 Each one carries its framemark tag through YouTube's re-encode, so a verifier can find the
 signed manifest in the registry and check the frames: the eight signed videos should read
 "Picture signed by identity.framemark.io", and the two tampered copies "Changed since signing".
-These clips are silent and were signed before framemark 0.3.0 signed the sound, so they cover
-the picture only.
+These clips were signed before framemark 0.3.0 signed the sound, so they cover the picture only.
 The [framemark Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) checks videos like these as they play. Its
 code is in [`extension/`](extension/) ([how it works](docs/extension.md)).
 
