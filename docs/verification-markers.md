@@ -574,22 +574,22 @@ as before. The search costs up to ~120 window pHashes on a frame that matches no
 | If you… | Use | Why |
 |---|---|---|
 | distribute the file yourself and want it fully self-contained, with nothing drawn on it | `dctmark` | A visible texture, no graphic. Manifest rides in the MP4 metadata. Survives the CDN/player re-encodes you control |
-| expect re-uploads to social platforms | `dctmark` (or `phash`) + publish the manifest | Survives CRF 28–35, 480p/360p and YouTube-like encodes. Manifest from your site/registry |
-| want the cleanest picture, or want viewers to *see* that the video is signed | `edgestrip` | 1.1 % of the frame along the bottom edge (where a player's progress bar sits), survives everything tested including CRF 40 |
+| have no special need, expect re-uploads to social platforms, or want the cleanest picture | `edgestrip` + publish the manifest (both the default) | 1.1 % of the frame along the bottom edge (where a player's progress bar sits), survives everything tested including CRF 40 |
 | can't modify the pixels at all | `phash` | Zero change to the picture. Relies entirely on the manifest *and* on pHash discriminating frames, which is weak for low-detail footage (see above) |
 | need compatibility with existing signed videos / verifiers | `qr` | The most robust legacy scheme. Biggest visual cost |
 | — | `chromawave` | **Deprecated** for signing (`framemark sign` warns; removal planned). Existing videos still verify |
 | — | `pixelcode` | Kept for compatibility. Only verifies the exact as-signed file |
 
-If one default is needed for new videos, **`dctmark`** is the best overall. It
-adds a visible texture (PSNR 37 dB, low-frequency, luma-only) but covers nothing
-up, it verifies on 100 % of frames under every tested condition, and it falls
-back to pHash wherever its own tag doesn't read (CRF 35–40). If a thin strip
-along the edge is acceptable, **`edgestrip`** is the strongest: its exact
-per-frame index read on 100 % of frames everywhere, including CRF 40, for 1.1 %
-of the picture, and it leaves the rest untouched. `framemark sign --style`
-defaults to `dctmark` (it was `qr` until segment manifests became anchorable);
-pass `--style qr` to keep the old per-frame QR.
+**`edgestrip`** is the default for new videos (since framemark 0.4.0). Its exact
+per-frame index read on 100 % of frames in every condition tested, including
+CRF 40, and it leaves everything above the bottom 1.1 % of the picture alone.
+**`dctmark`** is the alternative when a strip isn't wanted. It covers nothing
+up but adds a visible texture (PSNR 37 dB, low-frequency, luma-only); it also
+verifies on 100 % of frames under every tested condition, falling back to pHash
+wherever its own tag doesn't read (CRF 35–40). Its tag survives something laid
+over the bottom edge, which `edgestrip`'s doesn't; cropping that edge off
+breaks both. `dctmark` was the default before 0.4.0, and `qr` before segment
+manifests became anchorable; pass `--style` to pick either.
 
 ## Player and viewer
 
@@ -671,7 +671,7 @@ which `verify` reports.
 
 ## Signing speed
 
-`framemark sign` (dctmark, the default) on 300 frames of the Apollo sample scaled to each
+`framemark sign --style dctmark` (the default before 0.4.0) on 300 frames of the Apollo sample scaled to each
 height, on an M3 Max (`scripts/bench_sign.py`, roadmap #21). The first table is end to
 end: decode, badge, mark, hash, encode, manifest. Every output verifies with the stock
 verifier and is byte-identical whatever the worker count. The second table times each stage
@@ -775,8 +775,8 @@ Raw results: `docs/bench/sign-300f.{json,md}`.
 
 ### By style: dctmark vs. edgestrip
 
-The tables above are dctmark. `bench_sign.py --style edgestrip` times the visible style the
-same way. Both styles were run back to back (2026-12-07, M3 Max, same command as above plus
+The tables above are dctmark. `bench_sign.py --style edgestrip` times edgestrip, now the
+default, the same way. Both styles were run back to back (2026-12-07, M3 Max, same command as above plus
 `--style`), so the numbers compare with each other; they are not a rerun of the tables above.
 Wall time, best of 2, 300 frames:
 

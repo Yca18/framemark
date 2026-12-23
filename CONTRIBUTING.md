@@ -90,8 +90,8 @@ release. Videos and bundles already exist in the wild.
 ## Markers
 
 - Styles: `qr`, `pixelcode`, `chromawave` (**deprecated**: fails after any re-encode; keep it
-  verifying old videos, build nothing new on it), and the segment styles `dctmark` (**the
-  default**), `edgestrip` and `phash` (`segments.py`, `segment_playback.py`).
+  verifying old videos, build nothing new on it), and the segment styles `edgestrip` (**the
+  default**), `dctmark` and `phash` (`segments.py`, `segment_playback.py`).
 - A marker or hash change needs a real-codec test, not just a numpy round trip: encode with
   ffmpeg `libx264` (at least `-crf 18`; `-crf 28` and a downscale for the segment styles),
   decode, and verify. See `tests/test_pixelcode_compression.py` and

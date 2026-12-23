@@ -94,6 +94,11 @@ def test_sign_produces_output_video_and_manifest(tmp_path, key_files, test_video
     assert out_manifest.exists()
 
 
+def test_sign_defaults_to_edgestrip():
+    style = next(p for p in cli.commands["sign"].params if p.name == "style")
+    assert style.default == "edgestrip"
+
+
 def test_sign_manifest_contains_correct_metadata(tmp_path, key_files, test_video):
     priv, _ = key_files
     manifest_path = tmp_path / "m.json"

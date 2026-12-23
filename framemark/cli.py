@@ -33,8 +33,8 @@ SEGMENT_STYLES = ("dctmark", "edgestrip", "phash")
 # so videos already signed with it keep checking out.
 CHROMAWAVE_DEPRECATION = (
     "Warning: --style chromawave is deprecated and will be removed in a future "
-    "release. It does not survive re-encoding. Use --style dctmark (visible texture) or "
-    "--style edgestrip (thin strip along the bottom edge). Existing chromawave "
+    "release. It does not survive re-encoding. Use --style edgestrip (thin strip along "
+    "the bottom edge) or --style dctmark (visible texture). Existing chromawave "
     "videos will keep verifying."
 )
 
@@ -179,16 +179,16 @@ def well_known(domain: str, key: str, output: str | None) -> None:
 @click.option("--box-size", default=3, show_default=True, help="QR code module pixel size.")
 @click.option("--no-overlay", is_flag=True, default=False,
               help="Produce manifest only; do not write a signed video.")
-@click.option("--style", default="dctmark",
+@click.option("--style", default="edgestrip",
               type=click.Choice(["qr", "chromawave", "pixelcode", *SEGMENT_STYLES]),
               show_default=True,
               help="Verification marker. Segment-signed (signatures in <output>.segments.json + "
-                   "MP4 metadata, one per second, binding every frame's pHash): 'dctmark' "
-                   "(default; 64-bit frame tag spread over the picture as a visible texture, "
-                   "survives re-encode and downscale), "
-                   "'edgestrip' (thin strip along the bottom edge), 'phash' (no marker at all). "
-                   "Full signature in every frame: 'qr' (visible corner QR, the previous "
-                   "default), 'chromawave' (DEPRECATED visible ring seal), 'pixelcode' (fine grain over the picture). "
+                   "MP4 metadata, one per second, binding every frame's pHash): 'edgestrip' "
+                   "(default; 64-bit frame tag in a thin strip along the bottom edge, the rest of "
+                   "the picture is left alone), 'dctmark' (the tag spread over the whole picture as "
+                   "a visible texture, no strip), 'phash' (no marker at all). "
+                   "Full signature in every frame: 'qr' (visible corner QR), "
+                   "'chromawave' (DEPRECATED visible ring seal), 'pixelcode' (fine grain over the picture). "
                    "chromawave and pixelcode only verify against the as-signed file -- any "
                    "re-encode breaks them (scripts/bench_markers.py). See docs/verification-markers.md.")
 @click.option("--segment-frames", default=30, show_default=True,

@@ -51,7 +51,7 @@ framemark sign "$VIDEO" \
     --creator-id "local-test" \
     --video-id "$NAME" \
     --output "$SIGNED" \
-    --style dctmark \
+    --style edgestrip \
     --no-anchor
 
 echo
