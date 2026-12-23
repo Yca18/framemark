@@ -211,5 +211,5 @@ def outline_markers(frame_bgr: np.ndarray, kind: str | None) -> None:
     for x0, y0, x1, y1 in marker_regions(kind, w, h):
         cv2.rectangle(frame_bgr, (x0, y0), (x1 - 1, y1 - 1), (0, 255, 255), 1)
     if kind in ("dctmark", "pixelcode"):
-        cv2.putText(frame_bgr, f"{kind}: invisible, whole frame", (8, 18),
+        cv2.putText(frame_bgr, f"{kind}: whole frame", (8, 18),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)

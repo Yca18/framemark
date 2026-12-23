@@ -67,7 +67,7 @@ came from example.com"; whether to believe example.com is up to the viewer.
    1. hash every frame (perceptual hash)                                  framemark-player copy.mp4
    2. sign the hashes in segments (Ed25519)                               SDK: VideoVerifier
    3. write a small tag into the picture   ──►  manifest published,        1. read the tag from the picture
-      (invisible by default)                    seal anchored in the log   2. fetch the manifest by tag
+      (a thin strip by default)                 seal anchored in the log   2. fetch the manifest by tag
    4. embed the signed manifest in the MP4                                 3. check signatures + key in the log
                                                                            4. compare every frame's hash
                                                                            5. "Signed by example.com" / red / grey
@@ -85,8 +85,9 @@ came from example.com"; whether to believe example.com is up to the viewer.
   video is its own signed packet, chained to the one before, so a check can say which part
   changed. The signed **segment manifest** is embedded in the MP4 and, because platforms strip
   metadata on upload, also published to the registry. A small **tag** in the picture itself
-  (invisible with the default `dctmark` style) lets a verifier find that manifest from any
-  copy, even a re-encoded one with no metadata left.
+  (a thin strip along the bottom edge with the default `edgestrip` style, a visible texture over
+  the whole picture with `dctmark`) lets a verifier find that manifest from any copy, even a
+  re-encoded one with no metadata left.
 - **Anchoring.** With a registered identity, `sign` also logs the manifest's seal in the
   registry and writes a **proof bundle** (`signed.anchor.json`), so the video keeps
   verifying, even offline, after the key is rotated, revoked or expires.
@@ -108,8 +109,8 @@ and the [marker comparison](https://github.com/Yca18/framemark/blob/main/docs/ve
 
 ## Examples on YouTube
 
-**Picture and sound:** a [signed Kennedy speech](https://youtu.be/_j1p8PKKPYM) and [the same video
-with two clauses swapped in the sound](https://youtu.be/cCsLmN8E_Zk). With the sound on, the first
+**Picture and sound:** a [signed Kennedy speech](https://youtu.be/RyGY83j5dG4) and [the same video
+with two clauses swapped in the sound](https://youtu.be/J52qhi79UlQ). With the sound on, the first
 settles on "Picture and sound signed by identity.framemark.io" and the second turns to "Sound
 changed since signing". These two and 22 more are on the
 [demo videos page](https://registry.framemark.io/demo-videos).
@@ -117,12 +118,12 @@ changed since signing". These two and 22 more are on the
 **Picture only:** ten silent videos, signed on 2026-12-08 and uploaded to YouTube, which re-encodes everything.
 Each clip is signed in two [marker styles](#marker-styles):
 
-| Video | dctmark | edgestrip |
+| Video | edgestrip | dctmark |
 |---|---|---|
-| Earth A | [youtu.be/dF-NYPY5GVs](https://youtu.be/dF-NYPY5GVs) | [youtu.be/cUksHkKDNTU](https://youtu.be/cUksHkKDNTU) |
-| Earth B | [youtu.be/oDKiTH0qAnU](https://youtu.be/oDKiTH0qAnU) | [youtu.be/AQSH4AuhYAg](https://youtu.be/AQSH4AuhYAg) |
-| Earth C | [youtu.be/E2FTcwzaFrM](https://youtu.be/E2FTcwzaFrM) | [youtu.be/47AN7KxQIhQ](https://youtu.be/47AN7KxQIhQ) |
-| Apollo 11 | [youtu.be/t248wAkYvJg](https://youtu.be/t248wAkYvJg) | [youtu.be/bfQvTIR8hkA](https://youtu.be/bfQvTIR8hkA) |
+| Earth A | [youtu.be/cUksHkKDNTU](https://youtu.be/cUksHkKDNTU) | [youtu.be/dF-NYPY5GVs](https://youtu.be/dF-NYPY5GVs) |
+| Earth B | [youtu.be/AQSH4AuhYAg](https://youtu.be/AQSH4AuhYAg) | [youtu.be/oDKiTH0qAnU](https://youtu.be/oDKiTH0qAnU) |
+| Earth C | [youtu.be/47AN7KxQIhQ](https://youtu.be/47AN7KxQIhQ) | [youtu.be/E2FTcwzaFrM](https://youtu.be/E2FTcwzaFrM) |
+| Apollo 11 | [youtu.be/bfQvTIR8hkA](https://youtu.be/bfQvTIR8hkA) | [youtu.be/t248wAkYvJg](https://youtu.be/t248wAkYvJg) |
 
 Two tampered copies of Earth A, which should fail:
 
@@ -193,12 +194,12 @@ This writes:
 
 | File | What it is |
 |---|---|
-| `talk.signed.mp4` | The video, with an invisible tag in every frame and the signed manifest in its metadata |
+| `talk.signed.mp4` | The video, with a tag in every frame (a thin strip along the bottom edge by default) and the signed manifest in its metadata |
 | `talk.signed.segments.json` | The same manifest as a file (also published to the registry) |
 | `talk.signed.anchor.json` | The proof bundle: the anchor and its log proofs, for offline checks |
 
-Upload `talk.signed.mp4` anywhere. Useful options: `--style edgestrip` for a visible strip
-viewers can spot ([styles](#marker-styles)); `--preset veryfast` or, on a Mac,
+Upload `talk.signed.mp4` anywhere. Useful options: `--style dctmark` for a texture over
+the picture instead of the strip ([styles](#marker-styles)); `--preset veryfast` or, on a Mac,
 `--encoder videotoolbox` to encode faster; `--no-publish` / `--no-anchor` to keep the
 registry out of it. If anchoring fails, the signed files are kept and `sign` prints the
 `framemark anchor` command to retry.
@@ -267,17 +268,17 @@ from 720p) comes back `UNVERIFIED` with reason `cropped_frames`. `verify_video` 
 ## Marker styles
 
 Choose with `framemark sign --style`. Verifiers detect the style on their own, and videos
-signed in any of the six still verify. **For new videos, use `dctmark` or `edgestrip`**: they
+signed in any of the six still verify. **For new videos, use `edgestrip` or `dctmark`**: they
 are the two that survive platform re-encodes *and* carry a tag that leads a verifier (or the
 browser extension) from a stripped re-upload back to the signed manifest.
 
 | `--style` | Recommended | In the picture | Survives a platform re-encode / resize? | Use when |
 |---|:---:|---|---|---|
-| `dctmark` (default) | ✅ | Nothing visible | Yes, in every condition benchmarked | Most videos |
-| `edgestrip` | ✅ | A thin strip along the bottom edge | Yes, including CRF 40 | You want viewers to see the video is signed |
+| `edgestrip` (default) | ✅ | A thin strip along the bottom edge (about 1% of the frame); the rest is untouched | Yes, in every condition benchmarked, and the tag still reads at CRF 40 | Most videos |
+| `dctmark` | ✅ | A visible texture over the whole picture, strongest on smooth or dark areas | Yes, in every condition benchmarked | You don't want a strip on the picture |
 | `phash` | | No change at all | Yes, but there's no tag to find the manifest by | You can't modify the pixels at all |
 | `qr` | | A QR code in a corner | Up to about CRF 35 | You need a full signature inside every frame |
-| `pixelcode` | | Nothing visible | **No**: only the exact file `sign` wrote | Kept for compatibility |
+| `pixelcode` | | A fine grain over the whole picture | **No**: only the exact file `sign` wrote | Kept for compatibility |
 | `chromawave` | | A colored ring seal in a corner | **No** | **Deprecated** for signing |
 
 `dctmark`, `edgestrip` and `phash` keep their signatures in the segment manifest. `qr`,

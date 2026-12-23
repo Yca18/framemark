@@ -1,9 +1,9 @@
 """
-framemark.pixelcode — invisible, whole-frame watermark for per-frame signatures.
+framemark.pixelcode — whole-frame watermark for per-frame signatures.
 
 Replaces chromawave's visible rotating-ring seal with a blind differential
 ("patchwork") luma watermark baked directly into the frame's own pixels,
-with no visible graphic at all.
+with no graphic drawn on it (it shows as a fine grain on smooth areas).
 
 Design
 ------
@@ -139,7 +139,7 @@ DELTA = 12                   # flat (non-adaptive) amplitude -- kept for scripts
                               # sample, including the caption scene, with varying per-frame
                               # bits; DELTA=10 also cleared it but with less margin. ~27-30dB
                               # PSNR on real content -- a faint but perceptible grain on close
-                              # inspection of smooth areas, not literally invisible (deliberate
+                              # inspection of smooth areas (deliberate
                               # tradeoff; see the module docstring). Synthetic pure-random-noise
                               # frames, unlike real camera footage, can still misdecode at this
                               # delta -- an accepted edge case (CRC32 catches it and the frame
@@ -375,7 +375,7 @@ def _decode_array(rgb: np.ndarray) -> "FrameSignature | None":
 
 
 def overlay_on_frame(frame: Image.Image, frame_sig: FrameSignature) -> Image.Image:
-    """Return a copy of *frame* with *frame_sig* embedded invisibly in its pixels."""
+    """Return a copy of *frame* with *frame_sig* embedded in its pixels."""
     w, h = frame.size
     if w * h < min_usable_pixels():
         raise ValueError(

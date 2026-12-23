@@ -5,7 +5,7 @@ The original markers (QR, chromawave, pixelcode) carry the full
 ``FrameSignature`` in every frame: ~120 bytes, ~1000 bits including the
 64-byte Ed25519 signature.  That payload size is what forces a large
 visible block (chromawave: 176x176 px) or a fragile, resolution-locked
-invisible mark (pixelcode).
+whole-frame mark (pixelcode).
 
 The low-payload schemes (``dctmark``, ``edgestrip``) only carry *which
 frame this is*; the signatures themselves travel in a

@@ -341,7 +341,7 @@ SCHEMES = {
 
 
 def footprint(name: str, w: int, h: int, marked: np.ndarray, orig: np.ndarray) -> float:
-    """% of frame area the marker visibly occludes (invisible schemes: 0)."""
+    """% of frame area the marker covers up (whole-picture schemes: 0)."""
     if name == "chromawave":
         return 100 * math.pi * chromawave.VISIBLE_RADIUS ** 2 / (w * h)
     if name == "edgestrip":

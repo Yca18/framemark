@@ -217,8 +217,9 @@ def test_cli_verifies_tiktok_style_letterbox(tmp_path: Path, key, monkeypatch):
 
 
 @pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
-def test_cli_verifies_a_video_signed_with_bars_in_the_picture(tmp_path: Path, key, monkeypatch):
-    """Signed with `framemark sign` (dctmark), verified untouched and after a platform-style
+@pytest.mark.parametrize("style,via", [("edgestrip", "via tag"), ("dctmark", "via segment-tag")])
+def test_cli_verifies_a_video_signed_with_bars_in_the_picture(tmp_path: Path, key, monkeypatch, style, via):
+    """Signed with `framemark sign`, verified untouched and after a platform-style
     re-encode: the black bands were in the signed picture, so they stay. Untouched, the tag
     reads on the full frame; at 640x360 and CRF 28 frames are found by pHash."""
     from framemark.cli import cli
@@ -238,7 +239,7 @@ def test_cli_verifies_a_video_signed_with_bars_in_the_picture(tmp_path: Path, ke
     monkeypatch.setenv("FRAMEMARK_HOME", str(tmp_path / "home"))
     signed = tmp_path / "signed.mp4"
     r = CliRunner().invoke(cli, ["sign", str(src), "-k", str(pem), "--creator-id", "studio.example",
-                                 "-o", str(signed), "--no-anchor", "--no-publish", "--no-c2pa"])
+                                 "-o", str(signed), "--style", style, "--no-anchor", "--no-publish", "--no-c2pa"])
     assert r.exit_code == 0, r.output
     seg = tmp_path / "signed.mp4.segments.json"
     if not seg.exists():
@@ -251,4 +252,4 @@ def test_cli_verifies_a_video_signed_with_bars_in_the_picture(tmp_path: Path, ke
         assert r.exit_code == 0, (video.name, r.output)
         assert "px bars" not in r.output, r.output
         if video == signed:                  # the tag reads on the full frame, where it was embedded
-            assert "segment-tag" in r.output, r.output
+            assert via in r.output, r.output

@@ -6,8 +6,8 @@ edgestrip, phash) with a throwaway key, verifies each one, then writes for
 every style:
 
   <style>.jpg         the signed frame exactly as a normal video player shows it
-  <style>-detail.*    visible styles (.png): the marker area zoomed 4x;
-                      invisible styles (.jpg): |signed - original| amplified 20x.
+  <style>-detail.*    styles that cover one area (.png): that area zoomed 4x;
+                      whole-picture styles (.jpg): |signed - original| amplified 20x.
                       The difference includes ordinary re-encode noise; 'phash'
                       adds no marker, so its difference image is the baseline.
   <style>-player.jpg  the framemark player's view (markers painted over, status
@@ -35,7 +35,9 @@ from framemark import chromawave, edgestrip, hud
 
 ROOT = Path(__file__).resolve().parent.parent
 STYLES = ("qr", "chromawave", "pixelcode", "dctmark", "edgestrip", "phash")
-VISIBLE = {"qr", "chromawave", "edgestrip"}
+ONE_AREA = {"qr", "chromawave", "edgestrip"}  # the marker covers one area of the frame
+IN_PICTURE = {"qr": "corner code", "chromawave": "corner seal", "pixelcode": "fine grain",
+              "dctmark": "texture", "edgestrip": "edge strip", "phash": "no mark"}
 QR_CROP = 140  # px from the bottom-right corner; covers the default QR overlay
 CREATOR = "demo.example"
 JPG = [cv2.IMWRITE_JPEG_QUALITY, 90]
@@ -123,7 +125,7 @@ def main() -> None:
 
         signed = read_frame(signed_path, args.frame)
         cv2.imwrite(str(args.out / f"{style}.jpg"), signed, JPG)
-        detail_ext = "png" if style in VISIBLE else "jpg"
+        detail_ext = "png" if style in ONE_AREA else "jpg"
         cv2.imwrite(str(args.out / f"{style}-detail.{detail_ext}"),
                     detail_image(style, signed, original), JPG if detail_ext == "jpg" else [])
 
@@ -133,7 +135,7 @@ def main() -> None:
         cv2.imwrite(str(args.out / f"{style}-player.jpg"),
                     hud.compose(hud.hide_markers(signed, kind), status), JPG)
 
-        tiles.append(label(signed, f"{style}  ({'visible' if style in VISIBLE else 'invisible'})"))
+        tiles.append(label(signed, f"{style}  ({IN_PICTURE[style]})"))
 
     rows = [np.hstack(tiles[i:i + 3]) for i in range(0, len(tiles), 3)]
     overview = np.vstack(rows)

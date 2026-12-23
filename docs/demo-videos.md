@@ -36,8 +36,9 @@ They are all from NASA's Artemis I launch from Kennedy Space Center, November 16
 
 ### Signed (expect green)
 
-Each clip is signed by `identity.framemark.io` in both styles: dctmark (an invisible tag in the
-picture) and edgestrip (a thin tag strip along the frame edge).
+Each clip is signed by `identity.framemark.io` in both styles: dctmark (a tag spread over the
+whole picture, which shows as a visible texture) and edgestrip (a thin tag strip along the bottom
+edge).
 
 | Video | Style | Link |
 |---|---|---|

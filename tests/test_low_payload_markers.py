@@ -84,7 +84,7 @@ def test_tag_survives_resize(mod):
     assert mod.decode_tag_rgb(small) == tag
 
 
-def test_dctmark_is_invisible_enough():
+def test_dctmark_distortion_stays_small():
     img = _synthetic(720, 1280)
     marked = dctmark.embed_bits(img, FrameTag(1, 2).to_bits())
     mse = np.mean((marked.astype(float) - img) ** 2)

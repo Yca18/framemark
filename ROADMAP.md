@@ -189,7 +189,7 @@ From [docs/threat-model-adoption.md](docs/threat-model-adoption.md). None is dec
 ## Done
 
 - **#1** `framemark sign` anchors by default when a registry is configured (`--no-anchor` opts
-  out), and the default style is `dctmark`.
+  out), and the default style is a segment style (`dctmark`; `edgestrip` since 0.4.0).
 - **#2, #3** Hosted signing and the segment-manifest styles (`dctmark`, `edgestrip`, `phash`)
   are anchored too.
 - **#4** A stale identity doesn't override a valid anchor: the video stays trusted as

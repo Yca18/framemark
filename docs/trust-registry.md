@@ -250,7 +250,7 @@ JavaScript with no build step and a strict Content-Security-Policy.
    `FRAMEMARK_PLATFORM_MAX_AGE_DAYS` (this is how platform creators "sign in again"; the
    reminder emails below link here). After a first claim it shows
    how to install the CLI (`pipx install framemark`, plus ffmpeg), the exact `framemark sign`
-   command (the downloaded key file, the creator id, `--style dctmark` and `--registry` set to
+   command (the downloaded key file, the creator id, `--style edgestrip` and `--registry` set to
    the page's own origin, so every video is anchored), and what viewers will see.
 5. *Optional verified badge.* A request form, signed with the creator's key (§4.3).
 6. *Alerts.* An email form for takeover alerts and, for platform identities, sign-in
