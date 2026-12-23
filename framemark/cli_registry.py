@@ -22,6 +22,7 @@ from typing import Collection
 
 import click
 
+from .cli_keys import ask_new_passphrase, load_key, new_password_option, open_password_option, unused_path
 from .keys import CreatorKey
 from .registry import (
     RegistryError,
@@ -247,19 +248,15 @@ def registry_verdict(registry: str, log_key: str | None, creator_id: str | None,
 
 
 def _load_or_create_key(path: Path, password: bool, create: bool) -> tuple[CreatorKey, bool]:
-    passphrase = None
+    """``password``: with ``create``, whether a key made here gets a passphrase."""
     if path.exists():
-        if password:
-            passphrase = click.prompt("Key passphrase", hide_input=True).encode()
-        return CreatorKey.load(path, password=passphrase), False
+        return load_key(path, password and not create), False
     if not create:
         raise click.ClickException(f"No key at {path}")
-    if password:
-        passphrase = click.prompt("New key passphrase", hide_input=True, confirmation_prompt=True).encode()
+    passphrase = ask_new_passphrase(password)
     key = CreatorKey.generate()
     path.parent.mkdir(parents=True, exist_ok=True)
     key.save(path, password=passphrase)
-    os.chmod(path, 0o600)
     key.public_key.save(path.with_suffix(".pub.pem"))
     return key, True
 
@@ -314,7 +311,7 @@ def identity_notes(creator_id: str, ident: dict | None, parents: list[str]) -> l
               help="Domain proof method (default: try DNS, then well-known).")
 @click.option("--yes", "-y", is_flag=True, default=False,
               help="Don't wait for confirmation; the proof is already published.")
-@click.option("--password", is_flag=True, default=False, help="Key is (or should be) passphrase-protected.")
+@new_password_option("a key created here")
 @click.option("--replace-keys", type=click.Choice(["lost", "compromised", "transferred"]), default=None,
               help="DOMAIN is already registered: use a fresh domain proof to supersede all its "
                    "existing keys (recovery when keys are lost or stolen, or the domain changed hands).")
@@ -366,7 +363,7 @@ def register(domain: str, key_path: str | None, method: str | None, yes: bool, p
               help="Current private key (default: ~/.framemark/keys/DOMAIN.pem).")
 @click.option("--new-key", type=click.Path(), default=None,
               help="Where to write the new key (default: replaces --key; old key kept as .old.pem).")
-@click.option("--password", is_flag=True, default=False)
+@new_password_option("the new key")
 @_registry_opt
 @_log_key_opt
 def rotate(domain: str, key_path: str | None, new_key: str | None, password: bool,
@@ -374,25 +371,37 @@ def rotate(domain: str, key_path: str | None, new_key: str | None, password: boo
     """Replace DOMAIN's signing key. Videos signed with the old key stay valid."""
     cid = _cid(domain)
     old_path = Path(key_path) if key_path else default_key_path(cid)
-    old, _ = _load_or_create_key(old_path, password, create=False)
+    if new_key and Path(new_key).exists():
+        raise click.ClickException(f"{new_key} already exists. Choose another --new-key, or move that file first.")
+    old, _ = _load_or_create_key(old_path, False, create=False)
     state = _head(_client(registry, log_key), cid)
     if state is None:
         raise click.ClickException(f"{cid} is not registered")
+    passphrase = ask_new_passphrase(password, "Passphrase for the new key")
     new = CreatorKey.generate()
-    # Persist the new key *before* submitting so a crash can never strand the creator.
-    pending = old_path.with_suffix(".pending.pem")
-    new.save(pending)
-    os.chmod(pending, 0o600)
-    result = _post(registry, "/v1/registry/entries", make_rotate(cid, old, new, prev=state.head))
+    # Persist the new key *before* submitting so a crash can never strand the creator. One left by
+    # an earlier run is kept: it may be the key the registry has.
+    pending = unused_path(old_path.with_suffix(".pending.pem"))
+    new.save(pending, password=passphrase)
+    try:
+        result = _post(registry, "/v1/registry/entries", make_rotate(cid, old, new, prev=state.head))
+    except click.ClickException as exc:
+        raise click.ClickException(
+            f"{exc.message}\n  Your key file {old_path} is unchanged. The new key is kept at {pending}: "
+            f"use it if `framemark lookup {cid}` lists key {key_id_for(new.public_key.to_base64())[:16]}…, "
+            "otherwise delete it.")
     if new_key:
         target = Path(new_key)
     else:
         target = old_path
-        old_path.replace(old_path.with_suffix(".old.pem"))
+        kept = unused_path(old_path.with_suffix(".old.pem"))
+        old_path.replace(kept)
     target.parent.mkdir(parents=True, exist_ok=True)
     pending.replace(target)
     new.public_key.save(target.with_suffix(".pub.pem"))
     click.echo(click.style(f"✓ Rotated {cid} at log index {result['index']}. New key: {target}", fg="green"))
+    if not new_key:
+        click.echo(f"The old key is kept as {kept}")
     if creator_id_type(cid) == "domain":
         from .translog import key_id_for as _kid
         click.echo(f"Update your domain proof to the new key so re-verification keeps passing:\n"
@@ -407,7 +416,7 @@ def rotate(domain: str, key_path: str | None, new_key: str | None, password: boo
 @click.option("--reason", type=click.Choice(["compromised", "retired", "lost"]), required=True,
               help="'compromised' invalidates content signed by the key; others keep it valid.")
 @click.option("--compromised-since", default=None, help="ISO-8601 time the key was first exposed.")
-@click.option("--password", is_flag=True, default=False)
+@open_password_option
 @_registry_opt
 @_log_key_opt
 def revoke(domain: str, key_path: str | None, key_id: str | None, reason: str,
@@ -495,7 +504,7 @@ def lookup(domain: str, registry: str, log_key: str | None, as_json: bool) -> No
 @click.option("--pending-index", type=int, required=True, help="Log index of the pending re-registration.")
 @click.option("--key", "-k", "key_path", type=click.Path(), default=None,
               help="One of your active keys (default: ~/.framemark/keys/DOMAIN.pem).")
-@click.option("--password", is_flag=True, default=False)
+@open_password_option
 @_registry_opt
 @_log_key_opt
 def veto(domain: str, pending_index: int, key_path: str | None, password: bool,
@@ -523,7 +532,7 @@ def veto(domain: str, pending_index: int, key_path: str | None, password: bool,
 @click.option("--key", "-k", "key_path", type=click.Path(), default=None,
               help="An active key whose domain proof is published (default: ~/.framemark/keys/DOMAIN.pem).")
 @click.option("--method", type=click.Choice(["dns", "well-known"]), default=None)
-@click.option("--password", is_flag=True, default=False)
+@open_password_option
 @_registry_opt
 @_log_key_opt
 def reverify(domain: str, key_path: str | None, method: str | None, password: bool,
@@ -553,7 +562,7 @@ def reverify(domain: str, key_path: str | None, method: str | None, password: bo
 @click.argument("manifests", nargs=-1, required=True, type=click.Path(exists=True))
 @click.option("--key", "-k", "key_path", type=click.Path(exists=True), required=True,
               help="The private key that signed the videos (it must still be active).")
-@click.option("--password", is_flag=True, default=False)
+@open_password_option
 @_registry_opt
 def anchor(manifests: tuple[str, ...], key_path: str, password: bool, registry: str) -> None:
     """Anchor the seals of already-signed videos (MANIFEST files) in one registry entry.
@@ -794,7 +803,7 @@ def _anchorable_key(m) -> str | None:
               help="Cap on videos the operator may sign with this delegation.")
 @click.option("--key", "-k", "key_path", type=click.Path(), default=None,
               help="One of your active keys (default: ~/.framemark/keys/DOMAIN.pem). It never leaves this machine.")
-@click.option("--password", is_flag=True, default=False)
+@open_password_option
 @_registry_opt
 @_log_key_opt
 def delegate(domain: str, operator: str | None, days: int, max_videos: int | None, key_path: str | None,

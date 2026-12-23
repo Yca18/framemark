@@ -91,8 +91,8 @@ Two consequences shape the rest of this document:
 
 ### 1.1 How a creator registers
 
-1. `framemark keygen -o me.pem` writes an Ed25519 private key (unencrypted unless
-   `--password`) and `me.pub.pem`.
+1. `framemark keygen -o me.pem` writes an Ed25519 private key (encrypted with
+   a passphrase unless `--no-password`) and `me.pub.pem`.
 2. The creator calls `POST /v1/keys {creator_id, public_key_b64}`
    (`framemark/api/routes/keys.py`). The server checks only that the base64 decodes
    to an Ed25519 key and runs `INSERT OR REPLACE` into `creator_keys`

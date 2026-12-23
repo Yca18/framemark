@@ -34,7 +34,7 @@ mkdir -p "$WORK"
 fm() { PYTHONPATH="$ROOT" "$PY" -c 'import sys; from framemark.cli import cli; sys.argv[0] = "framemark"; cli()' "$@"; }
 
 KEY="$WORK/creator.pem"
-[[ -f "$KEY" ]] || fm keygen -o "$KEY" > /dev/null
+[[ -f "$KEY" ]] || fm keygen --no-password -o "$KEY" > /dev/null
 CLIP="$WORK/clip720.mp4"
 [[ -f "$CLIP" ]] || ffmpeg -v error -y -i "$ROOT/samples/apollo11_one_small_step.mp4" -frames:v "$FRAMES" \
     -vf scale=1280:720 -an -c:v libx264 -crf 18 "$CLIP"

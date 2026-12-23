@@ -104,7 +104,7 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="framemark-shots-"))
     key, pub = work / "key.pem", work / "key.pub.pem"
-    run(["framemark", "keygen", "--output", str(key)])
+    run(["framemark", "keygen", "--no-password", "--output", str(key)])
 
     original = read_frame(args.video, args.frame)
     tiles = []

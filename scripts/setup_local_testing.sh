@@ -12,7 +12,7 @@ mkdir -p "$LOCAL/input" "$LOCAL/keys" "$LOCAL/output"
 
 if [[ ! -f "$LOCAL/keys/key.pem" ]]; then
     echo "Generating local test key pair..."
-    framemark keygen --output "$LOCAL/keys/key.pem"
+    framemark keygen --no-password --output "$LOCAL/keys/key.pem"
 else
     echo "Key pair already exists at $LOCAL/keys/key.pem"
 fi

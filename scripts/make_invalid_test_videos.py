@@ -83,7 +83,7 @@ def make_wrong_key(source_video: Path, dest: Path, manifest: Path, creator_id: s
     """Sign *source_video* fresh with an unrelated key, claiming the same identity."""
     rogue_key = KEYS / "rogue.pem"
     if not rogue_key.exists():
-        run("framemark", "keygen", "--output", rogue_key)
+        run("framemark", "keygen", "--no-password", "--output", rogue_key)
 
     run(
         "framemark", "sign", source_video,

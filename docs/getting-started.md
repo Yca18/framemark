@@ -143,7 +143,7 @@ To use another registry, set `FRAMEMARK_REGISTRY_URL` (and that registry's
 ## 3. Make a key and keep it safe
 
 ```bash
-framemark keygen --password --output my-key.pem
+framemark keygen --output my-key.pem
 ```
 
 It asks for a new passphrase twice, then prints:
@@ -157,11 +157,14 @@ Public key  (base64): qFXU1LxMd65QxyYMu3M2o5dFUH5y2bV08vkMxxMb5kg=
 - `my-key.pem` is your **private** key. Anyone who has it can sign as you. Treat it
   like a password.
 - `my-key.pub.pem` is public. Share it freely.
-- `--password` encrypts the private key with a passphrase, so a copied or leaked file is
-  useless without it. Pass `--password` to `sign`, `register`, `rotate` and the other
-  commands too, and they ask for it. Without it, anyone who gets the file can sign as you.
-- Skipping `keygen` is fine: `framemark register DOMAIN --password` creates a key at
+- The passphrase encrypts the private key, so a copied or leaked file is useless without it.
+  `sign`, `register`, `rotate` and the other commands ask for it when they open the key.
+- `keygen` never replaces an existing file.
+- Skipping `keygen` is fine: `framemark register DOMAIN` creates a key at
   `~/.framemark/keys/DOMAIN.pem` if you don't give `--key`.
+
+**Using framemark 0.3.0 or older?** It makes unprotected keys unless you add `--password`. Run
+`pipx upgrade framemark` first.
 
 **Choose a long passphrase** (a few random words, or one from your password manager) and save
 it in the password manager before you use the key. Nobody can recover it for you.
@@ -178,8 +181,8 @@ It's the same key, so your registration doesn't change. Check that the new file 
 back it up, then delete the old one, including any copy in Downloads or a backup.
 
 **Signing automatically** (a build server, a cron job)? Nobody is there to type a passphrase, so
-this is the one case for a key without one. Keep the file in a secrets manager, never in the
-code or a container image, and revoke the key if the machine is ever compromised.
+this is the one case for a key without one: add `--no-password` to `keygen`. Keep the file in a
+secrets manager, never in the code or a container image, and revoke the key if the machine is ever compromised.
 
 **Back it up.** Keep a copy of the key file and its passphrase in a password manager, or the
 file on a USB stick and the passphrase somewhere else. If you lose either, you can recover the
@@ -204,7 +207,7 @@ production yet, so today only domains work.
 1. Start registration. Without `-y` it prints what to publish and waits:
 
     ```bash
-    framemark register example.test --key my-key.pem --password
+    framemark register example.test --key my-key.pem
     ```
 
     ```
@@ -272,7 +275,7 @@ The page shows the `framemark sign` command to use next.
 ## 5. Sign a video
 
 ```bash
-framemark sign talk.mp4 --key my-key.pem --password --creator-id example.test --output talk.signed.mp4
+framemark sign talk.mp4 --key my-key.pem --creator-id example.test --output talk.signed.mp4
 ```
 
 ```
@@ -314,7 +317,7 @@ stripped the file's metadata.
 | `phash` | Nothing: the picture isn't changed | Identical to the original | **No.** There's no tag, so a copy can only be checked with its manifest file | Fast |
 
 ```bash
-framemark sign talk.mp4 --key my-key.pem --password --creator-id example.test --style edgestrip --output talk.signed.mp4
+framemark sign talk.mp4 --key my-key.pem --creator-id example.test --style edgestrip --output talk.signed.mp4
 ```
 
 - **Want viewers to see the video is signed, or care most about a clean picture?** Use
@@ -458,7 +461,7 @@ declaration is false (Y's signature still holds). To publish your own clip of so
 video this way:
 
 ```bash
-framemark sign clip.mp4 --key me.pem --password --creator-id me.example --derived-from their_video.segments.json
+framemark sign clip.mp4 --key me.pem --creator-id me.example --derived-from their_video.segments.json
 ```
 
 ## 8. Rotate, revoke, and what happens to old videos
@@ -466,21 +469,18 @@ framemark sign clip.mp4 --key me.pem --password --creator-id me.example --derive
 **Rotate** to replace your key (for example, once a year):
 
 ```bash
-framemark rotate example.test --key my-key.pem --password
+framemark rotate example.test --key my-key.pem
 ```
 
 ```
 ✓ Rotated example.test at log index 2. New key: my-key.pem
+The old key is kept as my-key.old.pem
 Update your domain proof to the new key so re-verification keeps passing:
   DNS TXT _framemark.example.test  "framemark-v1 key=773a4bc6763d3dcaacf480e8bcc4d9e701e335be7448ea663188eb3bc524b734"
 ```
 
-**Protect the new key right away:** framemark 0.3.0 saves it without a passphrase, even with
-`--password`, which only opens the old key. Add one as in
-[section 3](#3-make-a-key-and-keep-it-safe).
-
-The old key is kept as `my-key.old.pem`. **Update your DNS record or
-`.well-known` file to the new key**, or the next re-check fails.
+It asks for the old key's passphrase, then for one for the new key. **Update your DNS record
+or `.well-known` file to the new key**, or the next re-check fails.
 
 Old videos keep verifying because they were **anchored**: the registry logged them
 while the old key was active.
@@ -492,7 +492,7 @@ TRUSTED — signed by example.test (domain verified) — signed before the key w
 **Revoke** a key you no longer trust:
 
 ```bash
-framemark revoke example.test --key my-key.old.pem --password --reason compromised \
+framemark revoke example.test --key my-key.old.pem --reason compromised \
   --compromised-since 2026-11-30T21:52:00Z
 ```
 
@@ -542,7 +542,8 @@ End a delegation early with the `framemark revoke` command it prints.
 | `sign` says it signed "without anchoring or publishing" | The identity isn't registered at the registry yet (or the registry couldn't be reached). Register on `/claim`, then run `framemark anchor` on the `.segments.json`. |
 | `pipx install` says `requires a different Python` | pipx is using a Python older than 3.11. Add `--python python3.13` (or any 3.11+) to the install command. |
 | `pip install -e .` says editable mode needs setuptools, or the install fails | Your Python is older than 3.11. Use `python3.13 -m venv .venv` (or any 3.11+). |
-| `Password was not given but private key is encrypted` | The key file has a passphrase. Add `--password` to the command, and it asks for it. |
+| `Password was not given but private key is encrypted` | The key file has a passphrase, and framemark is 0.3.0 or older. Run `pipx upgrade framemark`, or add `--password` to the command. |
+| `… no terminal to type one in` | The command ran in a script. For automated signing, make the key with `--no-password` (section 3). |
 | `sign` exits 1 after "Signed …" with an anchoring error | The signed files are kept. Register the key first, then run the `framemark anchor …` command it printed. |
 | `verify` says `UNVERIFIED` (exit 3) | Nothing checked who owns the key: the registry couldn't be reached, or `FRAMEMARK_REGISTRY_URL=off`. Check your connection, or pass `--key PUB.pem`. |
 | `verify` says `UNTRUSTED` | The key isn't an active key for that creator, is revoked, or the identity is stale. Run `framemark lookup <domain>`. |
@@ -557,7 +558,7 @@ registry off and check against your public key file instead:
 
 ```bash
 export FRAMEMARK_REGISTRY_URL=off
-framemark keygen --output /tmp/practice.pem
+framemark keygen --no-password --output /tmp/practice.pem
 framemark sign samples/apollo11_one_small_step.mp4 -k /tmp/practice.pem \
   --creator-id example.test -o /tmp/practice.signed.mp4
 framemark verify /tmp/practice.signed.mp4 -k /tmp/practice.pub.pem

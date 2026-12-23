@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from . import chromawave, dctmark, edgestrip, pixelcode
+from .cli_keys import ask_new_passphrase, load_key, new_password_option, open_password_option
 from .exceptions import QRDecodeError
 from .frame import GENESIS_PREV_HASH, FrameSigner, FrameVerifier, VideoSeal
 from .frameio import read_bgr
@@ -103,16 +104,17 @@ def cli() -> None:
 
 @cli.command()
 @click.option("--output", "-o", required=True, type=click.Path(), help="Path for the private key PEM file.")
-@click.option("--password", is_flag=True, default=False, help="Encrypt the private key with a passphrase.")
+@new_password_option("the private key")
 def keygen(output: str, password: bool) -> None:
-    """Generate a new Ed25519 creator key pair."""
+    """Generate a new Ed25519 creator key pair. Never replaces an existing file."""
     priv_path = Path(output)
     pub_path = priv_path.with_suffix(".pub.pem")
+    for path in (priv_path, pub_path):
+        if path.exists():
+            raise click.ClickException(f"{path} already exists, and a replaced key can't be recovered. "
+                                       "Choose another --output, or move that file first.")
 
-    passphrase: bytes | None = None
-    if password:
-        passphrase = click.prompt("Passphrase", hide_input=True, confirmation_prompt=True).encode()
-
+    passphrase = ask_new_passphrase(password)
     key = CreatorKey.generate()
     key.save(priv_path, password=passphrase)
     key.public_key.save(pub_path)
@@ -209,7 +211,7 @@ def well_known(domain: str, key: str, output: str | None) -> None:
 @click.option("--encoder", type=click.Choice(ENCODERS), default="libx264", show_default=True,
               help="Video encoder for the signed video (segment styles). 'videotoolbox' is the "
                    "Mac's hardware encoder: faster, larger files.")
-@click.option("--password", is_flag=True, default=False, help="Private key is passphrase-protected.")
+@open_password_option
 @click.option("--anchor/--no-anchor", default=None,
               help="After signing, anchor the seal (segment styles: the segment manifest) in the "
                    "trust registry so the video keeps verifying if this key is later revoked or "
@@ -299,11 +301,7 @@ def sign(
     input_path = Path(input_video)
     video_id = video_id or input_path.stem
 
-    passphrase: bytes | None = None
-    if password:
-        passphrase = click.prompt("Key passphrase", hide_input=True).encode()
-
-    creator_key = CreatorKey.load(key, password=passphrase)
+    creator_key = load_key(key, password)
     if implicit and registry and (anchor is None or publish is None):
         ok, why = _registered_at(registry, creator_id, creator_key)
         if not ok:

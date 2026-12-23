@@ -57,7 +57,7 @@ jobs:
           /tmp/wheel-venv/bin/pip install dist/*.whl
           cd "$(mktemp -d)"
           /tmp/wheel-venv/bin/framemark --help
-          /tmp/wheel-venv/bin/framemark keygen --output k.pem
+          /tmp/wheel-venv/bin/framemark keygen --no-password --output k.pem
           /tmp/wheel-venv/bin/framemark sign "$GITHUB_WORKSPACE/samples/apollo11_one_small_step.mp4" \
             -k k.pem --creator-id example.com -o signed.mp4
           /tmp/wheel-venv/bin/framemark verify signed.mp4 -k k.pub.pem
