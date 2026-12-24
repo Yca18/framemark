@@ -15,10 +15,12 @@ re-shuffled it since.**
 
 Anyone can make a convincing fake video of a real person. framemark is an open-source way for people
 and organizations to **sign their videos frame by frame**, so viewers can see **who a video really
-came from, while they watch it**. With the
-[Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
-on, a signed video gets a badge as it plays: **"Signed by example.com"**, or what changed since
-it was signed.
+came from, while they watch it**. A signed video gets a badge as it plays: **"Signed by
+example.com"**, or what changed since it was signed.
+
+The check is meant for anywhere a video can be played. Today that's a
+[browser extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
+for Chrome and a desktop player; phones are next.
 
 Creators sign with a key tied to an identity they proved (a domain they control). The signature
 survives a re-upload to YouTube, a re-encode or a resize, and any copy can also be checked with
