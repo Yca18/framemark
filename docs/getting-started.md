@@ -1,7 +1,7 @@
 # Getting started
 
-- **[For viewers](#for-viewers):** check who made a video you're watching, and that nobody
-  changed it. A browser extension, a few minutes.
+- **[For viewers](#for-viewers):** check who a video you're watching really came from, and
+  that nobody changed it. A browser extension, a few minutes.
 - **[For creators](#for-creators):** sign your videos so viewers can check them. A
   command-line tool, a key and a domain you control.
 
