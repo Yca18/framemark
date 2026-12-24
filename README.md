@@ -46,8 +46,8 @@ the CLI, the bundled players or the SDK.
 
 ## Why
 
-Deepfakes make it easy to spread misinformation, and there's no easy way to check that a video is
-genuine. Real footage is misused too: re-uploaded under someone else's name, trimmed so that a
+Deepfakes make it easy to spread misinformation, and there's no easy way to check who a video
+really came from. Real footage is misused too: re-uploaded under someone else's name, trimmed so that a
 sentence ends early, spliced with footage from somewhere else, or attributed to a news outlet that
 never published it. A "verified" tick on one platform doesn't travel with the file.
 
