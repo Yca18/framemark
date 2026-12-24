@@ -2,20 +2,18 @@
 
 - **[For viewers](#for-viewers):** check who a video you're watching really came from, and
   that nobody changed it. A browser extension, a few minutes.
-- **[For creators](#for-creators):** sign your videos so viewers can check them. A
-  command-line tool, a key and a domain you control.
+- **[For creators](#for-creators):** sign your videos so viewers can see they came from you. You
+  need a website you control and a computer.
 
 ## For viewers
 
-framemark checks a video against its creator's signature while it plays. A tab on the video's
-top edge shows the verdict, and the extension's toolbar icon shows the same color. Nothing is
+framemark checks a signed video while it plays. A badge on the video's top edge shows who signed
+it and whether it was changed, and the extension's toolbar icon shows the same color. Nothing is
 ever drawn inside the picture.
 
-It compares how each frame looks, not its bytes: the signature covers a perceptual hash of
-every frame, a fingerprint of the picture. So a copy that YouTube or another app re-encoded or
-resized still matches, while frames that were edited, cut or swapped don't. The sound is
-matched the same way, with a perceptual hash of each frame's sound: a re-encoded soundtrack
-matches, while replaced, dubbed or spliced words don't.
+It checks how the picture looks and how the sound sounds, not the file itself. So a copy that a
+video platform compressed or resized still matches, while one that was edited, cut or dubbed
+doesn't.
 
 ### Check videos in Chrome
 
@@ -63,34 +61,47 @@ Have a video file instead? The command line checks files: see
 
 ## For creators
 
-This part takes a creator from nothing to a signed video that anyone can check. Every
-command here was run against a local registry; the output is real, trimmed. The examples
-use the fake domain `example.test`: use your own domain.
+Sign your videos, and viewers can see that they really came from you. It's free. You need:
 
-The public registry is `https://registry.framemark.io`. Its log is
-append-only and permanent: whatever you register, anchor or publish there stays in it.
-To try things out first without writing to it, see [Practice without the registry](#practice-without-the-registry).
+- **a website you control.** Its address is the name viewers see, as in "Signed by example.test".
+- **a computer** running macOS, Windows or Linux. Signing is done by typing commands in a
+  terminal; there's no app for it yet.
+
+**The short version:**
+
+1. **[Claim your identity](https://registry.framemark.io/claim)** in your browser. The page makes
+   your key and shows you how to prove the website is yours.
+2. **[Install framemark](#2-install)** on your computer.
+3. **[Sign your video](#5-sign-a-video)** with one command. The claim page writes it out for you.
+4. **Upload the signed copy** wherever you normally post.
+
+The rest of this page explains each step in detail. The examples use the made-up website
+`example.test`: use your own.
+
+**Good to know first:** what you register or sign goes into a public record at
+`https://registry.framemark.io`, and entries there are permanent. The video itself is never
+uploaded. To try signing without adding anything to that record, see
+[Practice without the registry](#practice-without-the-registry).
 
 ## 1. What framemark proves, and what it doesn't
 
-framemark proves **who signed a video**, and that the frames and the sound are the ones they
-signed, in order, with nothing cut from the end.
+framemark proves **who signed a video**, and that the picture and the sound are still what they
+signed.
 
-- **Who:** your signing key is registered in a public trust registry against an identity
-  you proved: a domain you control. Viewers see "Signed by example.test".
-- **Intact:** every frame is bound to a signed manifest by its perceptual hash: a
-  fingerprint of how the frame looks, which survives re-encoding and resizing but not edits.
-  Cuts, inserted frames, trims and a re-signed copy all show up.
-- **The sound too:** each frame's sound gets a perceptual hash in the same manifest. A
-  re-encoded soundtrack matches; a replaced, dubbed or spliced one fails, and so does sound
-  added to a video signed without any.
-
-Videos signed with framemark before 0.3.0 cover the picture only.
+- **Who:** you prove that you control a website, and your key is listed under it in a public
+  record. Viewers see "Signed by example.test".
+- **The picture:** framemark takes a fingerprint of how every frame looks. Compressing or
+  resizing the video doesn't break the match. Editing, cutting, adding or reordering frames does.
+- **The sound:** it's checked the same way. Replaced or dubbed sound fails, and so does sound
+  added to a video that was signed without any. Videos signed with framemark before 0.3.0 cover
+  the picture only.
 
 It does **not** prove the video is true, unedited before you signed it, or that you
 filmed it. A signature says "this came from example.test". Whether to believe
 example.test is up to the viewer. That's why results say "Signed by X", never
 "Verified" or "authentic".
+
+How it works underneath is in the [white paper](whitepaper.md).
 
 ## 2. Install
 
@@ -193,8 +204,10 @@ the change. Never commit the key to git or upload it anywhere: the
 
 ## 4. Register your identity
 
-Registering binds your key to your domain in the registry. You prove you control the
-domain one of two ways:
+Registering lists your key under your website in the public record. If you already did this
+[in your browser](https://registry.framemark.io/claim), skip to [section 5](#5-sign-a-video).
+
+You prove the website is yours in one of two ways:
 
 - **DNS TXT record** at `_framemark.<domain>`, or
 - **a file** at `https://<domain>/.well-known/framemark.json`.
@@ -267,7 +280,7 @@ Open `https://registry.framemark.io/claim`:
 2. **Create a new key**: choose a password for the key file, and it is made in your browser
     and downloaded. The key and the password are never uploaded. Or load a `.pem` you
     already have; the page asks for its password if it has one.
-3. Enter your domain, press **Show what to publish**, publish the DNS record or the
+3. Enter your domain, press **Show me what to add**, add the DNS record or the
     file, then press **Check**.
 
 The page shows the `framemark sign` command to use next.
