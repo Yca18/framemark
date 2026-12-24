@@ -13,11 +13,16 @@ re-shuffled it since.**
 | **Getting started** (step by step) | <https://registry.framemark.io/getting-started> |
 | **White paper** (what it can and can't do) | <https://registry.framemark.io/whitepaper> |
 
-framemark is an open-source tool and Python library for **signing video frame by frame** and
-**checking those signatures wherever the video ends up**: after a re-upload to YouTube, a
-re-encode, a resize, or being shared and reposted from app to app. Creators sign with a key tied to an
-identity they proved (a domain they control), and anyone can check a copy with the CLI, the
-bundled players, or the SDK. Results say **"Signed by example.com"**, or show what changed.
+Anyone can make a convincing fake video of a real person. framemark is an open-source way for people
+and organizations to **sign their videos frame by frame**, so viewers can see **who a video really
+came from, while they watch it**. With the
+[Chrome extension](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg)
+on, a signed video gets a badge as it plays: **"Signed by example.com"**, or what changed since
+it was signed.
+
+Creators sign with a key tied to an identity they proved (a domain they control). The signature
+survives a re-upload to YouTube, a re-encode or a resize, and any copy can also be checked with
+the CLI, the bundled players or the SDK.
 
 > **Status: alpha.** The signing format and the public registry are live and in use. Expect
 > rough edges, and read the [Trust model](#trust-model) before relying on a result.
@@ -39,21 +44,25 @@ bundled players, or the SDK. Results say **"Signed by example.com"**, or show wh
 
 ## Why
 
-Video is easy to fake and easier to take out of context. A clip can be re-uploaded under
-someone else's name, trimmed so that a sentence ends early, spliced with footage from
-somewhere else, or attributed to a news outlet that never published it. Viewers have no
-reliable way to tell, and a "verified" tick on one platform doesn't travel with the file.
+A deepfake can put words in anyone's mouth, and it can be posted under their name. Real footage is
+misused too: re-uploaded under someone else's name, trimmed so that a sentence ends early,
+spliced with footage from somewhere else, or attributed to a news outlet that never published it.
+Viewers have no reliable way to tell, and a "verified" tick on one platform doesn't travel with
+the file.
 
 framemark ties every frame to a signature from the creator's key and keeps that link alive
-through the things platforms do to video. It answers two questions about any copy:
+through the things platforms do to video. A fake can't carry the real person's signature: that
+takes their private key. For any signed video, framemark answers two questions:
 
 1. **Who signed it?** The key is registered in a public, append-only trust registry against an
    identity its owner proved. Viewers see "Signed by example.com", not a name the uploader typed.
 2. **Is it still what they signed?** Every frame is checked against what was signed: frames
    that were changed, inserted, removed, reordered or trimmed off the end show up as failures.
 
-It does **not** prove a video is true, or that the signer filmed it. A signature says "this
-came from example.com"; whether to believe example.com is up to the viewer.
+It does **not** detect deepfakes. A fake that nobody signed simply gets no badge, so signing
+protects a creator most once viewers expect their videos to be signed. Nor does it prove a video is
+true, or that the signer filmed it. A signature says "this came from example.com"; whether to
+believe example.com is up to the viewer.
 
 ## How it works
 
