@@ -23,7 +23,7 @@ The check is meant for anywhere a video can be played. Today that's a
 for Chrome and a desktop player; phones are next.
 
 Creators sign with a key tied to an identity they proved (a domain they control). The signature
-survives a re-upload to YouTube, a re-encode or a resize, and any copy can also be checked with
+survives a re-upload to a video platform, a re-encode or a resize, and any copy can also be checked with
 the CLI, the bundled players or the SDK.
 
 > **Status: alpha.** The signing format and the public registry are live and in use. Expect
