@@ -49,7 +49,9 @@ the CLI, the bundled players or the SDK.
 Deepfakes make it easy to spread misinformation, and there's no easy way to check who a video
 really came from. Real footage is misused too: re-uploaded under someone else's name, trimmed so that a
 sentence ends early, spliced with footage from somewhere else, or attributed to a news outlet that
-never published it. A "verified" tick on one platform doesn't travel with the file.
+never published it. A "verified" tick on one platform doesn't travel with the file. And fakes often
+spread widely before anyone can debunk them, so the answer needs to be there while people are
+watching.
 
 framemark ties every frame to a signature from the creator's key and keeps that link alive
 through the things platforms do to video. A fake can't carry the real person's signature: that
@@ -59,6 +61,9 @@ takes their private key. For any signed video, framemark answers two questions:
    identity its owner proved. Viewers see "Signed by example.com", not a name the uploader typed.
 2. **Is it still what they signed?** Every frame is checked against what was signed: frames
    that were changed, inserted, removed, reordered or trimmed off the end show up as failures.
+
+It works the other way too. "That's a deepfake" has become an easy way to dismiss a real video, but
+someone who signed a video can't credibly deny it came from them.
 
 It does **not** detect deepfakes. A fake that nobody signed simply gets no badge, so signing
 protects a creator most once viewers expect their videos to be signed. Nor does it prove a video is
