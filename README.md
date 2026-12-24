@@ -46,11 +46,10 @@ the CLI, the bundled players or the SDK.
 
 ## Why
 
-A deepfake can put words in anyone's mouth, and it can be posted under their name. Real footage is
-misused too: re-uploaded under someone else's name, trimmed so that a sentence ends early,
-spliced with footage from somewhere else, or attributed to a news outlet that never published it.
-Viewers have no reliable way to tell, and a "verified" tick on one platform doesn't travel with
-the file.
+Deepfakes make it easy to spread misinformation, and there's no easy way to check that a video is
+genuine. Real footage is misused too: re-uploaded under someone else's name, trimmed so that a
+sentence ends early, spliced with footage from somewhere else, or attributed to a news outlet that
+never published it. A "verified" tick on one platform doesn't travel with the file.
 
 framemark ties every frame to a signature from the creator's key and keeps that link alive
 through the things platforms do to video. A fake can't carry the real person's signature: that
