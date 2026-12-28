@@ -25,6 +25,7 @@ in [chrome-web-store.md](chrome-web-store.md).
 | 0.2.7 | `8fca0189bfd166e57a5ba8700f0aca938d0f0690b27913d365c141dbefde1c49` | Signed videos played at 720p and below no longer read red: playback is placed by its media time and allowed one 30 fps player frame of timing (0.2.6, never in the store; 0.2.7 keeps a placement further off than that, for 25 and 30 fps copies). A swapped middle that hides the dctmark tag after the badge's scan reads red, not gray. |
 | 0.2.8 | `654b8a3b25f8c05369e5662677c318c6a2ae13dadb2e2297be6ab0221fca2ff9` | A signed video with its opening or ending cut off shows amber "Excerpt · signed by X", naming the part of the signed video it is, instead of green: the badge now sends the video's duration. A cut-off opening in a still shot no longer reads as a cut. |
 | 0.3.0 | `b84cd088f650c664af22fc1055c1a9f21a0e3ba8f2da7f98438dfcb94d71d881` | Checks the sound too, for videos signed in format 5 (framemark 0.3.0): "Picture and sound signed by X", red "Sound changed since signing" for a dubbed or replaced soundtrack, amber where it's muted; a red picture verdict adds a line when the sound fails too. Videos signed before format 5 say "Picture signed by X", with a first line that the sound isn't checked (0.2.9, never in the store). |
+| 0.4.0 | `196da1ae6eb55701c6c5ba88b03e253e234fa9b61845ec10b35516bf61bd185e` | A click on the badge opens a panel beside the picture with a row for each claim (picture, sound, identity, public record, independent witnesses) and who checked it; the popup has the same rows in more detail. Titles no longer say "domain verified" or "account verified". |
 
 ## Layout
 
@@ -485,7 +486,7 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
 
 ### Details
 
-*In versions after 0.3.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
+*From version 0.4.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
 without the rows.*
 
 A browser's padlock gives a short answer, and its certificate view says who vouches for what.
