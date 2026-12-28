@@ -42,8 +42,10 @@ async function startWatching() {
 
 function watchVideo(video, verifier) {
   if (typeof video.requestVideoFrameCallback !== "function") return;
-  const badge = new Badge(video);
   let generation = 0, handle = null, watcher;
+  let videoId = null;                   // this source's id: its session, and what a badge click names
+  const badge = new Badge(video, document, { onOpen: () => send({ type: "show-details", session: videoId }),
+    others: () => [...document.querySelectorAll("video")] });
   // Two readers: the video's own size while scanning and for the first verdict, and at most
   // FOLLOW_MAX_HEIGHT while following (design-20 D3: scaled down on the GPU, ~5x cheaper to
   // hash). Each keeps its own bar cropper and tag accumulators, which depend on the frame size.
@@ -86,14 +88,14 @@ function watchVideo(video, verifier) {
   let reported = false;                 // told the service worker something about this source
   const clear = () => {
     badge.clear();
-    if (shown || reported) chrome.runtime.sendMessage({ target: "background", type: "clear-mark" }).catch(() => {});
+    if (shown || reported) chrome.runtime.sendMessage({ target: "background", type: "clear-mark", session: videoId }).catch(() => {});
     shown = false;
     reported = false;
   };
   // What the popup shows when there's no verdict yet: kept by the service worker, local only.
   const report = (state) => {
     reported = true;
-    chrome.runtime.sendMessage({ target: "background", type: "page-state", state }).catch(() => {});
+    chrome.runtime.sendMessage({ target: "background", type: "page-state", state, session: videoId }).catch(() => {});
   };
 
   const send = (message) => chrome.runtime.sendMessage({ target: "background", ...message });
@@ -117,7 +119,7 @@ function watchVideo(video, verifier) {
     readers.full = readers.follow = null;
     // One session per source (design-20 D3): the first stretch starts it, later ones continue
     // it, one at a time; frames that arrive while a check runs wait for the next one.
-    const session = crypto.randomUUID();
+    const session = videoId = crypto.randomUUID();
     let tag = null, sessionLive = false, busy = false, waiting = [];
     const more = async (frames) => {
       waiting.push(...frames);

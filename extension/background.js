@@ -5,11 +5,13 @@
 
 import * as C from "./lib/constants.mjs";
 import { b64 } from "./lib/crypto.mjs";
-import { addSound, checkFramesSession, continueSession, mediaOf, soundPlan } from "./lib/check.mjs";
+import { badgePanel } from "./lib/details.mjs";
+import { addSound, checkFramesSession, continueSession, mediaOf, sessionDetails, soundPlan } from "./lib/check.mjs";
 import { fetchPaged, lookupChars } from "./lib/buckets.mjs";
 import { markTab } from "./lib/toolbar.mjs";
 import { loadVerifier } from "./lib/verifier.mjs";
 import { EVERY_SITE } from "./lib/sites.mjs";
+import { TabRecords } from "./lib/tabs.mjs";
 import { LogMirror, SyncError } from "./lib/sync.mjs";
 import { MAX_FRAMES } from "./lib/watch.mjs";
 import { verdict } from "./lib/verdict.mjs";
@@ -54,10 +56,11 @@ async function getJson(url) {
   }
 }
 
-const store = {
-  get: async (k) => (await chrome.storage.local.get(k))[k],
-  set: async (k, v) => chrome.storage.local.set({ [k]: v }),
-};
+const storeOn = (area) => ({
+  get: async (k) => (await area.get(k))[k],
+  set: async (k, v) => area.set({ [k]: v }),
+});
+const store = storeOn(chrome.storage.local);
 
 let mirrorPromise = null;
 function mirror() {
@@ -100,17 +103,20 @@ const core = () => (corePromise ??= loadVerifier(fetch(chrome.runtime.getURL("li
 /** userStarted: the user asked for this check (popup), so a video with no tag may be looked up
  * in the registry's frame index; frames a page sent (the badge) never are (docs §4.16). */
 async function verdictFor(result, opts = {}) {
-  return (await sessionFor(result, opts)).verdict;
+  const { verdict: v, details } = await sessionFor(result, opts);
+  return { ...v, details };
 }
 
-/** verdictFor, plus the session later frames of the same video are checked against. */
+/** The verdict, its breakdown for the popup (details.mjs), and the session later frames of the
+ * same video are checked against. */
 async function sessionFor(result, { screen = false, userStarted = false } = {}) {
-  if (result.kind !== "frames") return { verdict: verdict(result), session: null };
+  if (result.kind !== "frames") return { verdict: verdict(result), session: null, details: null };
   const { m, warning } = await freshMirror();
   const out = await checkFramesSession(result.frames, { mirror: m, fetchJson, embedded: result.embedded ?? null,
     screen, media: mediaOf(result.media), verifier: core, frameLookup: userStarted, tagReads: result.tagReads ?? [] });
   if (warning) out.verdict.lines.push(warning);
-  return out;
+  if (out.session) out.session.warning = warning;
+  return { ...out, details: out.session ? sessionDetails(out.session) : out.details ?? null };
 }
 
 /** design-20 D5: bring the log copy up to date and fetch the manifest bucket before any video
@@ -133,18 +139,21 @@ function warm() {
   return warming;
 }
 
-/** Put a tab's verdict on the toolbar icon (lib/toolbar.mjs), and pass it on. The popup reads
- * the latest one back (design-20 D7). */
-const latest = new Map();               // tabId -> the tab's latest verdict
-// What the badge script saw on a tab without a verdict yet: "checking" (a tag was read) or
-// "unsigned" (a playing video showed no tag). Shown in the popup only; never sent anywhere.
-const seen = new Map();                 // tabId -> "checking" | "unsigned"
-const PAGE_STATES = ["checking", "unsigned"];
-async function marked(tabId, v) {
-  if (v && ["green", "amber", "red"].includes(v.level)) latest.set(tabId, v);
-  else latest.delete(tabId);
+// What the popup shows for each tab (lib/tabs.mjs): every checked video's verdict and breakdown,
+// and what the badge script saw before there was one: "checking" (a tag was read) or "unsigned"
+// (a playing video showed no tag). For the popup; the page gets only its own video's verdict and
+// badgePanel.
+const tabs = new TabRecords(storeOn(chrome.storage.session));
+const tabsReady = tabs.load().catch(() => {});
+
+/** Put a video's verdict on its tab's toolbar icon (lib/toolbar.mjs), keep it for the popup with
+ * its breakdown (design-20 D7), and pass it on, with the words for the badge's own panel. */
+async function marked(tabId, id, v, details) {
+  await tabsReady;
+  if (id) tabs.put(tabId, id, { verdict: v, details });
+  else tabs.clear(tabId);
   await markTab(chrome.action, tabId, v);
-  return v;
+  return { ...v, panel: badgePanel(v, details) };
 }
 
 // A tab's mark is about what it showed: clear it when the tab navigates (including a page
@@ -152,29 +161,63 @@ async function marked(tabId, v) {
 chrome.tabs?.onUpdated?.addListener((tabId, change) => {
   if (change.url || change.status === "loading") {
     markTab(chrome.action, tabId, null);
-    latest.delete(tabId);
-    seen.delete(tabId);
+    tabsReady.then(() => tabs.drop(tabId));
     sessions.delete(tabId);
   }
 });
 chrome.tabs?.onRemoved?.addListener((tabId) => {
-  latest.delete(tabId);
-  seen.delete(tabId);
+  tabsReady.then(() => tabs.drop(tabId));
   sessions.delete(tabId);
 });
 
 /** The badge script's report for its tab. "checking" outranks "unsigned" (another video on
  * the page carries a tag); a verdict outranks both, until the page clears it. */
-function pageState(tabId, state) {
-  if (!PAGE_STATES.includes(state)) return { ok: false };
-  if (state === "unsigned" && seen.get(tabId) === "checking") return { ok: true };
-  seen.set(tabId, state);
+async function pageState(tabId, state, sessionId) {
+  await tabsReady;
+  if (state === "checking") tabs.checking(tabId, sessionIdOf(sessionId));
+  else if (state === "unsigned") tabs.unsigned(tabId);
+  else return { ok: false };
   return { ok: true };
 }
 
-/** For the popup: the tab's verdict, else what the badge script saw. */
-function tabStatus(tabId) {
-  return { verdict: latest.get(tabId) ?? null, seen: seen.get(tabId) ?? null };
+/** The page dropped a video's badge: its record goes, and the tab's mark. */
+async function clearMark(tabId, sessionId) {
+  await tabsReady;
+  tabs.clear(tabId, sessionIdOf(sessionId));
+  return markTab(chrome.action, tabId, null);
+}
+
+/** For the popup: the clicked video's verdict and breakdown, or the tab's latest, else what the
+ * badge script saw. opening: the popup just opened, so a badge click counts now. */
+async function tabStatus({ tabId, video, opening }) {
+  await tabsReady;
+  return opening === true ? tabs.open(tabId) : tabs.status(tabId, sessionIdOf(video));
+}
+
+/** The badge's panel asks for the full details (docs/extension.md "Details"): open the popup on that
+ * video. The page can't draw or change the popup, and learns only whether it opened. Only for a
+ * video this tab reported, in the tab the viewer is looking at. The badge script passes on only
+ * clicks the viewer made; a page that got round that could at most show the viewer framemark's
+ * own true verdict. */
+async function showDetails(sender, sessionId) {
+  const id = sessionIdOf(sessionId), { tab } = sender;
+  if (id === null || !tab.active || (sender.frameId ?? 0) !== 0) return { ok: false };
+  await tabsReady;
+  if (!(await tabs.pick(tab.id, id))) return { ok: false };
+  const open = () => chrome.action.openPopup({ windowId: tab.windowId });
+  try {
+    await open();
+  } catch {
+    // Chrome refuses while the window isn't active, which it may not be yet for a click that
+    // came from another window or an open popup. The click was in this window: focus it, once.
+    try {
+      await chrome.windows.update(tab.windowId, { focused: true });
+      await open();
+    } catch {
+      return { ok: false };             // the badge points to the toolbar button; the pick waits for it
+    }
+  }
+  return { ok: true };
 }
 
 async function ensureOffscreen() {
@@ -337,6 +380,7 @@ chrome.permissions.onAdded.addListener((p) => { reconciled.then(() => serial(() 
 const sessions = new Map();             // tabId -> Map(sessionId -> session)
 const MAX_SESSIONS_PER_TAB = 8;
 const SESSION_ID = /^[0-9a-f-]{8,64}$/;
+const sessionIdOf = (id) => (typeof id === "string" && SESSION_ID.test(id) ? id : null);
 
 function tabSessions(tabId) {
   let s = sessions.get(tabId);
@@ -353,18 +397,18 @@ async function checkPageFrames(tabId, frames, sessionId = null, tagReads = [], m
   if (!Array.isArray(frames) || frames.length > MAX_FRAMES) {
     return verdict({ kind: "error", message: "The page sent frames the checker won't take." });
   }
-  const id = typeof sessionId === "string" && SESSION_ID.test(sessionId) ? sessionId : null;
+  const id = sessionIdOf(sessionId);
   const key = `${tabId}:${id}`;
   if (inFlight.has(key)) return verdict({ kind: "error", message: "A check is already running for this video." });
   inFlight.add(key);
   try {
-    const { verdict: v, session } = await sessionFor({ kind: "frames", frames, tagReads, media });
+    const { verdict: v, session, details } = await sessionFor({ kind: "frames", frames, tagReads, media });
     if (id && session) {
       const own = tabSessions(tabId);
       own.set(id, session);
       while (own.size > MAX_SESSIONS_PER_TAB) own.delete(own.keys().next().value);
     }
-    return await marked(tabId, v);
+    return await marked(tabId, id, v, details);
   } finally {
     inFlight.delete(key);
   }
@@ -384,7 +428,7 @@ async function checkPageMore(tabId, frames, sessionId, tag, media = null) {
   inFlight.add(key);
   try {
     const v = await continueSession(session, frames, { verifier: core, media: mediaOf(media) });
-    return v ? await marked(tabId, v) : { busy: true };
+    return v ? await marked(tabId, sessionId, v, sessionDetails(session)) : { busy: true };
   } finally {
     inFlight.delete(key);
   }
@@ -404,7 +448,7 @@ async function checkPageSound(tabId, sessionId, tag, block) {
   if (!session) return { restart: true };
   if (tag !== session.tag) return verdict({ kind: "error", message: "This sound belongs to another video." });
   const v = addSound(session, block);
-  return v ? await marked(tabId, v) : { busy: true };
+  return v ? await marked(tabId, sessionId, v, sessionDetails(session)) : { busy: true };
 }
 
 // -- messages ---------------------------------------------------------------------------------
@@ -430,17 +474,18 @@ function handler(msg, sender) {
     // The badge script saw a new source or lost its video: the old mark no longer applies.
     // A page can only clear its own tab's mark, which hides a verdict but can't fake one.
     if (msg.type === "clear-mark") {
-      return () => { latest.delete(sender.tab.id); seen.delete(sender.tab.id); return markTab(chrome.action, sender.tab.id, null); };
+      return () => clearMark(sender.tab.id, msg.session);
     }
-    if (msg.type === "page-state") return async () => pageState(sender.tab.id, msg.state);
+    if (msg.type === "page-state") return () => pageState(sender.tab.id, msg.state, msg.session);
+    if (msg.type === "show-details") return () => showDetails(sender, msg.session);
     return null;
   }
   if (!fromExtension) return null;
   switch (msg.type) {
     case "check-url": return () => checkUrl(msg.url);
     case "status": return () => mirror().then((m) => ({ size: m.size, age: m.logAge() }));
-    case "tab-verdict": return async () => latest.get(msg.tabId) ?? null;
-    case "tab-status": return async () => tabStatus(msg.tabId);
+    case "tab-verdict": return async () => (await tabStatus({ tabId: msg.tabId })).verdict;
+    case "tab-status": return () => tabStatus(msg);
     case "every-on": return () => reconciled.then(() => serial(everyOn));
     case "want-on": return () => wantOn(msg);
     case "start-tab": return () => startTab(msg.tabId);

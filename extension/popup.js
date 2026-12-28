@@ -1,8 +1,11 @@
-// The toolbar popup (docs/extension.md "The popup"): what the badge found on this page, where it
+// The toolbar popup (docs/extension.md "The popup"): what the badge found on this page and what
+// each part of it rests on ("Details"; the badge's panel opens this popup on its video), where it
 // runs (every website, or this site), and a check of a video file link. Every string from a
 // check is set with textContent: verdicts include creator names and manifest fields chosen by
 // whoever signed the video.
 
+import { MARKS } from "./lib/badge.mjs";
+import { summaryLines } from "./lib/details.mjs";
 import { EVERY_SITE, pageHost } from "./lib/sites.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -11,16 +14,39 @@ const VERDICT = ["green", "amber", "red"];
 
 let tab = null, host = null, state = { every: false, enabled: false };
 let pinned = false;                     // a link check's result stays until the popup closes
+let clicked = null;                     // the video whose badge opened this popup
+let shown = null;                       // what's on screen: the poll redraws only what changed
 
-function showStatus(level, title, lines = []) {
-  const box = $("status");
-  box.className = `card status ${VERDICT.includes(level) || level === "unsigned" ? level : "idle"}`;
-  $("status-title").textContent = title;
-  $("status-lines").replaceChildren(...lines.map((line) => {
-    const li = document.createElement("li");
-    li.textContent = line;
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function showStatus(level, title, lines = [], { details = null, which = null } = {}) {
+  const now = JSON.stringify([level, title, lines, details, which]);
+  if (now === shown) return;
+  shown = now;
+  $("status").className = `card status ${VERDICT.includes(level) || level === "unsigned" ? level : "idle"}`;
+  if ($("status-title").textContent !== title) $("status-title").textContent = title;
+  $("status-lines").replaceChildren(...lines.map((line) => el("li", "", line)));
+  $("which").hidden = !which;
+  $("which").textContent = which ?? "";
+  showDetails(details);
+}
+
+/** The breakdown (lib/details.mjs). The technical level is filled in place, so it stays open. */
+function showDetails(d) {
+  $("details").hidden = !d;
+  $("rows").replaceChildren(...(d?.rows ?? []).map((r) => {
+    const mark = el("span", "claim-mark", MARKS[r.mark] ?? MARKS.none);
+    mark.setAttribute("aria-hidden", "true");     // the state says it in words
+    const li = el("li", `claim is-${r.mark in MARKS ? r.mark : "none"}`);
+    li.append(mark, el("span", "claim-name", r.label), el("span", "claim-state", r.state), el("p", "", r.lines.join(" ")));
     return li;
   }));
+  $("technical-list").replaceChildren(...(d?.technical ?? []).flatMap(([name, value]) => [el("dt", "", name), el("dd", "", value)]));
 }
 
 /** The status card when there's no verdict to show: why, and what to do. `seen` is what the
@@ -29,7 +55,7 @@ function idleStatus(seen = null) {
   if (!host) {
     showStatus("idle", "Nothing to check on this page", ["framemark checks videos on https websites."]);
   } else if (state.enabled && seen === "checking") {
-    showStatus("idle", "Checking this video…", ["It carries a framemark signature. A verdict follows in a moment."]);
+    showStatus("idle", "Checking this video…", ["It carries a framemark signature. Nothing has been checked yet: a verdict follows in a moment."]);
   } else if (state.enabled && seen === "unsigned") {
     showStatus("unsigned", "This video isn't signed",
       ["framemark found no signature in the picture.", "Most videos aren't signed. That alone doesn't mean it's fake."]);
@@ -40,9 +66,11 @@ function idleStatus(seen = null) {
   }
 }
 
-function showVerdict(v) {
-  if (v && VERDICT.includes(v.level)) showStatus(v.level, v.title, Array.isArray(v.lines) ? v.lines : []);
-  else if (v) showStatus("idle", v.title ?? "Couldn't check this video", Array.isArray(v.lines) ? v.lines : []);
+/** A verdict and its breakdown. The summary keeps only the lines no row below repeats. */
+function showVerdict(v, details = v?.details ?? null, which = null) {
+  if (!v) return;
+  const lines = summaryLines(v, details);
+  showStatus(VERDICT.includes(v.level) ? v.level : "idle", v.title ?? "Couldn't check this video", lines, { details, which });
 }
 
 function note(text, { reload = false } = {}) {
@@ -80,11 +108,17 @@ async function refresh() {
 
 // The badge's live verdict for this tab (design-20 D7), or what it saw, polled while the popup
 // is open.
+let opening = true;                     // the first poll: a badge click is waiting to be shown
 async function tick() {
   if (pinned || !tab) return;
-  const s = await send({ type: "tab-status", tabId: tab.id }).catch(() => null);
-  if (s?.verdict && VERDICT.includes(s.verdict.level)) showVerdict(s.verdict);
-  else idleStatus(s?.seen ?? null);
+  const s = await send({ type: "tab-status", tabId: tab.id, video: clicked, opening }).catch(() => null);
+  if (s) opening = false;
+  if (pinned) return;
+  clicked = s?.clicked ? s.video : null;
+  if (!s?.verdict) { idleStatus(s?.seen ?? null); return; }
+  showVerdict(s.verdict, s.details, !s.several ? null : s.clicked
+    ? "More than one video was checked on this page. This is the one you clicked."
+    : "More than one video was checked on this page. This is the latest: open the details from a video's badge to see that one.");
 }
 
 // "Check videos on all websites": Chrome's prompt for the optional https://*/* permission, then

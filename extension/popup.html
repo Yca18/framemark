@@ -13,9 +13,19 @@
   </header>
 
   <!-- What the badge found on this page, or why it isn't looking (popup.js fills it in). -->
-  <section id="status" class="card status idle" aria-live="polite">
-    <p id="status-title" class="status-title">…</p>
+  <section id="status" class="card status idle">
+    <p id="status-title" class="status-title" aria-live="polite">…</p>
     <ul id="status-lines" class="status-lines"></ul>
+    <p id="which" class="which" hidden></p>
+  </section>
+
+  <!-- One row per claim behind the verdict, each saying who checked it (lib/details.mjs). -->
+  <section id="details" class="card details" aria-label="What was checked" hidden>
+    <ul id="rows" class="claims"></ul>
+    <details id="technical">
+      <summary>Technical details</summary>
+      <dl id="technical-list"></dl>
+    </details>
   </section>
 
   <section class="card settings">

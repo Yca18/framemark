@@ -53,6 +53,8 @@ in [chrome-web-store.md](chrome-web-store.md).
 | `extension/lib/mp4.mjs` | Reads the manifest `segments.embed_in_mp4` puts in an MP4, by ranged reads |
 | `extension/lib/capture.mjs` | Frames from a `<video>` (`requestVideoFrameCallback`) to features: crop, tag, pHash, tiles, and for frames narrower than 16:9 the crop strip |
 | `extension/lib/check.mjs`, `verdict.mjs` | Features to manifest to verdict, through the trust table |
+| `extension/lib/details.mjs` | The popup's breakdown of a verdict: one row per claim, saying who checked it ("Details" below) |
+| `extension/lib/tabs.mjs` | `TabRecords`: what was found for each video on a tab, so a click on a badge opens that video |
 | `extension/lib/watch.mjs` | `VideoWatcher`: which frames the badge script reads, and when it may ask for a check (the privacy gate and the CPU budget) |
 | `extension/lib/badge.mjs`, `sites.mjs` | The badge (text, element and its place outside the picture), and the sites it can be switched on for |
 | `extension/lib/toolbar.mjs` | The verdict on the toolbar icon for a tab (✓, ! or ✗), which neither the page nor the video can draw |
@@ -214,12 +216,18 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 
 | Color | When | Title |
 |---|---|---|
-| green | trusted key, every checked frame matches (and, format 5, the sound matches or the copy has none) | "Picture and sound signed by *X* · *assurance level*" (format 5); "Picture signed by *X* · …" before format 5, while the sound is still being checked, and for a copy with no sound |
+| green | trusted key, every checked frame matches (and, format 5, the sound matches or the copy has none) | "Picture and sound signed by *X*" (format 5); "Picture signed by *X*" before format 5, while the sound is still being checked, and for a copy with no sound |
 | amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames, the sound muted in places (format 5) | as green, with the reason; "Sound muted in places · picture signed by *X*" for a mute; "Cropped · picture signed by *X*" for a crop, "Excerpt · picture signed by *X*" for an excerpt, "Partly signed · picture signed by *X*" for a longer copy |
 | gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
 | red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), a key that isn't trusted, or (format 5) a sound that was changed, is out of sync, or was added to a video signed silent | "Changed since signing", "Signature not trusted", "Sound changed since signing", "Sound added since signing" |
 
-Never "authentic" or "verified": a signature says who signed the frames and that they still
+*X* is the domain ("example.org") or the account and its platform ("@maker on YouTube"). Up to
+0.3.0 it was followed by "domain verified" or "account verified". That didn't say who verified
+it, and it was cut off on narrow badges; the Identity row now says it ("Details" below). A name
+that a reviewer checked keeps its label ("Example News Ltd · verified organization"), because
+that is a separate check, by a person. The CLI still prints all four (`identity.ASSURANCE_LABELS`).
+
+Never "authentic" or, for the video, "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
 
 ### The sound
@@ -420,7 +428,8 @@ one click, or YouTube, TikTok and Instagram one at a time.
   green, amber or red verdicts; its tooltip says how much of the video has been checked. Gray
   (no signature, can't read) draws nothing, so unsigned videos look as they always did. Text only
   (`textContent`), in a closed shadow root on its own element, styled through CSSOM so a page
-  CSP can't block it. Its tooltip gives the verdict lines and points to the toolbar button.
+  CSP can't block it. Its tooltip gives the verdict lines. It is a button: a click, or Enter or
+  Space when it has the focus, expands it into a panel ("Details" below).
 - **Never on the picture** (`badgePosition`). The badge is a tab above the picture's top-left
   corner, or below its bottom edge when there's no room above. The picture is found inside the
   `<video>` box (`pictureRect`: sites letterbox 4:3 and vertical video inside a 16:9 box, per
@@ -435,16 +444,18 @@ one click, or YouTube, TikTok and Instagram one at a time.
   its video, and by any check that ends gray. It's browser chrome: neither the page nor the
   video can draw it. A page can ask only to clear its own tab's mark, which can hide a verdict
   but never fake one.
-- **What a page can send.** Messages from a tab may ask for the WASM and for a check of up to
-  600 frames, one at a time per tab, and nothing else (not a check of another tab, not the site
-  settings). Extension pages (popup, offscreen) are told apart by URL.
+- **What a page can send.** Messages from a tab may ask for the WASM, for a check of up to
+  600 frames, one at a time per tab, and for the popup to open on a video that same tab reported,
+  and nothing else (not a check of another tab, not the site settings). Each verdict comes back
+  with the words for the badge's panel, about that page's own video, without the technical level.
+  Extension pages (popup, offscreen) are told apart by URL.
 - **CPU:** docs/bench/extension-cpu.md. On an M3 Max, scanning 1080p costs about 14 ms per read
   in the WASM core, so about 5.5% of a core for the first 20 s of a video, plus the browser's
   readback.
 - **Trust the popup and the toolbar icon, not the badge.** The page draws everything around the
   badge and can draw a fake one, or hide a real one. The badge is a hint; the icon's mark and the
   popup's verdict are the ones that count. With several videos on a page, the icon shows the
-  latest check.
+  latest check, and the popup shows the video whose panel opened it.
 
 Known gaps in phase 2: the badge is drawn in the page's top document, so it doesn't show in a
 player's own fullscreen mode; players in cross-origin iframes (embeds) aren't watched
@@ -458,6 +469,7 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
   script to the service worker only, never drawn on the page, since most video is unsigned and
   that alone isn't a warning), "Watching for signed videos", "Off on <site>", or "Nothing to
   check on this page" for non-https pages.
+- **Details:** under the status, one row per claim, for a video with a signature (next section).
 - **Check videos on all websites:** a switch. On asks Chrome for the optional `https://*/*`
   permission and registers `watch.js` for every https site; off removes both.
 - **Enabled on <site>:** a checkbox for this tab's host. With all websites on, unticking adds the
@@ -470,6 +482,66 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
   that tab (`start-tab`), so the open page is checked without a reload. If Chrome won't script
   the page, or after turning framemark off (a badge already drawn stays until the page
   reloads), the popup shows a **Reload page** button.
+
+### Details
+
+*In versions after 0.3.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
+without the rows.*
+
+A browser's padlock gives a short answer, and its certificate view says who vouches for what.
+framemark does the same in three steps, each with more in it:
+
+1. **The badge** stays one line: who signed, and whether the video matches.
+2. **A click expands it** into a panel next to the picture (`lib/badge.mjs`), with a row for each
+   claim behind that line. The badge again, Escape or a click elsewhere collapses it.
+3. **The popup** has the same rows with more words, plus the folded technical details. The
+   panel's "Open the full details" button opens it on that video, and so does the toolbar icon.
+
+The rows come from one place, `lib/details.mjs`. The panel shows some of each popup row's own
+lines and never words of its own, so the two can't disagree (`badgePanel`).
+
+| Row | What it rests on | Who checked |
+|---|---|---|
+| Picture | The manifest's signature and the frames compared so far | This computer |
+| Sound | The sound compared so far, for videos signed with sound | This computer |
+| Identity | The proof in the log entry behind the creator's standing: its method (DNS record, file on the website, platform sign-in) and date | framemark. The extension doesn't repeat the check, and the row says so |
+| Public record | The log copy, whose root must equal the signed head and which refuses a rollback or a fork (`LogMirror`); the entry that anchors this video, if there is one | This computer, against framemark's log |
+| Independent witnesses | Nothing yet: no outside party signs the log (roadmap #14) | "Not available yet", neutral, never a warning |
+
+- **A check that didn't happen says so:** "Not checked", "Not checked yet" or "Couldn't check",
+  with the reason. A row is never left out.
+- **Rows explain a verdict and never change it.** The color and title still come from
+  `verdict.mjs`. If the log entries can't be read for the breakdown, the verdict stands and the
+  row says "Couldn't check".
+- **A changed copy** keeps the identity and record rows without a check mark, and they say they
+  are about the original, not about whoever changed the copy.
+- **Witnesses show only that the log wasn't rewritten**, not that the identity check was right
+  (roadmap #29), and the row says that too. The extension pins no witness keys. If the log's head
+  carries a signature other than the log's own, the row reads "Not checked".
+- **Technical details,** folded: signer, key ID, log entry numbers and times, the DNS name or file
+  checked, video tag, format, and the size and date of the log copy.
+- Names come from signers, so all of it is drawn with `textContent`.
+
+**The popup is the one to trust.** A page can draw a fake badge, and a fake panel just as well. It
+can't draw the popup. So the panel ends with "A web page could fake this panel, but not
+framemark's own popup." and the button. The button asks the service worker to open it
+(`chrome.action.openPopup`, no permission needed). Only the viewer's own clicks count
+(`event.isTrusted`), and the worker opens it only for the tab in view, and only for a video that
+tab reported. The results are kept in `chrome.storage.session` (`lib/tabs.mjs`), so the button
+still works after Chrome has stopped the service worker, as it does while a video is paused.
+
+**The panel is never on the picture** (`panelPosition`), nor on another video in the page: it goes
+next to the badge if there's room there. If not, it goes across the picture, as on YouTube, where
+the only free space is to the right: a line in the verdict's color then runs from the badge along
+the picture's top edge, outside it, to the panel (`panelLink`). Under the picture comes last.
+When no side has room for all of it, it takes the one that shows most, and scrolls. It covers
+other parts of the page while it's open. When no side has room (YouTube's theater view in a small window), a click on the badge
+opens the popup instead, and an open panel closes if a scroll or a resize takes its room.
+
+**When the popup can't open.** Chrome refuses while the window isn't active. The worker then
+focuses the window and tries once more. If that fails too, the badge reads "Click the framemark
+button in Chrome's toolbar" for 5 seconds, and that button opens the popup on the same video
+for the next minute.
 
 "Check what's on screen" (tab capture, phase 3) was removed in 0.2.0 with the `tabCapture`
 permission, so players in cross-origin iframes (embeds) aren't checked.
@@ -489,7 +561,10 @@ Chrome's sharing indicator appears and goes away), with the video half scrolled 
 scroll), and on a DRM page (no signature); badges: tick the
 box on YouTube, accept the prompt, reload, play a signed video (badge within about 15 s) and an
 unsigned one (no badge, and no request to the registry in the service worker's network log);
-untick it and check `chrome://extensions` no longer lists the site. Frames read on
+untick it and check `chrome://extensions` no longer lists the site; click a badge, and press Enter
+on a focused one (the panel opens beside the picture; Escape closes it), then its button (the
+popup opens on that video); on a page with two signed videos, do so for each; pause a video for
+a minute, then use the button; in YouTube's theater view, click the badge (the popup opens). Frames read on
 YouTube, TikTok and Instagram; a DRM page gives "Can't check this video"; a paused video asks
 to press play; WebAssembly starts in the content script on pages with a strict CSP (if a page
 blocks it, the popup says to paste the file URL instead); the URL path's site-permission
@@ -546,19 +621,23 @@ code lives, against a pinned copy of this directory.
   capture; a shuffled video picks its manifest as the CLI does; a corner logo is amber "Partly
   matches" when the capture joins after frame 0, and a shuffle with a logo stays red; tags read
   only while scanning count toward the 3-read gate (red for a swapped middle, green for an
-  honest copy), and malformed or too many reads don't; honest copies, an empty or
+  honest copy), and malformed or too many reads don't; a breakdown that can't be read changes no
+  verdict; honest copies, an empty or
   unreachable registry and an invalid manifest keep their verdicts; crops and zooms lose the tag.
 - `test_extension_frameindex.py`: the frame index client's query, row parsing and ranking
   against `framemark.frame_index`.
 - `test_extension_ui.py`: permissions, CSP, the generated `watch.js`, the
   service worker's wiring (which senders may ask for what, per-site registration, tab capture
   only from the popup and only with a video to crop to), no other hosts.
+- `test_extension_details.py`: the popup's rows over a real signed log (each verdict, identity
+  method, re-check, revoked key, old or missing log copy, witness signatures), their wording, that
+  the badge's panel says only what the popup says, and which video a click or the toolbar button opens.
 - `test_extension_package.py`: the store zip holds what runs and nothing else, and is
   reproducible.
 - `test_extension_derived.py`: derived-work notices against `framemark.derived`.
 - `test_extension_watch.py`: the badge watcher's privacy gate (and the reads it hands on with
-  the first frames) and CPU budget, the badge text and
-  element, site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
+  the first frames) and CPU budget, the badge text,
+  element and clicks, its panel and the line to it (never on a picture, in 4,000 random layouts), site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
 
 After editing the modules `watch.js` is built from, run `python extension/tools/bundle.py`;
 after changing `registry.py`, `segments.py` or `defaults.py` constants, run

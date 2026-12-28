@@ -40,6 +40,23 @@ tampered, shuffled and trimmed copies of the same public-domain launch footage.
 - **Gray, "No framemark signature found":** nothing to check. The video was never signed, or
   its signature didn't survive. Most videos online aren't signed yet.
 
+**Click the badge for the details** (extension versions after 0.3.0). It opens next to the video
+and says what was checked, and by whom:
+
+- **Picture and Sound:** whether they match what was signed. Your own computer checks this.
+- **Identity:** framemark checked that the signer controls example.org, how, and when. You rely on
+  framemark for this part.
+- **Public record:** the signer's key is in framemark's public list. Your computer keeps its own
+  copy, so entries can't be quietly changed later.
+- **Independent witnesses:** "Not available yet". Nobody outside framemark confirms the public
+  record so far.
+
+A web page could draw a fake badge or a fake panel. It can't fake framemark's own popup, so if it
+matters, press **Open the full details**, or click the framemark icon in Chrome's toolbar.
+
+Version 0.3.0 has only the badge and the popup. It adds "domain verified" after the name, which
+means the same check by framemark.
+
 "Picture and sound signed by example.org" means the owner of example.org signed them. It doesn't mean the video is
 true: whether to believe example.org is up to you. That's why the badge never says "verified"
 or "authentic".

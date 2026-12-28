@@ -11,6 +11,7 @@ import { checkFramesSession, continueSession, LIST_FORMAT, mediaOf } from "../li
 const cases = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const mirror = {
   keyStatus: async () => ["active", null], state: () => null, identity: () => ({}), states: new Map(), size: 0,
+  evidence: () => null,
 };
 const out = [];
 for (const c of cases) {
