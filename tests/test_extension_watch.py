@@ -182,14 +182,14 @@ def test_badge_shows_only_checked_verdicts_and_keeps_text_short():
     long_title = "Partly matches · signed by " + "a" * 80
     got = _run({}, badges=[
         {"level": "grey", "title": "No framemark signature found", "lines": []},
-        {"level": "green", "title": "Signed by alice.example · domain verified", "lines": ["Checked 80 frames."]},
+        {"level": "green", "title": "Signed by alice.example", "lines": ["Checked 80 frames."]},
         {"level": "red", "title": "Changed since signing", "lines": ["3 frames of 80 checked don't match."]},
         {"level": "amber", "title": long_title, "lines": ["x"]},
         {"level": "purple", "title": "Signed by mallory", "lines": []},
         None,
     ])["badges"]
     assert got[0] is None and got[4] is None and got[5] is None   # grey and unknown: nothing drawn
-    assert got[1] == {"level": "green", "text": "Signed by alice.example · domain verified",
+    assert got[1] == {"level": "green", "text": "Signed by alice.example",
                       "detail": "Checked 80 frames.\nClick for the details. framemark never draws inside the video.", "panel": None}
     assert got[2]["level"] == "red" and got[2]["text"] == "Changed since signing"
     assert len(got[3]["text"]) <= 60 and got[3]["text"].endswith("…")
@@ -227,7 +227,7 @@ def test_the_badge_anchors_to_the_picture_not_the_letterboxed_box():
 def test_toolbar_mark_follows_the_verdict():
     got = _run({}, badges=[
         {"level": "grey", "title": "No framemark signature found", "lines": []},
-        {"level": "green", "title": "Signed by alice.example · domain verified", "lines": []},
+        {"level": "green", "title": "Signed by alice.example", "lines": []},
         {"level": "amber", "title": "Partly matches", "lines": []},
         {"level": "red", "title": "Changed since signing", "lines": []},
         {"level": "purple", "title": "x", "lines": []},
@@ -235,7 +235,7 @@ def test_toolbar_mark_follows_the_verdict():
     ])["toolbar"]
     assert got[0] is None and got[4] is None and got[5] is None
     assert got[1] == {"text": "✓", "color": "#1a7f37",
-                      "title": "framemark: Signed by alice.example · domain verified. Click for the full check."}
+                      "title": "framemark: Signed by alice.example. Click for the full check."}
     assert (got[2]["text"], got[3]["text"]) == ("!", "✗")
 
 
@@ -261,7 +261,7 @@ def test_the_panel_goes_beside_the_picture_and_never_on_it():
     another video. Where there's no room there is no panel (the click opens the popup)."""
     out = _run({})
     got = out["panels"]
-    assert got["beside"] == {"top": 76, "left": 692, "maxHeight": 716, "side": "right"}
+    assert got["beside"] == {"top": 94, "left": 692, "maxHeight": 698, "side": "right"}   # level with the picture's top edge
     assert got["left_of_it"]["side"] == "left" and got["left_of_it"]["left"] == 308
     assert got["under_it"]["side"] == "below" and got["under_it"]["top"] == 282      # a phone held upright
     assert got["above_it"]["side"] == "above"
@@ -270,6 +270,22 @@ def test_the_panel_goes_beside_the_picture_and_never_on_it():
     assert got["next_video"]["side"] not in ("right", None)                  # another video is there
     assert got["stays"]["side"] == "below"                    # it doesn't jump sides while it still fits
     assert out["sweep"]["bad"] == [] and out["sweep"]["placed"] > 500
+
+
+def test_the_panel_opens_as_near_the_badge_as_it_can():
+    """The badge sits at the picture's left end, so the free side nearest to it wins. Across a wide
+    picture (YouTube), a line in the verdict's color runs from the badge along the picture's top
+    edge, outside it, to the panel."""
+    out = _run({})
+    got = out["panels"]
+    assert got["both_sides"]["side"] == "left"                             # next to the badge, not across the picture
+    assert got["badge_under"]["side"] == "below"
+    assert out["links"]["beside"] == {"left": 250, "top": 94, "width": 442, "height": 4}   # the picture starts at 100
+    assert out["links"]["left_of_it"] is None and out["links"]["under_it"] is None    # already side by side
+    assert out["sweep"]["badLinks"] == []
+    link = _run({})["badgeElement"]["link"]
+    assert link == {"left": "250px", "top": "94px", "width": "442px", "background": "#1a7f37",
+                    "after": "#c62828", "closed": True}
 
 
 def test_a_click_expands_the_badge_and_collapses_it():
@@ -282,9 +298,9 @@ def test_a_click_expands_the_badge_and_collapses_it():
     assert got["panelKeyStopped"] is True
     opened = got["open"]
     assert opened["visible"] is True and opened["expanded"] == "true" and opened["opened"] == 0
-    assert (opened["left"], opened["top"]) == ("692px", "76px")           # beside the picture
+    assert (opened["left"], opened["top"]) == ("692px", "94px")           # beside the picture
     assert opened["text"] == "framemark · Signed by <b>x</b>"                # the badge itself stays short
-    for words in ("Signed by <b>x</b> · domain verified", "one", "Picture Matches",
+    for words in ("Signed by <b>x</b>", "one", "Picture Matches",
                   "Identity Checked by framemark framemark checked <i>x</i>."):       # text, never markup
         assert words in opened["panel"]
     assert got["closedByClick"] == {"visible": False, "expanded": "false"} and got["reopened"] is True

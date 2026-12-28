@@ -216,12 +216,18 @@ genuine frame (docs/verification-markers.md, "Re-sync in still shots").
 
 | Color | When | Title |
 |---|---|---|
-| green | trusted key, every checked frame matches (and, format 5, the sound matches or the copy has none) | "Picture and sound signed by *X* · *assurance level*" (format 5); "Picture signed by *X* · …" before format 5, while the sound is still being checked, and for a copy with no sound |
+| green | trusted key, every checked frame matches (and, format 5, the sound matches or the copy has none) | "Picture and sound signed by *X*" (format 5); "Picture signed by *X*" before format 5, while the sound is still being checked, and for a copy with no sound |
 | amber | noted statuses (identity verified at signing), `retired_unanchored`, partial frames (something drawn over the edges), cropped frames (a vertical or square cut of a format-4 video), an excerpt (part of the signed video, its opening or ending cut off) or a copy longer than what was signed, a lookalike creator name, another framemark tag in the frames, the sound muted in places (format 5) | as green, with the reason; "Sound muted in places · picture signed by *X*" for a mute; "Cropped · picture signed by *X*" for a crop, "Excerpt · picture signed by *X*" for an excerpt, "Partly signed · picture signed by *X*" for a longer copy |
 | gray | no tag on 3+ frames, no manifest (that verifies) for the tag, the registry unreachable, a protected (DRM or cross-origin) video, nothing playing | "No framemark signature found", "Can't check this video" |
 | red | frames that don't match or are out of order ("Changed since signing"), a tag on 3+ frames whose signed videos none match (amber in tab capture, no creator named), a key that isn't trusted, or (format 5) a sound that was changed, is out of sync, or was added to a video signed silent | "Changed since signing", "Signature not trusted", "Sound changed since signing", "Sound added since signing" |
 
-Never "authentic" or "verified": a signature says who signed the frames and that they still
+*X* is the domain ("example.org") or the account and its platform ("@maker on YouTube"). Up to
+0.3.0 it was followed by "domain verified" or "account verified". That didn't say who verified
+it, and it was cut off on narrow badges; the Identity row now says it ("Details" below). A name
+that a reviewer checked keeps its label ("Example News Ltd · verified organization"), because
+that is a separate check, by a person. The CLI still prints all four (`identity.ASSURANCE_LABELS`).
+
+Never "authentic" or, for the video, "verified": a signature says who signed the frames and that they still
 match, not that what they show is true (`test_no_verdict_says_authentic_or_verified`).
 
 ### The sound
@@ -441,7 +447,8 @@ one click, or YouTube, TikTok and Instagram one at a time.
 - **What a page can send.** Messages from a tab may ask for the WASM, for a check of up to
   600 frames, one at a time per tab, and for the popup to open on a video that same tab reported,
   and nothing else (not a check of another tab, not the site settings). Each verdict comes back
-  with the words for the badge's panel, about that page's own video, without the technical level. Extension pages (popup, offscreen) are told apart by URL.
+  with the words for the badge's panel, about that page's own video, without the technical level.
+  Extension pages (popup, offscreen) are told apart by URL.
 - **CPU:** docs/bench/extension-cpu.md. On an M3 Max, scanning 1080p costs about 14 ms per read
   in the WASM core, so about 5.5% of a core for the first 20 s of a video, plus the browser's
   readback.
@@ -477,6 +484,9 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
   reloads), the popup shows a **Reload page** button.
 
 ### Details
+
+*In versions after 0.3.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
+without the rows.*
 
 A browser's padlock gives a short answer, and its certificate view says who vouches for what.
 framemark does the same in three steps, each with more in it:
@@ -521,9 +531,11 @@ tab reported. The results are kept in `chrome.storage.session` (`lib/tabs.mjs`),
 still works after Chrome has stopped the service worker, as it does while a video is paused.
 
 **The panel is never on the picture** (`panelPosition`), nor on another video in the page: it goes
-above the badge, to the right or left of the picture, or below it, the first with room for all
-of it, else the one that shows most (it scrolls). It covers other parts of the page while it's
-open. When no side has room (YouTube's theater view in a small window), a click on the badge
+next to the badge if there's room there. If not, it goes across the picture, as on YouTube, where
+the only free space is to the right: a line in the verdict's color then runs from the badge along
+the picture's top edge, outside it, to the panel (`panelLink`). Under the picture comes last.
+When no side has room for all of it, it takes the one that shows most, and scrolls. It covers
+other parts of the page while it's open. When no side has room (YouTube's theater view in a small window), a click on the badge
 opens the popup instead, and an open panel closes if a scroll or a resize takes its room.
 
 **When the popup can't open.** Chrome refuses while the window isn't active. The worker then
@@ -625,7 +637,7 @@ code lives, against a pinned copy of this directory.
 - `test_extension_derived.py`: derived-work notices against `framemark.derived`.
 - `test_extension_watch.py`: the badge watcher's privacy gate (and the reads it hands on with
   the first frames) and CPU budget, the badge text,
-  element and clicks, its panel (never on a picture, in 4,000 random layouts), site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
+  element and clicks, its panel and the line to it (never on a picture, in 4,000 random layouts), site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
 
 After editing the modules `watch.js` is built from, run `python extension/tools/bundle.py`;
 after changing `registry.py`, `segments.py` or `defaults.py` constants, run

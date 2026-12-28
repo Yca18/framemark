@@ -123,6 +123,7 @@ def got(tmp_path_factory) -> dict:
             "second_key": {**own, "key": _b64(SECOND)},
             "well_known": {"creator": "site.example", "key": _b64(WEB)},
             "platform": {"creator": "youtube:UC123", "key": _b64(TUBE)},
+            "reviewed": {**own, "identity": {"level": "organization", "verified_name": "Example News Ltd", "verified_by": "ab" * 32}},
             "wrong_key": {**own, "key": _b64(STRANGER), "audio": {"status": None, "present": True}, "sound_wanted": False},
             "unregistered": {"creator": "nobody.example", "key": _b64(STRANGER)},
             "recheck_failed": {**own, "log": "failed", "seal": "11" * 32},
@@ -274,6 +275,23 @@ def test_the_breakdown_does_not_change_the_verdict(got):
     for name, level in {"full": "green", "picture_only": "green", "changed": "red", "excerpt": "amber", "cosigned": "green",
                         "log_stale": "red", "revoked": "red", "no_match": "red"}.items():
         assert got["cases"][name]["verdict"]["level"] == level, name
+
+
+def test_the_title_leaves_who_checked_to_the_identity_row(got):
+    """"domain verified" and "account verified" never said by whom, and were cut off on a badge: the
+    Identity row says it properly. An account's title names its platform instead."""
+    title = lambda name: got["cases"][name]["verdict"]["title"]                    # noqa: E731
+    assert title("full") == "Picture and sound signed by example.org"
+    assert title("excerpt") == "Excerpt · picture signed by example.org"
+    assert title("platform") == "Picture signed by @maker on YouTube"
+    for name, c in got["cases"].items():
+        assert "domain verified" not in str(c) and "account verified" not in str(c), name
+    # A reviewed name is a separate check, by a person: it stays in the title, and has its own line.
+    assert title("reviewed") == "Picture signed by Example News Ltd · verified organization"
+    line = "A reviewer framemark trusts also checked that this is the organization Example News Ltd."
+    assert line in _rows(got, "reviewed")["identity"]["lines"]
+    assert line in {r["label"]: r for r in got["cases"]["reviewed"]["panel"]["rows"]}["Identity"]["text"]
+    assert "A reviewer" not in _text(_rows(got, "full")["identity"])
 
 
 def test_the_expanded_badge_says_the_same_as_the_popup(got):

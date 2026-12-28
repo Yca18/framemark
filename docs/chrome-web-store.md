@@ -62,7 +62,8 @@ cropped to 1280×800, with the popup open where it applies):
 
 1. The in-page badge on a signed video on YouTube (the Earth A dctmark example,
    https://youtu.be/dF-NYPY5GVs): the green tab on the player's top edge (outside the picture,
-   never on it), the ✓ on the toolbar icon, and the badge's tooltip visible.
+   never on it), the ✓ on the toolbar icon, and the badge's tooltip visible. For versions after
+   0.3.0: the badge clicked, with its panel open, instead of the tooltip.
 2. The same video with the popup open: the green "Picture and sound signed by …" card (once a
    demo video signed with sound is up; until then "Picture signed by …"), "Check videos on all
    websites" on.

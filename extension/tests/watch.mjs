@@ -75,13 +75,18 @@ out.panels = {
   above_it: panelAt(R(420, 0, 1280, 370), VIEW),
   short_window: panelAt(R(60, 50, 640, 180), { width: 1280, height: 260 }),
   no_room: panelAt(R(40, 0, 1280, 700), VIEW),
+  both_sides: panelAt(R(100, 400, 640, 360), { width: 1600, height: 800 }),
+  badge_under: panelAt(R(0, 400, 640, 360), { width: 1600, height: 800 }),
   next_video: panelAt(R(100, 50, 640, 360), VIEW, { avoid: [R(100, 700, 500, 360)] }),
   stays: panelAt(R(330, 50, 640, 160), VIEW, { prefer: "below" }),
 };
+const linkAt = (r, view, p) => (p ? B.panelLink?.({ ...badgePosition(r, { width: 200, height: 22 }, view), width: 200, height: 22 }, p, Math.min(320, view.width)) : undefined);
+out.links = { beside: linkAt(R(100, 50, 640, 360), VIEW, out.panels.beside), left_of_it: linkAt(R(100, 630, 640, 360), VIEW, out.panels.left_of_it),
+  under_it: linkAt(R(60, 0, 390, 220), PHONE, out.panels.under_it) };
 // Any layout: inside the window, and never over the picture, the badge or another video.
 const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 let seed = 7; const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
-out.sweep = { placed: 0, bad: [] };
+out.sweep = { placed: 0, bad: [], badLinks: [] };
 for (let i = 0; i < 4000; i++) {
   const view = { width: 320 + rnd(1600), height: 240 + rnd(900) };
   const r = R(rnd(view.height) - 100, rnd(view.width) - 100, 160 + rnd(1400), 90 + rnd(800));
@@ -91,6 +96,8 @@ for (let i = 0; i < 4000; i++) {
   out.sweep.placed += 1;
   const w = Math.min(size.width, view.width), box = R(p.top, p.left, w, Math.min(size.height, p.maxHeight));
   if (hits(box, r) || hits(box, other) || hits(box, R(at.top, at.left, 200, 22)) || box.top < 0 || box.left < 0 || box.right > view.width || box.bottom > view.height) out.sweep.bad.push([r, view, p]);
+  const k = linkAt(r, view, p);
+  if (k && (hits(R(k.top, k.left, k.width, k.height), r) || !(k.width > 0))) out.sweep.badLinks.push([r, view, p, k]);
 }
 
 // The badge element, on a fake DOM just big enough to see what it does with the page.
@@ -130,7 +137,7 @@ let answer = { ok: true };
 const badge = new Badge(video, doc, { onOpen: async () => { opened.push("open"); return answer; }, later: (f, ms) => { timers.push([f, ms]); return timers.length; } });
 const settle = () => new Promise((r) => setImmediate(r));
 const b = {};
-const PANEL = { title: "Signed by <b>x</b> · domain verified", lines: ["one"], rows: [
+const PANEL = { title: "Signed by <b>x</b>", lines: ["one"], rows: [
   { label: "Picture", state: "Matches", mark: "ok", text: "" },
   { label: "Identity", state: "Checked by framemark", mark: "ok", text: "framemark checked <i>x</i>." }] };
 badge.show(badgeView({ level: "green", title: "Signed by <b>x</b>", lines: ["one"], panel: PANEL }));
@@ -164,13 +171,16 @@ b.open = { opened: opened.length, visible: visible(), expanded: expanded(), text
 b.keyStopped = pill.fire("keydown", { key: " " }).stopped;
 b.panelKeyStopped = panel()?.fire("keydown", { key: "k" }).stopped ?? null;
 // A new verdict while it's open: the same elements, new words.
+const line = () => host.shadow.children.find((e) => e !== pill && e !== panel()) ?? null;
+b.link = { left: line()?.style.left, top: line()?.style.top, width: line()?.style.width, background: line()?.style.background };
 const button = find(panel(), (e) => e.tag === "button");
 badge.show(badgeView({ level: "red", title: "Changed since signing", lines: [], panel: { title: "Changed since signing", lines: [], rows: [] } }));
 b.updated = { panel: say(panel()), sameButton: button !== null && find(panel(), (e) => e.tag === "button") === button, visible: visible() };
+b.link.after = line()?.style.background;
 // Closing: the badge again, Escape, a click elsewhere, or a layout with no room left.
 const reopen = async () => { if (!visible()) pill.fire("click"); await settle(); return visible(); };
 pill.fire("click"); b.closedByClick = { visible: visible(), expanded: expanded() };
-b.reopened = await reopen();
+b.link.closed = host.shadow.children.length === 1; b.reopened = await reopen();
 onPage("keydown", { key: "Escape", isTrusted: false, target: body }); onPage("pointerdown", { isTrusted: false, target: body });
 b.madeUpClose = visible();
 focused = null;

@@ -1181,25 +1181,28 @@ function badgePosition(r, size, view) {
   return null;       // no room outside the picture: draw nothing (the toolbar icon still shows it)
 }
 
-const PANEL_WIDTH = 320, MIN_PANEL_HEIGHT = 160, MARGIN = 8;
+const PANEL_WIDTH = 320, MIN_PANEL_HEIGHT = 160, MARGIN = 8, LINE = 4;
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** Where the expanded badge's panel goes: beside the picture `r`, above the badge or below both,
  * and never over the picture, the badge (`badge`: { top, left, width, height, side }) or another
- * video (`avoid`: their rects). The first side with room for all of `size`, else the one that shows
- * most of it (it scrolls), else null: no room outside the picture. prefer: the side it is on now,
+ * video (`avoid`: their rects). Of the sides with room for all of `size`: next to the badge first,
+ * then across the picture where a line can tie the two (panelLink), then under it. Else the side
+ * that shows most of it (it scrolls), else null: no room outside the picture. prefer: the side it is on now,
  * kept while it still fits, so the panel doesn't jump. */
 function panelPosition(r, badge, size, view, { avoid = [], prefer = null } = {}) {
   const width = Math.min(size.width, view.width), badgeBottom = badge.top + badge.height;
   const along = Math.max(0, Math.min(r.left, view.width - width));
   const under = (badge.side === "below" ? badgeBottom : r.bottom) + GAP;
-  const beside = Math.max(MARGIN, Math.min(badge.top, view.height - MARGIN - size.height));
+  // Level with the badge's edge at the picture, where the line to it runs (panelLink).
+  const edge = badge.side === "below" ? badge.top : badgeBottom - LINE;
+  const beside = Math.max(MARGIN, Math.min(edge, view.height - MARGIN - size.height));
   const sides = [
     { side: "above", left: along, room: Math.min(badge.top, r.top) - GAP - MARGIN },
-    { side: "right", left: Math.max(r.right, badge.left + badge.width) + GAP, top: beside, room: view.height - MARGIN - beside },
-    { side: "left", left: Math.min(r.left, badge.left) - GAP - width, top: beside, room: view.height - MARGIN - beside },
     { side: "below", left: along, top: under, room: view.height - MARGIN - under },
+    { side: "left", left: Math.min(r.left, badge.left) - GAP - width, top: beside, room: view.height - MARGIN - beside },
+    { side: "right", left: Math.max(r.right, badge.left + badge.width) + GAP, top: beside, room: view.height - MARGIN - beside },
   ].flatMap(({ side, left, top, room }) => {
     if (room < Math.min(size.height, MIN_PANEL_HEIGHT) || left < 0 || left + width > view.width) return [];
     const height = Math.min(size.height, room);
@@ -1208,9 +1211,21 @@ function panelPosition(r, badge, size, view, { avoid = [], prefer = null } = {})
     const box = { left, top: at.top, right: left + width, bottom: at.top + height };
     return avoid.some((o) => overlaps(box, o)) ? [] : [at];
   });
-  const whole = sides.filter((s) => s.maxHeight >= size.height);
+  const rank = (s) => (s.side === "below" && badge.side !== "below" ? 2
+    : (s.side === "left" || s.side === "right") && panelLink(badge, s, width) ? 1 : 0);
+  const whole = sides.filter((s) => s.maxHeight >= size.height).sort((a, b) => rank(a) - rank(b));
   return whole.find((s) => s.side === prefer) ?? whole[0]
     ?? sides.reduce((best, s) => (!best || s.maxHeight > best.maxHeight ? s : best), null);
+}
+
+/** The line that ties a panel (`at`, panelPosition's answer, `width` wide) on the far side of the picture
+ * to its badge: along the picture's edge, outside it. Null when they are already side by side. */
+function panelLink(badge, at, width) {
+  if (at.side !== "left" && at.side !== "right") return null;
+  const from = at.side === "right" ? badge.left + badge.width : at.left + width;
+  const to = at.side === "right" ? at.left : badge.left;
+  if (to - from <= 2 * GAP) return null;
+  return { left: from, top: badge.side === "below" ? badge.top : badge.top + badge.height - LINE, width: to - from, height: LINE };
 }
 
 /** Where a <video>'s picture is on screen (client pixels). */
@@ -1239,7 +1254,7 @@ class Badge {
     this.doc = doc;
     this.host = null;
     this.pill = null;
-    this.panel = null;                   // { box, title, lines, rows } while expanded, else null
+    this.panel = null;                   // { box, title, lines, rows, link } while expanded, else null
     this.side = null;                    // the side of the picture the panel is on
     this.frame = 0;
     this.place = this.place.bind(this);
@@ -1289,7 +1304,8 @@ class Badge {
     const now = JSON.stringify([this.view.level, title, lines, rows]);
     if (now === this.panel.now) return;
     this.panel.now = now;
-    this.panel.box.style.borderTop = `4px solid ${COLORS[this.view.level]}`;
+    this.panel.box.style.borderTop = `${LINE}px solid ${COLORS[this.view.level]}`;
+    this.panel.link.style.background = COLORS[this.view.level];
     this.panel.title.textContent = title;
     this.panel.title.style.color = COLORS[this.view.level];
     this.panel.lines.replaceChildren(...lines.map((line) => this.el("p", { margin: "4px 0 0", color: MUTED }, line)));
@@ -1321,8 +1337,10 @@ class Badge {
     this.keep(button, () => this.open());
     this.keep(box, null);
     box.append(title, lines, rows, this.el("p", { margin: "0", padding: "8px 0 0", borderTop: "1px solid #e3e6ec", color: MUTED }, PANEL_NOTE), button);
-    this.panel = { box, title, lines, rows, now: null };
-    this.root.append(box);
+    const link = this.el("div", { position: "fixed", height: `${LINE}px`, display: "none", pointerEvents: "none" });
+    link.setAttribute("aria-hidden", "true");
+    this.panel = { box, title, lines, rows, link, now: null };
+    this.root.append(box, link);
     this.draw();
     this.place();                          // collapses it again if there's no room
     if (!this.panel) return false;
@@ -1335,6 +1353,7 @@ class Badge {
     if (!this.panel) return;
     this.panel.box.style.display = "none";
     this.panel.box.remove();
+    this.panel.link.remove();
     this.panel = this.side = null;
     removeEventListener("keydown", this.onKey, { capture: true });
     removeEventListener("pointerdown", this.onPointer, { capture: true });
@@ -1428,7 +1447,7 @@ class Badge {
 
   placePanel(picture, badge, view) {
     if (!this.panel) return;
-    const { box } = this.panel, scrolled = box.scrollTop;
+    const { box, link } = this.panel, scrolled = box.scrollTop;
     box.style.maxHeight = "none";
     const size = box.getBoundingClientRect();
     const avoid = this.others().filter((v) => v !== this.video).map(pictureOf);
@@ -1437,6 +1456,8 @@ class Badge {
     this.side = at.side;
     Object.assign(box.style, { top: `${Math.round(at.top)}px`, left: `${Math.round(at.left)}px`, maxHeight: `${Math.floor(at.maxHeight)}px` });
     box.scrollTop = scrolled;
+    const line = panelLink(badge, at, size.width), px = (n) => `${Math.round(n)}px`;
+    Object.assign(link.style, line ? { display: "block", left: px(line.left), top: px(line.top), width: px(line.width) } : { display: "none" });
   }
 
   clear() {

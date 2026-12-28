@@ -65,9 +65,9 @@ def test_every_verdict_that_names_a_signer_says_the_sound_is_not_checked(got):
         assert "picture signed by" in v["title"].lower(), (k, v["title"])
         assert v["lines"][0] == note, (k, v["lines"])         # first, where it can't be missed
         assert v["lines"].count(note) == 1, k
-    assert out["green"]["title"] == "Picture signed by example.com · domain verified"
-    assert out["excerpt"]["title"] == "Excerpt · picture signed by example.com · domain verified"
-    assert out["screen"]["title"] == "Partly matches · picture signed by example.com · domain verified"
+    assert out["green"]["title"] == "Picture signed by example.com"
+    assert out["excerpt"]["title"] == "Excerpt · picture signed by example.com"
+    assert out["screen"]["title"] == "Partly matches · picture signed by example.com"
 
 
 def test_verdicts_that_vouch_for_nothing_carry_no_sound_note(got):

@@ -1,5 +1,5 @@
 // The popup's breakdown of a verdict (docs/extension.md "Details"): one row per claim, like a
-// browser's certificate view, because "signed by X · domain verified" rolls several into one:
+// browser's certificate view, because "signed by X" rolls several into one:
 // what this computer compared, who checked the signer's identity, what the public record shows,
 // and whether anyone outside framemark confirms it.
 //
@@ -10,10 +10,9 @@
 // `technical`. All of it is text: names and ids are chosen by signers.
 
 import * as C from "./constants.mjs";
-import { clockRanges, coverageLine, soundLines } from "./verdict.mjs";
+import { clockRanges, coverageLine, PLATFORM_NAMES, soundLines } from "./verdict.mjs";
 
 const METHODS = { dns: "a DNS record", "well-known": "a file on its website" };
-const PLATFORM_NAMES = { youtube: "YouTube", twitch: "Twitch", tiktok: "TikTok" };
 const RELY = "You rely on framemark for this: the extension doesn't repeat the check.";
 
 const ORIGINAL = "This is about who signed the original, not who changed this copy.";
@@ -100,6 +99,9 @@ function identityRow(v) {
     return make("Key not registered", "bad", [`The key that signed this video isn't one registered to ${cid}.`]);
   }
   const lines = [proofLine(identity, evidence?.proof, timeZone)];
+  if (identity.verified_name && ["organization", "person"].includes(identity.level)) {
+    lines.push(`A reviewer framemark trusts also checked that this is the ${identity.level} ${identity.verified_name}.`);
+  }
   if (evidence?.proof && !evidence.proof.same_key) {
     lines.push(`This video was signed with another key registered to ${cid}.`);
   }

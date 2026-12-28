@@ -491,9 +491,14 @@ Like DV / OV / EV certificates, the registry distinguishes:
 Levels above `account` are recorded as **attestation** entries, separate from the key
 records: `{"type": "attest", "creator_id": ..., "claim": {"level": "organization",
 "name": "Example News Ltd", "country": "GB"}, "expires_at": ...}` signed by an attester's
-key. The attester's key is itself known in the registry. Verifier UIs show the level
+key. The attester's key is itself known in the registry. Verifier UIs show a reviewed level
 ("Example News Ltd · verified organization"), not just the ID. Attestations expire and
 can be revoked like keys.
+
+For `domain` and `account`, the CLI prints "domain verified" or "account verified". The Chrome
+extension stopped after 0.3.0, because the label doesn't say who verified it: its titles read
+"signed by example.org" or "signed by @handle on Twitch", and a click on the badge says that
+framemark checked it, how and when (docs/extension.md, "Details").
 
 **Platform accounts (implemented): OAuth sign-in.**
 `GET /v1/identity/oauth/{platform}/start` redirects to the platform's consent screen with a
@@ -524,7 +529,7 @@ but can't complete it while the owner is watching.
 |---|---|---|---|
 | Identity | `cnn.com` (domain) | own domain, or platform account | `twitch:<id>` / `tiktok:<id>` |
 | Self-serve proof | DNS TXT by their IT team | DNS or OAuth | OAuth sign-in |
-| Badge viewers see | "CNN · Verified organization" after review | "Verified person" after review, else "domain/account verified" | "@handle on Twitch · account verified" |
+| Badge viewers see | "CNN · Verified organization" after review | "Verified person" after review, else the domain or account alone | "@handle on Twitch" |
 | Main risk | Lookalike domains (`cnn-news.co`) | Impersonation | Account takeover; lookalike handles |
 | Defense | Lookalike warnings; only reviewed orgs get the org badge | Review | Stable ids, public log, monitor alerts |
 

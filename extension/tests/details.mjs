@@ -35,7 +35,7 @@ for (const [name, k] of Object.entries(c.cases)) {
   const evidence = mirror.evidence(k.creator, k.key, digest, { now });
   const manifest = { creatorId: k.creator, publicKeyB64: k.key, videoId: k.video_id ?? "clip-1", fps: 25, totalFrames: 250,
     format: k.audio === undefined ? "framemark-segments/4" : "framemark-segments/5", signsAudio: k.audio !== undefined };
-  const facts = { manifest, status, anchor, screen: k.screen ?? false, identity: mirror.identity(k.creator, { now }) };
+  const facts = { manifest, status, anchor, screen: k.screen ?? false, identity: k.identity ? { ...mirror.identity(k.creator, { now }), ...k.identity } : mirror.identity(k.creator, { now }) };
   const check = { ...CHECK, ...(k.check ?? {}) };
   const sound = k.audio === undefined ? null : k.audio;
   out.evidence[name] = evidence;

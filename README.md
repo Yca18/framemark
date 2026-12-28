@@ -340,7 +340,8 @@ to the creator named, whose identity was proved and current when the video was a
   not recording times. framemark shows a clip is complete and unaltered, not that it's being
   shown in its original context.
 - **More than the identity proof.** A domain identity is as strong as the domain's DNS and
-  HTTPS, and as the registry's check of them, which clients can't repeat. Look-alike names are flagged in amber, not blocked.
+  HTTPS, and as the registry's check of them, which clients can't repeat. Versions of the Chrome
+  extension after 0.3.0 say so when you click a badge, next to what your own computer checked. Look-alike names are flagged in amber, not blocked.
 - **That a failure means a fake.** Heavy re-encoding, crops or overlays can make frames
   unreadable or partial. Those show as amber or red, never as a false pass.
 

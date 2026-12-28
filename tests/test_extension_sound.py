@@ -191,7 +191,7 @@ def test_verdict_words_for_the_sound(tmp_path):
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
     o, note = got["out"], got["note"]
-    who = "example.com · domain verified"
+    who = "example.com"
     assert (o["match"]["level"], o["match"]["title"]) == ("green", f"Picture and sound signed by {who}")
     assert o["match"]["lines"][0] == "The sound matches what was signed (about 42 s checked)."
     assert (o["pending"]["level"], o["pending"]["title"]) == ("green", f"Picture signed by {who}")

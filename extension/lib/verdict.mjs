@@ -1,7 +1,7 @@
 // What the extension shows: the trust table of framemark/CLAUDE.md ("Trust statuses and
 // colors"), the same mapping as cli_registry.registry_verdict, in four colors:
 //
-//   green  "Picture signed by X · level"   trusted key, every checked frame matches
+//   green  "Picture signed by X"   trusted key, every checked frame matches
 //   amber  noted / partial / cropped / an excerpt / lookalike / foreign marks / retired_unanchored /
 //          tab capture / an edited or false "derived from" claim (a matching one is a neutral line)
 //   grey   no signature found, protected video, nothing could be checked
@@ -17,8 +17,19 @@
 import * as C from "./constants.mjs";
 import { skeleton } from "./registry.mjs";
 
-export const ASSURANCE_LABELS = { organization: "verified organization", person: "verified person",
-  domain: "domain verified", account: "account verified" };
+/** Reviewed by a person (docs/trust-registry.md §4.3), so the title says so. A domain or an account
+ * that only passed the automatic check gets no label: "domain verified" didn't say by whom. The
+ * popup's Identity row does (details.mjs). The CLI still prints it (identity.ASSURANCE_LABELS). */
+export const REVIEWED_LABELS = { organization: "verified organization", person: "verified person" };
+export const PLATFORM_NAMES = { youtube: "YouTube", twitch: "Twitch", tiktok: "TikTok" };
+
+/** Who signed, for a title: "example.org", "@maker on YouTube", "Example News Ltd · verified organization". */
+function signerName(ident, cid) {
+  const handle = ident.display?.startsWith("@") && ident.platform
+    ? `${ident.display} on ${PLATFORM_NAMES[ident.platform] ?? ident.platform}` : ident.display;
+  const who = ident.verified_name || handle || cid, label = REVIEWED_LABELS[ident.level];
+  return label ? `${who} · ${label}` : who;
+}
 
 const fill = (template, cid) => template.replaceAll("{cid}", cid);
 
@@ -182,9 +193,7 @@ function verdictOf(v) {
   const { manifest: m, status, check } = v;
   const cid = m.creatorId;
   const lines = [];
-  const ident = v.identity ?? {};
-  let who = ident.verified_name || ident.display || cid;
-  if (ASSURANCE_LABELS[ident.level]) who = `${who} · ${ASSURANCE_LABELS[ident.level]}`;
+  const who = signerName(v.identity ?? {}, cid);
 
   // Frames first: a changed video is red whoever signed it. An excerpt (part of the signed
   // video, in order) is amber, below: what it shows was signed, but not all that was.
