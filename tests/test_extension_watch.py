@@ -190,8 +190,7 @@ def test_badge_shows_only_checked_verdicts_and_keeps_text_short():
     ])["badges"]
     assert got[0] is None and got[4] is None and got[5] is None   # grey and unknown: nothing drawn
     assert got[1] == {"level": "green", "text": "Signed by alice.example · domain verified",
-                      "detail": "Checked 80 frames.\nClick for the details, in framemark's own popup. "
-                                "framemark never draws inside the video."}
+                      "detail": "Checked 80 frames.\nClick for the details. framemark never draws inside the video.", "panel": None}
     assert got[2]["level"] == "red" and got[2]["text"] == "Changed since signing"
     assert len(got[3]["text"]) <= 60 and got[3]["text"].endswith("…")
 
@@ -245,7 +244,7 @@ def test_badge_element_uses_text_only_and_cleans_up():
     assert got["shown"] == {
         "tag": "framemark-badge", "mode": "closed",
         "text": "framemark · Signed by <b>x</b>",                 # as text, never markup
-        "title": "one\nClick for the details, in framemark's own popup. framemark never draws inside the video.",
+        "title": "one\nClick for the details. framemark never draws inside the video.",
         "display": "block", "top": "76px", "left": "50px", "all": "initial",     # above the top-left corner
         "background": "#1a7f37", "listeners": ["resize", "scroll"],
         "visibility": "visible", "radius": "6px 6px 0 0",
@@ -257,17 +256,67 @@ def test_badge_element_uses_text_only_and_cleans_up():
     assert got["cleared"] == {"children": 0, "listeners": []}
 
 
-def test_a_click_on_the_badge_opens_the_popup():
-    """The details open in framemark's own popup, never in the page (docs/extension.md "Details").
-    A page can make up a click, so only the viewer's own counts."""
+def test_the_panel_goes_beside_the_picture_and_never_on_it():
+    """The badge opens in place, and framemark's rule still holds: nothing on the picture, nor on
+    another video. Where there's no room there is no panel (the click opens the popup)."""
+    out = _run({})
+    got = out["panels"]
+    assert got["beside"] == {"top": 76, "left": 692, "maxHeight": 716, "side": "right"}
+    assert got["left_of_it"]["side"] == "left" and got["left_of_it"]["left"] == 308
+    assert got["under_it"]["side"] == "below" and got["under_it"]["top"] == 282      # a phone held upright
+    assert got["above_it"]["side"] == "above"
+    assert 160 <= got["short_window"]["maxHeight"] < 300                      # smaller, and it scrolls
+    assert got["no_room"] is None
+    assert got["next_video"]["side"] not in ("right", None)                  # another video is there
+    assert got["stays"]["side"] == "below"                    # it doesn't jump sides while it still fits
+    assert out["sweep"]["bad"] == [] and out["sweep"]["placed"] > 500
+
+
+def test_a_click_expands_the_badge_and_collapses_it():
+    """docs/extension.md "Details". A page can make up a click, so only the viewer's own counts."""
     got = _run({})["badgeElement"]
     assert got["element"] == {"tag": "button", "type": "button"}       # Tab, Enter and Space work
-    assert got["untrusted"] == 0 and got["trusted"] == 1
+    assert got["collapsed"] == {"expanded": "false", "visible": False}
+    assert got["untrusted"] == {"opened": 0, "visible": False}
     assert got["clickStopped"] is True and got["keyStopped"] is True    # Space doesn't also pause the video
-    assert got["textAfterOpen"] == "framemark · Signed by <b>x</b>"      # nothing added to the badge
+    assert got["panelKeyStopped"] is True
+    opened = got["open"]
+    assert opened["visible"] is True and opened["expanded"] == "true" and opened["opened"] == 0
+    assert (opened["left"], opened["top"]) == ("692px", "76px")           # beside the picture
+    assert opened["text"] == "framemark · Signed by <b>x</b>"                # the badge itself stays short
+    for words in ("Signed by <b>x</b> · domain verified", "one", "Picture Matches",
+                  "Identity Checked by framemark framemark checked <i>x</i>."):       # text, never markup
+        assert words in opened["panel"]
+    assert got["closedByClick"] == {"visible": False, "expanded": "false"} and got["reopened"] is True
+    assert got["madeUpClose"] is True                                  # the page can't close it either
+    assert got["escapeInside"] == {"stopped": True, "visible": False, "focused": True}
+    assert got["escapeOutside"] == {"stopped": False, "visible": False, "focused": False}   # the page's Escape
+    assert got["clickInside"] is True and got["clickOutside"] is False
+    # Listening on the page only while it's open.
+    assert opened["listeners"] == ["keydown", "pointerdown", "resize", "scroll"]
+    assert got["listenersClosed"] == ["resize", "scroll"]
+
+
+def test_the_expanded_badge_points_to_the_popup():
+    """A page could draw a panel like this one, so it says so and ends at framemark's own popup."""
+    got = _run({})["badgeElement"]
+    assert "A web page could fake this panel, but not framemark's own popup." in got["open"]["panel"]
+    assert "Open the full details" in got["open"]["panel"]
+    assert got["openedSoFar"] == 0                                      # expanding alone never opens it
+    assert got["noRoom"] == {"visible": False, "opened": 1}               # no room beside the picture: the popup
+    assert got["buttonUntrusted"] == 1
+    assert got["button"]["opened"] == 2
     # If Chrome won't open the popup, say where it is, then go back to the verdict.
     assert got["fallback"] == got["duringFallback"] == "Click the framemark button in Chrome's toolbar"
     assert got["afterFallback"] == {"text": "framemark · Changed since signing", "background": "#c62828"}
+
+
+def test_the_panel_follows_the_layout_and_the_verdict():
+    got = _run({})["badgeElement"]
+    assert got["updated"]["sameButton"] is True and got["updated"]["visible"] is True
+    assert "Changed since signing" in got["updated"]["panel"] and "Matches" not in got["updated"]["panel"]
+    # The page scrolled or resized and no room is left: it closes rather than cover the picture.
+    assert got["roomGone"] == {"visible": False, "expanded": "false", "badge": "block"}
 
 
 def test_a_new_verdict_updates_the_badge_in_place():

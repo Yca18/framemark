@@ -5,7 +5,8 @@
 
 import { readFileSync } from "node:fs";
 import { LogMirror } from "../lib/sync.mjs";
-import { details } from "../lib/details.mjs";
+import * as D from "../lib/details.mjs";
+const { details } = D;
 import { verdict } from "../lib/verdict.mjs";
 import { TabRecords } from "../lib/tabs.mjs";
 import { unhex } from "../lib/crypto.mjs";
@@ -87,4 +88,5 @@ t.droppedForGood = title(reread.open(1, 0));
 for (let i = 0; i < 30; i++) await again.put(7, `${String(i).padStart(8, "0")}-0000`, V(`v${i}`));
 t.oldest = await again.pick(7, "00000000-0000", 0);
 t.newest = await again.pick(7, "00000029-0000", 0);
+for (const k of Object.values(out.cases)) k.panel = D.badgePanel?.(k.verdict, k.details) ?? null;
 process.stdout.write(JSON.stringify(out));

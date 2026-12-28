@@ -44,7 +44,8 @@ function watchVideo(video, verifier) {
   if (typeof video.requestVideoFrameCallback !== "function") return;
   let generation = 0, handle = null, watcher;
   let videoId = null;                   // this source's id: its session, and what a badge click names
-  const badge = new Badge(video, document, { onOpen: () => send({ type: "show-details", session: videoId }) });
+  const badge = new Badge(video, document, { onOpen: () => send({ type: "show-details", session: videoId }),
+    others: () => [...document.querySelectorAll("video")] });
   // Two readers: the video's own size while scanning and for the first verdict, and at most
   // FOLLOW_MAX_HEIGHT while following (design-20 D3: scaled down on the GPU, ~5x cheaper to
   // hash). Each keeps its own bar cropper and tag accumulators, which depend on the frame size.

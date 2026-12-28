@@ -276,6 +276,37 @@ def test_the_breakdown_does_not_change_the_verdict(got):
         assert got["cases"][name]["verdict"]["level"] == level, name
 
 
+def test_the_expanded_badge_says_the_same_as_the_popup(got):
+    """One source of words: every line on the badge's panel is a line of the popup's row, so the
+    two can't disagree. It's shorter, but never by leaving out a row or a bad result."""
+    for name, c in got["cases"].items():
+        if c["details"] is None:
+            assert c["panel"]["rows"] == [], name
+            continue
+        rows, panel = c["details"]["rows"], c["panel"]
+        assert panel["title"] == c["verdict"]["title"]
+        assert "technical" not in panel                                   # that level is the popup's
+        assert [(r["label"], r["state"], r["mark"]) for r in panel["rows"]] == \
+            [(r["label"], r["state"], r["mark"]) for r in rows], name
+        for short, full in zip(panel["rows"], rows):
+            left = short["text"]
+            for line in full["lines"]:
+                left = left.replace(line, "")
+            assert left.strip() == "", (name, short)                       # nothing the popup doesn't say
+            if full["mark"] in ("bad", "note"):
+                assert short["text"], (name, short)
+        for line in panel["lines"]:
+            assert line in c["verdict"]["lines"], name
+    full = {r["label"]: r for r in got["cases"]["full"]["panel"]["rows"]}
+    assert full["Picture"]["text"] == full["Sound"]["text"] == full["Independent witnesses"]["text"] == ""
+    assert full["Identity"]["text"] == ("framemark checked that the signer controls example.org, "
+                                        "through a DNS record, on Dec 22, 2026.")
+    changed = {r["label"]: r for r in got["cases"]["changed"]["panel"]["rows"]}
+    assert "not who changed this copy" in changed["Identity"]["text"]
+    offline = {r["label"]: r for r in got["cases"]["offline"]["panel"]["rows"]}
+    assert "Couldn't reach the registry" in offline["Public record"]["text"]
+
+
 BANNED = re.compile(r"authentic|genuine|verif|deepfake|witnessed|append-only|merkle|invisible", re.I)
 
 

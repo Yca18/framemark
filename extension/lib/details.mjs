@@ -20,7 +20,10 @@ const ORIGINAL = "This is about who signed the original, not who changed this co
 /** The copy isn't what was signed, so the signer's identity and entries say nothing about it. */
 const isChanged = ({ check, sound }) => check.bad > 0 || ["changed", "out_of_sync", "added"].includes(sound?.status);
 
-const row = (id, label, state, mark, lines) => ({ id, label, state, mark, lines: lines.filter(Boolean) });
+/** brief: the lines the badge's panel shows (badgePanel), always some of `lines`. By default a
+ * claim that holds says so by its state alone, and any other gives its reasons. */
+const row = (id, label, state, mark, lines, brief = mark === "ok" ? [] : lines) =>
+  ({ id, label, state, mark, lines: lines.filter(Boolean), brief: brief.filter(Boolean) });
 
 function dateOf(iso) {
   const d = typeof iso === "number" ? new Date(iso * 1000) : new Date(iso ?? NaN);
@@ -47,7 +50,8 @@ function pictureRow({ check, seconds, screen }) {
   const coverage = coverageLine(check, seconds);
   if (screen || check.partialFrames > 0 || check.croppedFrames > 0 || check.trimStart > 0 || check.trimEnd > 0 || check.extra > 0) {
     return row("picture", "Picture", "Matches in part", "note",
-      ["The signature is valid, and the part that could be compared matches it. Compared on this computer.", coverage]);
+      ["The signature is valid, and the part that could be compared matches it. Compared on this computer.", coverage],
+      ["The signature is valid, and the part that could be compared matches it. Compared on this computer."]);
   }
   return row("picture", "Picture", "Matches", "ok",
     ["The signature is valid and the picture matches it. Compared on this computer.", coverage]);
@@ -85,7 +89,7 @@ function proofLine(identity, proof, timeZone) {
 function identityRow(v) {
   const { manifest, status, identity, evidence, timeZone } = v;
   const cid = manifest.creatorId;
-  const make = (state, mark, lines) => row("identity", "Identity", state, mark, lines);
+  const make = (state, mark, lines) => row("identity", "Identity", state, mark, lines, lines.filter((line) => line !== RELY));
   if (!identity || status === null || status === undefined) {
     return make("Not registered", "bad", [`${cid} isn't registered with framemark, so framemark hasn't checked who this is.`]);
   }
@@ -116,7 +120,7 @@ function identityRow(v) {
 function recordRow(v) {
   const { manifest, status, evidence, warning, timeZone } = v, changed = isChanged(v);
   const cid = manifest.creatorId, log = evidence?.log;
-  const make = (state, mark, lines) => row("record", "Public record", state, mark, lines);
+  const make = (state, mark, lines, brief) => row("record", "Public record", state, mark, lines, brief);
   if (!evidence) return make("Couldn't check", "note", ["framemark's public record couldn't be read for this video.", warning]);
   if (!log) return make("Couldn't check", "note", ["This computer has no copy of framemark's public record yet.", warning]);
   if (status === "log_stale") {
@@ -130,7 +134,7 @@ function recordRow(v) {
   return make("Checked", warning ? "note" : changed ? "none" : "ok", [
     "The signer's key is in framemark's public record. This computer checked its own copy, and refuses an update that changes earlier entries.",
     evidence.video ? `${what} was added to it on ${day(evidence.video.logged_at, timeZone)}.`
-      : `${what} has no entry of its own in that copy.`, warning]);
+      : `${what} has no entry of its own in that copy.`, warning], [warning]);
 }
 
 function witnessRow(log) {
@@ -139,7 +143,7 @@ function witnessRow(log) {
       ["This version of the extension doesn't check outside signatures on the public record."]);
   }
   return row("witnesses", "Independent witnesses", "Not available yet", "none",
-    ["No outside organization confirms the public record yet. One would show that the record wasn't rewritten, not that the identity check was right."]);
+    ["No outside organization confirms the public record yet. One would show that the record wasn't rewritten, not that the identity check was right."], []);
 }
 
 const tagText = (tag) => (Number.isInteger(tag) ? tag.toString(16).padStart(4, "0") : null);
@@ -188,4 +192,18 @@ export function details(v) {
   }
   if (v.kind !== "checked") return null;
   return { rows: [pictureRow(v), soundRow(v), identityRow(v), recordRow(v), witnessRow(v.evidence?.log)], technical: technicalOf(v) };
+}
+
+/** A verdict's own lines that no row repeats: the summary above the rows, in both places. */
+export function summaryLines(v, d) {
+  const below = new Set((d?.rows ?? []).flatMap((r) => r.lines));
+  return (Array.isArray(v?.lines) ? v.lines : []).filter((line) => !below.has(line));
+}
+
+/** What the expanded badge shows of a verdict and its details(): the same rows and words as the
+ * popup, fewer of them, and no technical level. The only part of the details a page's badge script
+ * is sent. */
+export function badgePanel(v, d) {
+  return { title: v.title, lines: summaryLines(v, d),
+    rows: (d?.rows ?? []).map((r) => ({ label: r.label, state: r.state, mark: r.mark, text: r.brief.join(" ") })) };
 }

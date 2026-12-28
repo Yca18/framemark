@@ -246,7 +246,7 @@ function readable(read) {
   }
 }
 
-/** The popup's breakdown of a session's verdict so far (details.mjs). Never sent to the page. */
+/** The popup's breakdown of a session's verdict so far (details.mjs). */
 export function sessionDetails(session) {
   return readable(() => details({ kind: "checked", ...session.facts, check: session.check, seconds: session.sampled.seconds,
     sound: soundView(session), soundWanted: session.soundWanted, evidence: session.evidence, tag: session.tag,

@@ -208,7 +208,7 @@ def test_badge_script_runs_only_where_the_user_switched_it_on():
 @pytest.mark.skipif(NODE is None, reason="needs node")
 def test_a_badge_click_opens_the_popup_on_that_video():
     """chrome.action.openPopup from the service worker, for the clicked badge's own video. The page
-    never gets the details: only whether the popup opened."""
+    learns only whether the popup opened."""
     got = _smoke()
     refused = {"reply": {"ok": False}, "calls": []}
     for k in ("showUnknown", "showBad", "showOtherTab", "showBackground", "showFrame"):
@@ -226,5 +226,6 @@ def test_the_popup_has_a_place_for_the_details():
     """The rows and the technical level are framemark's own popup, filled with textContent."""
     html, js = (EXT / "popup.html").read_text(), (EXT / "popup.js").read_text()
     assert 'id="rows"' in html and "<summary>Technical details</summary>" in html
-    assert "details" not in (EXT / "watch-entry.js").read_text().replace("show-details", "")   # never sent to the page
+    # The badge's panel gets its short rows from the service worker; the technical level stays here.
+    assert "technical" not in (EXT / "watch-entry.js").read_text() + (EXT / "lib" / "badge.mjs").read_text()
     assert "textContent" in js and "innerHTML" not in js

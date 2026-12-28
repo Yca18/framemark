@@ -423,7 +423,7 @@ one click, or YouTube, TikTok and Instagram one at a time.
   (no signature, can't read) draws nothing, so unsigned videos look as they always did. Text only
   (`textContent`), in a closed shadow root on its own element, styled through CSSOM so a page
   CSP can't block it. Its tooltip gives the verdict lines. It is a button: a click, or Enter or
-  Space when it has the focus, opens the popup on that video ("Details" below).
+  Space when it has the focus, expands it into a panel ("Details" below).
 - **Never on the picture** (`badgePosition`). The badge is a tab above the picture's top-left
   corner, or below its bottom edge when there's no room above. The picture is found inside the
   `<video>` box (`pictureRect`: sites letterbox 4:3 and vertical video inside a 16:9 box, per
@@ -440,15 +440,15 @@ one click, or YouTube, TikTok and Instagram one at a time.
   but never fake one.
 - **What a page can send.** Messages from a tab may ask for the WASM, for a check of up to
   600 frames, one at a time per tab, and for the popup to open on a video that same tab reported,
-  and nothing else (not a check of another tab, not the site settings, and never the details:
-  the answer to a click is only whether the popup opened). Extension pages (popup, offscreen) are told apart by URL.
+  and nothing else (not a check of another tab, not the site settings). Each verdict comes back
+  with the words for the badge's panel, about that page's own video, without the technical level. Extension pages (popup, offscreen) are told apart by URL.
 - **CPU:** docs/bench/extension-cpu.md. On an M3 Max, scanning 1080p costs about 14 ms per read
   in the WASM core, so about 5.5% of a core for the first 20 s of a video, plus the browser's
   readback.
 - **Trust the popup and the toolbar icon, not the badge.** The page draws everything around the
   badge and can draw a fake one, or hide a real one. The badge is a hint; the icon's mark and the
   popup's verdict are the ones that count. With several videos on a page, the icon shows the
-  latest check, and the popup shows the video whose badge was clicked.
+  latest check, and the popup shows the video whose panel opened it.
 
 Known gaps in phase 2: the badge is drawn in the page's top document, so it doesn't show in a
 player's own fullscreen mode; players in cross-origin iframes (embeds) aren't watched
@@ -479,9 +479,16 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
 ### Details
 
 A browser's padlock gives a short answer, and its certificate view says who vouches for what.
-The badge and the popup split the same way. The badge stays one line: who signed, and whether
-the video matches. A click opens the popup, where each claim behind that line has its own row
-(`lib/details.mjs`), saying who checked it and what wasn't checked:
+framemark does the same in three steps, each with more in it:
+
+1. **The badge** stays one line: who signed, and whether the video matches.
+2. **A click expands it** into a panel next to the picture (`lib/badge.mjs`), with a row for each
+   claim behind that line. The badge again, Escape or a click elsewhere collapses it.
+3. **The popup** has the same rows with more words, plus the folded technical details. The
+   panel's "Open the full details" button opens it on that video, and so does the toolbar icon.
+
+The rows come from one place, `lib/details.mjs`. The panel shows some of each popup row's own
+lines and never words of its own, so the two can't disagree (`badgePanel`).
 
 | Row | What it rests on | Who checked |
 |---|---|---|
@@ -505,19 +512,24 @@ the video matches. A click opens the popup, where each claim behind that line ha
   checked, video tag, format, and the size and date of the log copy.
 - Names come from signers, so all of it is drawn with `textContent`.
 
-**Why the details open in the popup, not on the page.** A page can draw a fake badge, and could
-draw a fake panel just as well. It can't draw the popup. So a click asks the service worker to
-open it (`chrome.action.openPopup`, no permission needed). The badge passes on only clicks the
-viewer made (`event.isTrusted`), and the worker opens it only for the tab in view, and only for a
-video that tab reported. The results are kept in `chrome.storage.session` (`lib/tabs.mjs`), so
-the click still works after Chrome has stopped the service worker, as it does while a video is
-paused. What a page can still do is draw a fake badge that opens nothing, or a fake popup inside
-the page: the real one hangs from Chrome's toolbar.
+**The popup is the one to trust.** A page can draw a fake badge, and a fake panel just as well. It
+can't draw the popup. So the panel ends with "A web page could fake this panel, but not
+framemark's own popup." and the button. The button asks the service worker to open it
+(`chrome.action.openPopup`, no permission needed). Only the viewer's own clicks count
+(`event.isTrusted`), and the worker opens it only for the tab in view, and only for a video that
+tab reported. The results are kept in `chrome.storage.session` (`lib/tabs.mjs`), so the button
+still works after Chrome has stopped the service worker, as it does while a video is paused.
+
+**The panel is never on the picture** (`panelPosition`), nor on another video in the page: it goes
+above the badge, to the right or left of the picture, or below it, the first with room for all
+of it, else the one that shows most (it scrolls). It covers other parts of the page while it's
+open. When no side has room (YouTube's theater view in a small window), a click on the badge
+opens the popup instead, and an open panel closes if a scroll or a resize takes its room.
 
 **When the popup can't open.** Chrome refuses while the window isn't active. The worker then
 focuses the window and tries once more. If that fails too, the badge reads "Click the framemark
 button in Chrome's toolbar" for 5 seconds, and that button opens the popup on the same video
-for the next minute. The details never move into the page instead.
+for the next minute.
 
 "Check what's on screen" (tab capture, phase 3) was removed in 0.2.0 with the `tabCapture`
 permission, so players in cross-origin iframes (embeds) aren't checked.
@@ -538,8 +550,9 @@ scroll), and on a DRM page (no signature); badges: tick the
 box on YouTube, accept the prompt, reload, play a signed video (badge within about 15 s) and an
 unsigned one (no badge, and no request to the registry in the service worker's network log);
 untick it and check `chrome://extensions` no longer lists the site; click a badge, and press Enter
-on a focused one (the popup opens on that video); on a page with two signed videos, click each
-badge; pause a video for a minute, then click. Frames read on
+on a focused one (the panel opens beside the picture; Escape closes it), then its button (the
+popup opens on that video); on a page with two signed videos, do so for each; pause a video for
+a minute, then use the button; in YouTube's theater view, click the badge (the popup opens). Frames read on
 YouTube, TikTok and Instagram; a DRM page gives "Can't check this video"; a paused video asks
 to press play; WebAssembly starts in the content script on pages with a strict CSP (if a page
 blocks it, the popup says to paste the file URL instead); the URL path's site-permission
@@ -605,14 +618,14 @@ code lives, against a pinned copy of this directory.
   service worker's wiring (which senders may ask for what, per-site registration, tab capture
   only from the popup and only with a video to crop to), no other hosts.
 - `test_extension_details.py`: the popup's rows over a real signed log (each verdict, identity
-  method, re-check, revoked key, old or missing log copy, witness signatures), their wording, and
-  which video a click or the toolbar button opens.
+  method, re-check, revoked key, old or missing log copy, witness signatures), their wording, that
+  the badge's panel says only what the popup says, and which video a click or the toolbar button opens.
 - `test_extension_package.py`: the store zip holds what runs and nothing else, and is
   reproducible.
 - `test_extension_derived.py`: derived-work notices against `framemark.derived`.
 - `test_extension_watch.py`: the badge watcher's privacy gate (and the reads it hands on with
   the first frames) and CPU budget, the badge text,
-  element and clicks, site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
+  element and clicks, its panel (never on a picture, in 4,000 random layouts), site matching, and the CPU benchmark (docs/bench/extension-cpu.md).
 
 After editing the modules `watch.js` is built from, run `python extension/tools/bundle.py`;
 after changing `registry.py`, `segments.py` or `defaults.py` constants, run

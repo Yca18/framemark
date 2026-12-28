@@ -5,6 +5,7 @@
 
 import * as C from "./lib/constants.mjs";
 import { b64 } from "./lib/crypto.mjs";
+import { badgePanel } from "./lib/details.mjs";
 import { addSound, checkFramesSession, continueSession, mediaOf, sessionDetails, soundPlan } from "./lib/check.mjs";
 import { fetchPaged, lookupChars } from "./lib/buckets.mjs";
 import { markTab } from "./lib/toolbar.mjs";
@@ -140,18 +141,19 @@ function warm() {
 
 // What the popup shows for each tab (lib/tabs.mjs): every checked video's verdict and breakdown,
 // and what the badge script saw before there was one: "checking" (a tag was read) or "unsigned"
-// (a playing video showed no tag). For the popup only; never sent anywhere, the page included.
+// (a playing video showed no tag). For the popup; the page gets only its own video's verdict and
+// badgePanel.
 const tabs = new TabRecords(storeOn(chrome.storage.session));
 const tabsReady = tabs.load().catch(() => {});
 
 /** Put a video's verdict on its tab's toolbar icon (lib/toolbar.mjs), keep it for the popup with
- * its breakdown (design-20 D7), and pass it on. */
+ * its breakdown (design-20 D7), and pass it on, with the words for the badge's own panel. */
 async function marked(tabId, id, v, details) {
   await tabsReady;
   if (id) tabs.put(tabId, id, { verdict: v, details });
   else tabs.clear(tabId);
   await markTab(chrome.action, tabId, v);
-  return v;
+  return { ...v, panel: badgePanel(v, details) };
 }
 
 // A tab's mark is about what it showed: clear it when the tab navigates (including a page
@@ -192,11 +194,11 @@ async function tabStatus({ tabId, video, opening }) {
   return opening === true ? tabs.open(tabId) : tabs.status(tabId, sessionIdOf(video));
 }
 
-/** A click on a badge: open the popup on that video (docs/extension.md "Details"). The details
- * belong in the popup, which the page can't draw or change, so the page gets only whether it
- * opened. Only for a video this tab reported, in the tab the viewer is looking at. The badge
- * script passes on only clicks the viewer made; a page that got round that could at most show
- * the viewer framemark's own true verdict. */
+/** The badge's panel asks for the full details (docs/extension.md "Details"): open the popup on that
+ * video. The page can't draw or change the popup, and learns only whether it opened. Only for a
+ * video this tab reported, in the tab the viewer is looking at. The badge script passes on only
+ * clicks the viewer made; a page that got round that could at most show the viewer framemark's
+ * own true verdict. */
 async function showDetails(sender, sessionId) {
   const id = sessionIdOf(sessionId), { tab } = sender;
   if (id === null || !tab.active || (sender.frameId ?? 0) !== 0) return { ok: false };

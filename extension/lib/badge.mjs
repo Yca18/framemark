@@ -1,16 +1,20 @@
 // What the in-page badge says (docs/extension.md "Badges"). Only checked verdicts get a badge:
 // green, amber or red. Grey ("no signature", "can't check") draws nothing, so unsigned videos
-// look the way they always did. The badge is a pointer to the popup, not the verdict itself:
-// the page controls everything around it and could draw a fake one, so a click opens framemark's
-// own popup (docs/extension.md "Details"), which the page can't touch. No details in the page.
+// look the way they always did. A click expands the badge into a panel with a row for each claim
+// (docs/extension.md "Details"), in the same words as the popup. The page controls everything
+// around both and could draw fake ones, so the panel says so and ends at framemark's own popup,
+// which the page can't touch.
 //
-// The badge is never drawn on the picture. A "Signed by" label inside the frame is something
+// Neither is ever drawn on the picture. A "Signed by" label inside the frame is something
 // anyone can burn into an unsigned video, so the rule viewers can learn is simple: framemark's
 // verdict sits outside the video (a tab on its top or bottom edge, and the toolbar icon), and
 // anything inside the picture is part of the video.
 
 export const MAX_TEXT = 60;
-export const POPUP_HINT = "Click for the details, in framemark's own popup. framemark never draws inside the video.";
+export const POPUP_HINT = "Click for the details. framemark never draws inside the video.";
+export const PANEL_NOTE = "A web page could fake this panel, but not framemark's own popup.";
+export const PANEL_BUTTON = "Open the full details";
+export const MARKS = { ok: "✓", note: "!", bad: "✗", none: "–" };
 /** On the badge for a few seconds when Chrome won't open the popup. */
 export const TOOLBAR_HINT = "Click the framemark button in Chrome's toolbar";
 const HINT_MS = 5000;
@@ -20,18 +24,21 @@ const LEVELS = ["green", "amber", "red"];
  * so it carries a framemark signature, but nothing has been checked yet. */
 export function checkingView() {
   return { level: "checking", text: "checking…",
-    detail: "This video carries a framemark signature. Checking it now.\n" + POPUP_HINT };
+    detail: "This video carries a framemark signature. Checking it now.\n" + POPUP_HINT,
+    panel: { title: "Checking this video…", lines: ["It carries a framemark signature. Nothing has been checked yet."], rows: [] } };
 }
 
-/** verdict.verdict() output -> { level, text, detail } or null (draw nothing). */
+/** The service worker's answer to a check (verdict.verdict() output, plus `panel`: details.mjs
+ * badgePanel) -> { level, text, detail, panel } or null (draw nothing). */
 export function badgeView(v) {
   if (!v || !LEVELS.includes(v.level) || typeof v.title !== "string") return null;
   const text = v.title.length > MAX_TEXT ? v.title.slice(0, MAX_TEXT - 1).trimEnd() + "…" : v.title;
   const lines = Array.isArray(v.lines) ? v.lines.filter((s) => typeof s === "string") : [];
-  return { level: v.level, text, detail: [...lines, POPUP_HINT].join("\n") };
+  return { level: v.level, text, detail: [...lines, POPUP_HINT].join("\n"), panel: v.panel ?? null };
 }
 
 const COLORS = { green: "#1a7f37", amber: "#a36200", red: "#c62828", checking: "#5d6475" };
+const MUTED = "#5d6475", MARK_COLORS = { ok: COLORS.green, note: COLORS.amber, bad: COLORS.red, none: MUTED };
 export const MIN_VIDEO_PX = 160;
 export const GAP = 2;
 
@@ -64,26 +71,75 @@ export function badgePosition(r, size, view) {
   return null;       // no room outside the picture: draw nothing (the toolbar icon still shows it)
 }
 
+const PANEL_WIDTH = 320, MIN_PANEL_HEIGHT = 160, MARGIN = 8;
+
+const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Where the expanded badge's panel goes: beside the picture `r`, above the badge or below both,
+ * and never over the picture, the badge (`badge`: { top, left, width, height, side }) or another
+ * video (`avoid`: their rects). The first side with room for all of `size`, else the one that shows
+ * most of it (it scrolls), else null: no room outside the picture. prefer: the side it is on now,
+ * kept while it still fits, so the panel doesn't jump. */
+export function panelPosition(r, badge, size, view, { avoid = [], prefer = null } = {}) {
+  const width = Math.min(size.width, view.width), badgeBottom = badge.top + badge.height;
+  const along = Math.max(0, Math.min(r.left, view.width - width));
+  const under = (badge.side === "below" ? badgeBottom : r.bottom) + GAP;
+  const beside = Math.max(MARGIN, Math.min(badge.top, view.height - MARGIN - size.height));
+  const sides = [
+    { side: "above", left: along, room: Math.min(badge.top, r.top) - GAP - MARGIN },
+    { side: "right", left: Math.max(r.right, badge.left + badge.width) + GAP, top: beside, room: view.height - MARGIN - beside },
+    { side: "left", left: Math.min(r.left, badge.left) - GAP - width, top: beside, room: view.height - MARGIN - beside },
+    { side: "below", left: along, top: under, room: view.height - MARGIN - under },
+  ].flatMap(({ side, left, top, room }) => {
+    if (room < Math.min(size.height, MIN_PANEL_HEIGHT) || left < 0 || left + width > view.width) return [];
+    const height = Math.min(size.height, room);
+    const at = { side, left, top: top ?? Math.min(badge.top, r.top) - GAP - height, maxHeight: room };
+    if (at.top < 0) return [];
+    const box = { left, top: at.top, right: left + width, bottom: at.top + height };
+    return avoid.some((o) => overlaps(box, o)) ? [] : [at];
+  });
+  const whole = sides.filter((s) => s.maxHeight >= size.height);
+  return whole.find((s) => s.side === prefer) ?? whole[0]
+    ?? sides.reduce((best, s) => (!best || s.maxHeight > best.maxHeight ? s : best), null);
+}
+
+/** Where a <video>'s picture is on screen (client pixels). */
+const pictureOf = (video) => pictureRect(video.getBoundingClientRect(), video.videoWidth, video.videoHeight,
+  getComputedStyle(video).objectFit || "contain");
+
 /**
  * The badge drawn as a tab on a video's top edge (or bottom edge), outside the picture
  * (badgePosition). It lives in a closed shadow root on its own
  * host element (outside the player, which sites rebuild freely), styled through CSSOM only so
  * no page CSP stops it, and filled with textContent only: titles carry signer-chosen names.
- * It's a real button (Tab, Enter and Space work). onOpen: async () -> { ok }, asks the service
- * worker to open the popup; called only for clicks the viewer made, as a page can make up its own.
+ * It's a real button (Tab, Enter and Space work) that expands into a panel outside the picture
+ * (panelPosition) and collapses again: the badge, Escape, or a click elsewhere. Only the viewer's
+ * own clicks count, as a page can make up its own. onOpen: async () -> { ok }, asks the service
+ * worker to open the popup: from the panel's button, or for the badge itself when there's no room
+ * for a panel. others: () -> the page's other <video>s, which the panel keeps off too.
  */
 export class Badge {
-  constructor(video, doc = document, { onOpen = null, later = (f, ms) => setTimeout(f, ms) } = {}) {
+  constructor(video, doc = document, { onOpen = null, others = () => [], later = (f, ms) => setTimeout(f, ms) } = {}) {
     this.video = video;
     this.onOpen = onOpen;
+    this.others = others;
     this.later = later;
     this.view = null;
     this.hinting = 0;                    // the running TOOLBAR_HINT, 0 for none
     this.doc = doc;
     this.host = null;
     this.pill = null;
+    this.panel = null;                   // { box, title, lines, rows } while expanded, else null
+    this.side = null;                    // the side of the picture the panel is on
     this.frame = 0;
     this.place = this.place.bind(this);
+    this.onKey = (e) => {
+      if (e.key !== "Escape" || !e.isTrusted) return;
+      const inside = e.target === this.host;       // all the page's side of a closed shadow root sees
+      if (inside) e.stopPropagation();             // it closed the panel: not also the page's Escape
+      this.collapse({ focus: inside });
+    };
+    this.onPointer = (e) => { if (e.isTrusted && e.target !== this.host) this.collapse(); };
     this.schedule = () => { this.frame ||= requestAnimationFrame(() => { this.frame = 0; this.place(); }); };
   }
 
@@ -100,9 +156,92 @@ export class Badge {
   draw() {
     const { pill, view } = this;
     if (!pill) return;
-    pill.textContent = this.hinting ? TOOLBAR_HINT : `framemark · ${view.text}`;
+    const text = this.hinting ? TOOLBAR_HINT : `framemark · ${view.text}`;
+    if (this.label.textContent !== text) this.label.textContent = text;
+    this.caret.textContent = this.panel ? "▴" : "▾";
     pill.title = view.detail;
     pill.style.background = COLORS[view.level];
+    pill.setAttribute("aria-expanded", String(this.panel !== null));
+    this.fill();
+  }
+
+  el(tag, style, text) {
+    const e = this.doc.createElement(tag);
+    Object.assign(e.style, style);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /** The view's words in the open panel. Redrawn only when they change, so a selection lasts. */
+  fill() {
+    if (!this.panel) return;
+    const { title = this.view.text, lines = [], rows = [] } = this.view.panel ?? {};
+    const now = JSON.stringify([this.view.level, title, lines, rows]);
+    if (now === this.panel.now) return;
+    this.panel.now = now;
+    this.panel.box.style.borderTop = `4px solid ${COLORS[this.view.level]}`;
+    this.panel.title.textContent = title;
+    this.panel.title.style.color = COLORS[this.view.level];
+    this.panel.lines.replaceChildren(...lines.map((line) => this.el("p", { margin: "4px 0 0", color: MUTED }, line)));
+    this.panel.rows.replaceChildren(...rows.map((r) => {
+      const li = this.el("li", { display: "grid", gridTemplateColumns: "14px 1fr auto", columnGap: "6px", padding: "5px 0",
+        borderTop: "1px solid #e3e6ec" });
+      const mark = this.el("span", { fontWeight: "700", color: MARK_COLORS[r.mark] ?? MUTED }, MARKS[r.mark] ?? MARKS.none);
+      mark.setAttribute("aria-hidden", "true");     // the state says it in words
+      li.append(mark, this.el("span", { fontWeight: "600" }, r.label),
+        this.el("span", { textAlign: "right", color: r.mark === "bad" ? COLORS.red : MUTED }, r.state));
+      if (r.text) li.append(this.el("p", { gridColumn: "2 / 4", margin: "1px 0 0", color: MUTED, overflowWrap: "anywhere" }, r.text));
+      return li;
+    }));
+  }
+
+  /** Show the panel; false when there's no room for it outside the picture. */
+  expand() {
+    if (this.panel) return true;
+    const box = this.el("div", { position: "fixed", boxSizing: "border-box", width: `${Math.min(PANEL_WIDTH, innerWidth)}px`,
+      overflowY: "auto", overscrollBehavior: "contain", padding: "10px 12px", borderRadius: "8px", background: "#fff", color: "#14171f",
+      font: "12px/1.4 system-ui, sans-serif", textAlign: "left", boxShadow: "0 4px 18px rgba(0,0,0,.35)" });
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", "framemark details");
+    const title = this.el("div", { fontWeight: "650", fontSize: "13px", overflowWrap: "anywhere" });
+    const lines = this.el("div", {}), rows = this.el("ul", { listStyle: "none", margin: "8px 0 0", padding: "0" });
+    const button = this.el("button", { font: "600 12px/1.3 system-ui, sans-serif", margin: "6px 0 0", padding: "6px 10px", border: "0",
+      borderRadius: "6px", background: "#3b4fd8", color: "#fff", cursor: "pointer" }, PANEL_BUTTON);
+    button.type = "button";
+    this.keep(button, () => this.open());
+    this.keep(box, null);
+    box.append(title, lines, rows, this.el("p", { margin: "0", padding: "8px 0 0", borderTop: "1px solid #e3e6ec", color: MUTED }, PANEL_NOTE), button);
+    this.panel = { box, title, lines, rows, now: null };
+    this.root.append(box);
+    this.draw();
+    this.place();                          // collapses it again if there's no room
+    if (!this.panel) return false;
+    addEventListener("keydown", this.onKey, { capture: true });
+    addEventListener("pointerdown", this.onPointer, { capture: true });
+    return true;
+  }
+
+  collapse({ focus = false } = {}) {
+    if (!this.panel) return;
+    this.panel.box.style.display = "none";
+    this.panel.box.remove();
+    this.panel = this.side = null;
+    removeEventListener("keydown", this.onKey, { capture: true });
+    removeEventListener("pointerdown", this.onPointer, { capture: true });
+    this.draw();
+    if (focus) this.pill?.focus();
+  }
+
+  toggle() {
+    if (this.panel) this.collapse();
+    else if (!this.expand()) this.open();
+  }
+
+  /** The viewer's own clicks on `e` run `act`. The page's shortcuts mustn't act on them, nor on
+   * keys pressed here (Space pauses on YouTube). */
+  keep(e, act) {
+    e.addEventListener("click", (ev) => { ev.stopPropagation(); if (ev.isTrusted) act?.(); });
+    for (const type of ["keydown", "keypress", "keyup"]) e.addEventListener(type, (ev) => ev.stopPropagation());
   }
 
   async open() {
@@ -129,16 +268,18 @@ export class Badge {
     const root = host.attachShadow({ mode: "closed" });
     const pill = this.doc.createElement("button");
     pill.type = "button";
-    // The page's own shortcuts mustn't act on these too (Space pauses on YouTube).
-    pill.addEventListener("click", (e) => { e.stopPropagation(); if (e.isTrusted) this.open(); });
-    for (const type of ["keydown", "keypress", "keyup"]) pill.addEventListener(type, (e) => e.stopPropagation());
+    this.keep(pill, () => this.toggle());
+    this.label = this.el("span", { minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" });
+    this.caret = this.el("span", { flex: "none" });
+    this.caret.setAttribute("aria-hidden", "true");
+    pill.append(this.label, this.caret);
     Object.assign(pill.style, {
-      display: "inline-block", maxWidth: "min(420px, 80vw)", overflow: "hidden", textOverflow: "ellipsis",
-      whiteSpace: "nowrap", font: "600 12px/1.3 system-ui, sans-serif", color: "#fff",
+      display: "inline-flex", gap: "6px", maxWidth: "min(420px, 80vw)", whiteSpace: "nowrap", font: "600 12px/1.3 system-ui, sans-serif", color: "#fff",
       margin: "0", border: "0", textAlign: "left", padding: "4px 8px", borderRadius: "6px 6px 0 0", boxShadow: "0 1px 3px rgba(0,0,0,.4)",
       cursor: "pointer",
     });
     this.pill = pill;
+    this.root = root;
     root.append(pill);
     host.style.all = "initial";             // no page CSS reaches the host either
     Object.assign(host.style, { position: "fixed", zIndex: "2147483647", top: "0", left: "0", display: "none" });
@@ -156,25 +297,41 @@ export class Badge {
     if (!this.host) return;
     if (!this.video.isConnected) {
       this.host.style.display = "none";
+      this.collapse();
       return;
     }
     // Measure the badge while it's laid out but invisible, then place it.
     Object.assign(this.host.style, { display: "block", visibility: "hidden" });
     const p = this.pill.getBoundingClientRect();
-    const fit = getComputedStyle(this.video).objectFit || "contain";
-    const picture = pictureRect(this.video.getBoundingClientRect(), this.video.videoWidth, this.video.videoHeight, fit);
-    const at = badgePosition(picture, { width: p.width, height: p.height }, { width: innerWidth, height: innerHeight });
+    const picture = pictureOf(this.video), view = { width: innerWidth, height: innerHeight };
+    const at = badgePosition(picture, { width: p.width, height: p.height }, view);
     if (!at) {
       Object.assign(this.host.style, { display: "none", visibility: "visible" });
+      this.collapse();
       return;
     }
+    this.placePanel(picture, { ...at, width: p.width, height: p.height }, view);
     this.pill.style.borderRadius = at.side === "above" ? "6px 6px 0 0" : "0 0 6px 6px";
     Object.assign(this.host.style, { top: `${Math.round(at.top)}px`, left: `${Math.round(at.left)}px`,
       visibility: "visible" });
   }
 
+  placePanel(picture, badge, view) {
+    if (!this.panel) return;
+    const { box } = this.panel, scrolled = box.scrollTop;
+    box.style.maxHeight = "none";
+    const size = box.getBoundingClientRect();
+    const avoid = this.others().filter((v) => v !== this.video).map(pictureOf);
+    const at = panelPosition(picture, badge, { width: size.width, height: Math.ceil(size.height) }, view, { avoid, prefer: this.side });
+    if (!at) { this.collapse(); return; }
+    this.side = at.side;
+    Object.assign(box.style, { top: `${Math.round(at.top)}px`, left: `${Math.round(at.left)}px`, maxHeight: `${Math.floor(at.maxHeight)}px` });
+    box.scrollTop = scrolled;
+  }
+
   clear() {
     if (!this.host) return;
+    this.collapse();
     this.ro?.disconnect();
     removeEventListener("scroll", this.schedule, { capture: true });
     removeEventListener("resize", this.schedule);

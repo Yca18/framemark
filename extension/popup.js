@@ -1,9 +1,11 @@
 // The toolbar popup (docs/extension.md "The popup"): what the badge found on this page and what
-// each part of it rests on ("Details"; a click on a badge opens this popup on that video), where it
+// each part of it rests on ("Details"; the badge's panel opens this popup on its video), where it
 // runs (every website, or this site), and a check of a video file link. Every string from a
 // check is set with textContent: verdicts include creator names and manifest fields chosen by
 // whoever signed the video.
 
+import { MARKS } from "./lib/badge.mjs";
+import { summaryLines } from "./lib/details.mjs";
 import { EVERY_SITE, pageHost } from "./lib/sites.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -33,8 +35,6 @@ function showStatus(level, title, lines = [], { details = null, which = null } =
   $("which").textContent = which ?? "";
   showDetails(details);
 }
-
-const MARKS = { ok: "✓", note: "!", bad: "✗", none: "–" };
 
 /** The breakdown (lib/details.mjs). The technical level is filled in place, so it stays open. */
 function showDetails(d) {
@@ -69,8 +69,7 @@ function idleStatus(seen = null) {
 /** A verdict and its breakdown. The summary keeps only the lines no row below repeats. */
 function showVerdict(v, details = v?.details ?? null, which = null) {
   if (!v) return;
-  const below = new Set((details?.rows ?? []).flatMap((r) => r.lines));
-  const lines = (Array.isArray(v.lines) ? v.lines : []).filter((line) => !below.has(line));
+  const lines = summaryLines(v, details);
   showStatus(VERDICT.includes(v.level) ? v.level : "idle", v.title ?? "Couldn't check this video", lines, { details, which });
 }
 
@@ -119,7 +118,7 @@ async function tick() {
   if (!s?.verdict) { idleStatus(s?.seen ?? null); return; }
   showVerdict(s.verdict, s.details, !s.several ? null : s.clicked
     ? "More than one video was checked on this page. This is the one you clicked."
-    : "More than one video was checked on this page. This is the latest: click a video's badge to see that one.");
+    : "More than one video was checked on this page. This is the latest: open the details from a video's badge to see that one.");
 }
 
 // "Check videos on all websites": Chrome's prompt for the optional https://*/* permission, then
