@@ -496,7 +496,7 @@ key. The attester's key is itself known in the registry. Verifier UIs show a rev
 can be revoked like keys.
 
 For `domain` and `account`, the CLI prints "domain verified" or "account verified". The Chrome
-extension stopped after 0.3.0, because the label doesn't say who verified it: its titles read
+extension stopped in 0.4.0, because the label doesn't say who verified it: its titles read
 "signed by example.org" or "signed by @handle on Twitch", and a click on the badge says that
 framemark checked it, how and when (docs/extension.md, "Details").
 

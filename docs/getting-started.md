@@ -40,7 +40,7 @@ tampered, shuffled and trimmed copies of the same public-domain launch footage.
 - **Gray, "No framemark signature found":** nothing to check. The video was never signed, or
   its signature didn't survive. Most videos online aren't signed yet.
 
-**Click the badge for the details** (extension versions after 0.3.0). It opens next to the video
+**Click the badge for the details** (extension 0.4.0 or later). It opens next to the video
 and says what was checked, and by whom:
 
 - **Picture and Sound:** whether they match what was signed. Your own computer checks this.

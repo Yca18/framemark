@@ -8,7 +8,7 @@ signed video should show a green badge, a trimmed one amber, and a tampered one 
 on a signed video played at 720p or below, and gray on a dctmark center swap. The
 [picture and sound](#picture-and-sound) videos need 0.3.0.
 
-Version 0.3.0 adds "· domain verified" after the name in a badge. Later versions leave it out:
+Version 0.3.0 adds "· domain verified" after the name in a badge. Version 0.4.0 leaves it out:
 a click on the badge says who checked the domain, how and when.
 
 ## Picture and sound

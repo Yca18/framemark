@@ -14,10 +14,12 @@ python3 extension/tools/package.py # writes dist/framemark-extension-<version>.z
 ```
 
 Or download the `extension-zip` artifact from the latest green `tests` run on `main` (job
-"extension WASM"); it is built from that commit's source. `package.py` refuses a stale WASM
-(its `.source-sha256` must match `verifier.c` and `tables.h`) and a stale
-`watch.js`, and the zip is byte-for-byte reproducible, so a local build of the same commit
-gives the same file. Each upload needs a higher `version` in `extension/manifest.json`.
+"extension zip"); it is built from that commit's source. **Upload that one:** its hash is the one
+in extension.md. The zip is byte-for-byte reproducible with the same compiler, but another clang,
+such as Apple's, compiles a slightly different `verifier.wasm` from the same source, and so a
+different zip. `package.py` refuses a stale WASM (its `.source-sha256` must match `verifier.c`
+and `tables.h`) and a stale `watch.js`. Each upload needs a higher `version` in
+`extension/manifest.json`.
 
 ## Store listing tab
 
@@ -42,6 +44,7 @@ Publishers sign their videos frame by frame with framemark. This extension check
   – Caution: signed, with a caveat (cropped, sound muted in places, identity not current, a lookalike name).
   – Failed: frames were edited, cut or replaced since signing, or the sound was replaced or dubbed.
   Unsigned videos look exactly as they always did.
+• Click a badge to see what was checked, and by whom: the picture and sound (your computer), who the signer is (framemark), and the public record.
 • Prefer fewer permissions? Leave that off and turn framemark on for one site at a time from the toolbar button. Either way the badge sits on the player's edge, with a mark on the toolbar button: framemark never draws inside the picture, so a "Signed by" label inside a video is part of the video, not from us. Nothing runs on a site until you turn it on.
 • Paste a link to a video file to check it too.
 
@@ -62,8 +65,8 @@ cropped to 1280×800, with the popup open where it applies):
 
 1. The in-page badge on a signed video on YouTube (the Earth A dctmark example,
    https://youtu.be/dF-NYPY5GVs): the green tab on the player's top edge (outside the picture,
-   never on it), the ✓ on the toolbar icon, and the badge's tooltip visible. For versions after
-   0.3.0: the badge clicked, with its panel open, instead of the tooltip.
+   never on it), the ✓ on the toolbar icon, and the badge's tooltip visible. From
+   0.4.0: the badge clicked, with its panel open, instead of the tooltip.
 2. The same video with the popup open: the green "Picture and sound signed by …" card (once a
    demo video signed with sound is up; until then "Picture signed by …"), "Check videos on all
    websites" on.

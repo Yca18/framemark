@@ -485,7 +485,7 @@ player's own fullscreen mode; players in cross-origin iframes (embeds) aren't wa
 
 ### Details
 
-*In versions after 0.3.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
+*From version 0.4.0. In 0.3.0 the badge isn't clickable, and the popup shows the verdict
 without the rows.*
 
 A browser's padlock gives a short answer, and its certificate view says who vouches for what.

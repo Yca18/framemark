@@ -7,6 +7,7 @@ Publishers sign their videos frame by frame with framemark. This extension check
   – Caution: signed, with a caveat (cropped, sound muted in places, identity not current, a lookalike name).
   – Failed: frames were edited, cut or replaced since signing, or the sound was replaced or dubbed.
   Unsigned videos look exactly as they always did.
+• Click a badge to see what was checked, and by whom: the picture and sound (your computer), who the signer is (framemark), and the public record.
 • Prefer fewer permissions? Leave that off and turn framemark on for one site at a time from the toolbar button. Either way the badge sits on the player's edge, with a mark on the toolbar button: framemark never draws inside the picture, so a "Signed by" label inside a video is part of the video, not from us. Nothing runs on a site until you turn it on.
 • Paste a link to a video file to check it too.
 

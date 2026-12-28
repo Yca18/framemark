@@ -32,7 +32,7 @@ the witness keys pinned. If you'd like to run a witness or a mirror, open an iss
 
 The extension checks framemark videos as people watch them, on any site the user turns it on
 for: a badge on the player's edge, kept up to date while the video plays, and the verdict in
-its toolbar popup. After 0.3.0, a click on the badge shows each claim and who checked it
+its toolbar popup. From 0.4.0, a click on the badge shows each claim and who checked it
 (docs/extension.md, "Details"). It's [in the Chrome Web Store](https://chromewebstore.google.com/detail/framemark/oidcgmdcclcmgnbkncjkbbdoanmliieg) since 2026-12-13, and its code is
 in `extension/`. It can't verify DRM-protected video, and phones need P9.
 
@@ -164,7 +164,7 @@ it reaches them, and they ease with adoption or better techniques. More are welc
   rewrite history. It can withhold answers, and it could log a false key for a domain: that
   would be public, but clients would accept it. Independent witnesses and mirrors (#14),
   witnesses that repeat the domain check (#29) and more identity authorities (#33) spread that
-  trust over time. The Chrome extension shows this to viewers (after 0.3.0): a click on the badge
+  trust over time. The Chrome extension shows this to viewers (from 0.4.0): a click on the badge
   says that framemark checked the identity and that they rely on it, and that independent
   witnesses are "Not available yet".
 - **Smaller:** a stolen key signs fakes until it's revoked (#25); re-filming a screen loses the
