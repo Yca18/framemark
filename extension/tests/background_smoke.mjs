@@ -12,12 +12,16 @@ const scriptResults = [];          // queued results for executeScript calls wit
 const sent = [];
 const marks = [];                  // toolbar icon calls (lib/toolbar.mjs)
 const tabListeners = [];
+const session = new Map();         // chrome.storage.session: what the popup shows for each tab
+const popup = { calls: [], fail: [] };
 globalThis.chrome = {
   action: {
     setBadgeText: async (o) => { marks.push(["text", o.tabId, o.text]); },
     setBadgeBackgroundColor: async (o) => { marks.push(["color", o.tabId, o.color]); },
     setTitle: async (o) => { marks.push(["title", o.tabId, o.title]); },
+    openPopup: async (o) => { popup.calls.push(["open", o]); if (popup.fail.length) throw new Error(popup.fail.shift()); },
   },
+  windows: { update: async (id, o) => { popup.calls.push(["focus", id, o]); } },
   tabs: { onUpdated: { addListener: (f) => tabListeners.push(f) } },
   runtime: {
     id: "self",
@@ -27,7 +31,8 @@ globalThis.chrome = {
     getURL: (p) => `chrome-extension://self/${p}`,
     sendMessage: async (msg) => { sent.push(msg); return msg.type === "check-screen" ? { kind: "protected" } : null; },
   },
-  storage: { local: { get: async (k) => ({ [k]: storage.get(k) }), set: async (o) => { for (const [k, v] of Object.entries(o)) storage.set(k, v); } } },
+  storage: { local: { get: async (k) => ({ [k]: storage.get(k) }), set: async (o) => { for (const [k, v] of Object.entries(o)) storage.set(k, v); } },
+    session: { get: async (k) => ({ [k]: structuredClone(session.get(k)) }), set: async (o) => { for (const [k, v] of Object.entries(o)) session.set(k, structuredClone(v)); } } },
   scripting: {
     executeScript: async (call) => {
       calls.push(["inject", call.target?.tabId, call.files ?? null]);
@@ -104,6 +109,26 @@ out.stateBad = await ask({ type: "page-state", state: "green" }, PAGE);
 out.stateFromPopup = await ask({ type: "page-state", state: "unsigned" });
 out.statusFromPage = await ask({ type: "tab-status", tabId: 3 }, PAGE);
 out.tabVerdictFromPage = await ask({ type: "tab-verdict", tabId: 3 }, PAGE);
+// A click on a badge opens the popup on that video: only for a video this tab reported, only from
+// the tab the viewer is looking at, and only through the content script.
+const VIDEO = "0123abcd-1111", OTHER = "0123abcd-2222";
+const TAB = { id: "self", url: PAGE.url, frameId: 0, tab: { id: 8, active: true, windowId: 21 } };
+await ask({ type: "page-state", state: "checking", session: VIDEO }, TAB);
+await ask({ type: "page-state", state: "checking", session: OTHER }, TAB);
+const show = async (sess, sender = TAB) => { popup.calls.length = 0; return { reply: await ask({ type: "show-details", session: sess }, sender), calls: popup.calls.splice(0) }; };
+out.showUnknown = await show("0123abcd-9999");
+out.showBad = await show({ evil: 1 });
+out.showOtherTab = await show(VIDEO, { ...TAB, tab: { ...TAB.tab, id: 9 } });
+out.showBackground = await show(VIDEO, { ...TAB, tab: { ...TAB.tab, active: false } });
+out.showFrame = await show(VIDEO, { ...TAB, frameId: 4 });
+out.showFromPopup = await ask({ type: "show-details", session: VIDEO });
+out.showForeign = await ask({ type: "show-details", session: VIDEO }, { ...TAB, id: "someone-else" });
+out.show = await show(VIDEO);
+out.showStatus = await ask({ type: "tab-status", tabId: 8, opening: true });
+popup.fail = ["Cannot show popup for an inactive window."];
+out.showInactive = await show(VIDEO);
+popup.fail = ["no", "no"];
+out.showFails = await show(VIDEO);
 // The toolbar mark: a page may clear its own tab's mark, and navigating clears it too.
 marks.length = 0;
 out.clearMark = await ask({ type: "clear-mark" }, PAGE);

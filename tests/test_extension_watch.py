@@ -190,7 +190,7 @@ def test_badge_shows_only_checked_verdicts_and_keeps_text_short():
     ])["badges"]
     assert got[0] is None and got[4] is None and got[5] is None   # grey and unknown: nothing drawn
     assert got[1] == {"level": "green", "text": "Signed by alice.example · domain verified",
-                      "detail": "Checked 80 frames.\nClick the framemark button for the full check. "
+                      "detail": "Checked 80 frames.\nClick for the details, in framemark's own popup. "
                                 "framemark never draws inside the video."}
     assert got[2]["level"] == "red" and got[2]["text"] == "Changed since signing"
     assert len(got[3]["text"]) <= 60 and got[3]["text"].endswith("…")
@@ -245,7 +245,7 @@ def test_badge_element_uses_text_only_and_cleans_up():
     assert got["shown"] == {
         "tag": "framemark-badge", "mode": "closed",
         "text": "framemark · Signed by <b>x</b>",                 # as text, never markup
-        "title": "one\nClick the framemark button for the full check. framemark never draws inside the video.",
+        "title": "one\nClick for the details, in framemark's own popup. framemark never draws inside the video.",
         "display": "block", "top": "76px", "left": "50px", "all": "initial",     # above the top-left corner
         "background": "#1a7f37", "listeners": ["resize", "scroll"],
         "visibility": "visible", "radius": "6px 6px 0 0",
@@ -255,6 +255,26 @@ def test_badge_element_uses_text_only_and_cleans_up():
     assert got["small"] == "none" and got["offscreen"] == "none"
     assert got["replaced"] == 1                                 # one badge per video, never two
     assert got["cleared"] == {"children": 0, "listeners": []}
+
+
+def test_a_click_on_the_badge_opens_the_popup():
+    """The details open in framemark's own popup, never in the page (docs/extension.md "Details").
+    A page can make up a click, so only the viewer's own counts."""
+    got = _run({})["badgeElement"]
+    assert got["element"] == {"tag": "button", "type": "button"}       # Tab, Enter and Space work
+    assert got["untrusted"] == 0 and got["trusted"] == 1
+    assert got["clickStopped"] is True and got["keyStopped"] is True    # Space doesn't also pause the video
+    assert got["textAfterOpen"] == "framemark · Signed by <b>x</b>"      # nothing added to the badge
+    # If Chrome won't open the popup, say where it is, then go back to the verdict.
+    assert got["fallback"] == got["duringFallback"] == "Click the framemark button in Chrome's toolbar"
+    assert got["afterFallback"] == {"text": "framemark · Changed since signing", "background": "#c62828"}
+
+
+def test_a_new_verdict_updates_the_badge_in_place():
+    """A followed video gets a verdict every 2 s: rebuilding the button each time would lose a
+    click half way through, and keyboard focus."""
+    got = _run({})["badgeElement"]
+    assert got["sameButton"] is True and got["replaced"] == 1
 
 
 def test_the_popup_switches_one_https_host_at_a_time():

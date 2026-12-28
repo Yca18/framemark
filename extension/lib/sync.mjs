@@ -16,7 +16,7 @@ import {
   evaluateKey, keyIdFor, normalizeCreatorId, prepareSignatures, withKeyEvent,
 } from "./registry.mjs";
 import * as C from "./constants.mjs";
-import { Checkpoint, ProofError, leafHashSync, nodeHashSync } from "./translog.mjs";
+import { Checkpoint, ProofError, leafHashSync, nodeHashSync, verifyInclusionSync } from "./translog.mjs";
 
 export class SyncError extends Error {}           // the registry answered, and it doesn't verify
 export class SyncUnavailable extends Error {}     // couldn't reach it
@@ -288,6 +288,64 @@ export class LogMirror {
     const anchored = evaluateKey(current, publicKeyB64, { policy: this.policy, now: at, anchor });
     if (!C.TRUSTED_STATUSES.includes(anchored)) return [anchored, null];
     return [anchored, withKeyEvent(anchor, current, publicKeyB64)];
+  }
+
+  // -- what the answers rest on, for the popup's breakdown (details.mjs). Never decides a status.
+
+  /** The log copy: its size, when its head was signed, and how many signatures on that head aren't
+   * the log's own (witness cosignatures; this extension pins no witness keys, so it checks none). */
+  logEvidence() {
+    if (!this.checkpoint) return null;
+    const own = keyIdFor(this.logKeyB64);
+    const others = new Set(this.checkpoint.signatures.map((s) => s?.key_id).filter((k) => typeof k === "string" && k !== own));
+    return { size: this.size, timestamp: this.checkpoint.timestamp, cosigned: others.size };
+  }
+
+  /** { log, key: { id, index, added_at } | null, proof | null, video: { index, logged_at } | null }
+   * for one video: its key's entry, the identity check the creator's standing rests on, and the
+   * entry that anchors the video itself. */
+  evidence(creatorId, publicKeyB64, sealDigest, { now = Date.now() } = {}) {
+    const out = { log: this.logEvidence(), key: null, proof: null, video: null };
+    const state = this.state(creatorId)?.settled(PyDateTime.nowUtc(now));
+    if (!state) return out;
+    const info = state.keyFor(publicKeyB64);
+    if (info) out.key = { id: info.key_id, index: info.added_index, added_at: info.added_at };
+    out.proof = this._proofOf(state, info?.key_id ?? null);
+    out.video = this._entryOf(state.creator_id, info?.key_id ?? null, sealDigest);
+    return out;
+  }
+
+  /** The log entry whose identity proof set the creator's `verified_at`: the registration, or the
+   * latest re-check that passed. same_key: it names the key in question, not another of theirs. */
+  _proofOf(state, kid) {
+    const chain = this.chains.get(state.creator_id) ?? [];
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const [index, leaf] = chain[i];
+      const entry = loadsUtf8(unb64(leaf)), proof = get(entry, "proof");
+      if (get(entry, "logged_at") !== state.verified_at || !isDict(proof) || typeof get(proof, "method") !== "string") continue;
+      const text = (k) => (typeof get(proof, k) === "string" ? proof[k] : null);
+      return { method: proof.method, checked_at: text("checked_at") ?? state.verified_at, index,
+        at: text("name") ?? text("url"), same_key: get(proof, "key_id") === kid };
+    }
+    return null;
+  }
+
+  /** The first entry in the log that names this seal, by this key: the seal hash must be in the
+   * batch the signed record commits to, as the list served beside an entry isn't in the log. */
+  _entryOf(cid, kid, sealDigest) {
+    const list = [...(this.anchors.get(hex(sealDigest)) ?? [])].sort((a, b) => a.index - b.index);
+    for (const a of list) {
+      const entry = loadsUtf8(unb64(a.leaf)), record = entry.record;
+      if (record.creator_id !== cid || record.key_id !== kid) continue;
+      try {
+        const leaves = a.seal_hashes.map((h) => leafHashSync(unhex(h))), at = a.seal_hashes.indexOf(hex(sealDigest));
+        verifyInclusionSync(leaves[at], at, Number(record.size), inclusionPath(leaves, at), unhex(record.root));
+      } catch {
+        continue;
+      }
+      return { index: a.index, logged_at: entry.logged_at };
+    }
+    return null;
   }
 
   identity(creatorId, { now = Date.now() } = {}) {

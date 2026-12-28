@@ -180,6 +180,17 @@ def test_honest_copies_keep_their_verdicts(got):
     assert (v["level"], v["title"]) == ("grey", "No framemark signature found") and v["requested"] == []
 
 
+def test_a_breakdown_that_cannot_be_read_never_changes_a_verdict(got):
+    """Every case here runs with log entries the popup's breakdown can't read (nomatch.mjs). The
+    verdicts stay what they are, and the popup says the record couldn't be read."""
+    v = got["re-encode"]
+    assert (v["level"], v["title"]) == ("green", f"Picture signed by {CID}")
+    assert v["rows"]["picture"][0] == "Matches"
+    assert v["rows"]["record"] == ["Couldn't check", "framemark's public record couldn't be read for this video."]
+    assert got["middle swapped"]["level"] == "red"
+    assert got["middle swapped"]["rows"]["picture"][0] == "Doesn't match"
+
+
 @pytest.mark.parametrize("name", ["corner logo", "corner logo, joined late"])
 def test_a_corner_logo_partly_matches(got, name):
     """Every frame matches by its tiles only. Joined late, the first frame used to be read as out

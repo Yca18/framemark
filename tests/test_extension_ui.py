@@ -188,11 +188,12 @@ def test_badge_script_runs_only_where_the_user_switched_it_on():
     assert got["tabVerdict"] is None and got["tabVerdictFromPage"] == "ignored"
     # The popup's "This video isn't signed" / "Checking this video…": from the page's own reports.
     assert got["stateUnsigned"] == {"ok": True}
-    assert got["statusUnsigned"] == {"verdict": None, "seen": "unsigned"}
-    assert got["statusChecking"] == {"verdict": None, "seen": "checking"}      # checking outranks unsigned
+    none = {"verdict": None, "details": None, "seen": None, "video": None, "clicked": False, "several": False}
+    assert got["statusUnsigned"] == {**none, "seen": "unsigned"}
+    assert got["statusChecking"] == {**none, "seen": "checking"}      # checking outranks unsigned
     assert got["stateBad"] == {"ok": False}
     assert got["stateFromPopup"] == "ignored" and got["statusFromPage"] == "ignored"
-    assert got["statusAfterClear"] == {"verdict": None, "seen": None}
+    assert got["statusAfterClear"] == none
     # The toolbar mark (lib/toolbar.mjs): a page clears only its own tab's mark; an extension page
     # has no tab to clear; navigation clears the tab's mark; other tab updates leave it.
     default = "Check this video's framemark signature"
@@ -202,3 +203,28 @@ def test_badge_script_runs_only_where_the_user_switched_it_on():
     assert got["navigateCalls"] == [["text", 5, ""], ["title", 5, default]]
     # An unreadable page check ("Nothing to check") is grey: it clears the mark, never sets one.
     assert got["pageFrames"]["level"] not in ("green", "amber", "red")
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_a_badge_click_opens_the_popup_on_that_video():
+    """chrome.action.openPopup from the service worker, for the clicked badge's own video. The page
+    never gets the details: only whether the popup opened."""
+    got = _smoke()
+    refused = {"reply": {"ok": False}, "calls": []}
+    for k in ("showUnknown", "showBad", "showOtherTab", "showBackground", "showFrame"):
+        assert got[k] == refused, k
+    assert got["showFromPopup"] == "ignored" and got["showForeign"] == "ignored"
+    assert got["show"] == {"reply": {"ok": True}, "calls": [["open", {"windowId": 21}]]}
+    assert got["showStatus"]["video"] == "0123abcd-1111" and got["showStatus"]["clicked"] is True
+    # Chrome refuses for a window that isn't active yet: focus the one that was clicked, once.
+    assert got["showInactive"] == {"reply": {"ok": True}, "calls": [
+        ["open", {"windowId": 21}], ["focus", 21, {"focused": True}], ["open", {"windowId": 21}]]}
+    assert got["showFails"]["reply"] == {"ok": False}
+
+
+def test_the_popup_has_a_place_for_the_details():
+    """The rows and the technical level are framemark's own popup, filled with textContent."""
+    html, js = (EXT / "popup.html").read_text(), (EXT / "popup.js").read_text()
+    assert 'id="rows"' in html and "<summary>Technical details</summary>" in html
+    assert "details" not in (EXT / "watch-entry.js").read_text().replace("show-details", "")   # never sent to the page
+    assert "textContent" in js and "innerHTML" not in js

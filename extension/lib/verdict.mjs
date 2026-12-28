@@ -79,20 +79,21 @@ export const SOUND_NOTE = "Only the picture is checked, not the sound: the audio
 /** Format 5 from tab capture: the capture has the tab's sound mixed in, so it isn't compared. */
 export const SOUND_UNCHECKED = "The sound isn't checked from a tab capture.";
 
-const ranges = (list) => list.slice(0, 3).map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", ") + (list.length > 3 ? " and more" : "");
+/** "0:09–0:14, 0:20–0:22": where in the video, the first three. */
+export const clockRanges = (list) => list.slice(0, 3).map(([a, b]) => `${clock(a)}–${clock(b)}`).join(", ") + (list.length > 3 ? " and more" : "");
 
 /** Format 5, a sound that fails: the red verdict, or null. The picture matched to get here. */
 function soundRed(sound, cid) {
   if (!sound) return null;
   if (sound.status === "changed") {
     return { level: "red", title: "Sound changed since signing",
-      lines: [`The picture matches what ${cid} signed, but the sound doesn't at ${ranges(sound.changed)}: `
+      lines: [`The picture matches what ${cid} signed, but the sound doesn't at ${clockRanges(sound.changed)}: `
         + "words may have been replaced, cut or dubbed."] };
   }
   if (sound.status === "out_of_sync") {
     return { level: "red", title: "Sound changed since signing",
       lines: [`The picture matches what ${cid} signed, but the sound is out of sync with it at `
-        + `${ranges(sound.shifted)}: something was cut from it or added to it.`] };
+        + `${clockRanges(sound.shifted)}: something was cut from it or added to it.`] };
   }
   if (sound.status === "added") {
     return { level: "red", title: "Sound added since signing",
@@ -103,14 +104,14 @@ function soundRed(sound, cid) {
 
 /** Format 5, a picture that fails: what the sound check found too, so a red badge doesn't drop it. */
 function soundAlso(sound) {
-  if (sound?.status === "changed") return [`The sound doesn't match either, at ${ranges(sound.changed)}.`];
-  if (sound?.status === "out_of_sync") return [`The sound is out of sync too, at ${ranges(sound.shifted)}.`];
+  if (sound?.status === "changed") return [`The sound doesn't match either, at ${clockRanges(sound.changed)}.`];
+  if (sound?.status === "out_of_sync") return [`The sound is out of sync too, at ${clockRanges(sound.shifted)}.`];
   if (sound?.status === "added") return ["The video was signed without sound, and this copy has sound."];
   return [];
 }
 
 /** Format 5, a sound that doesn't fail: the line for it, and whether the title may say "and sound". */
-function soundLines(sound) {
+export function soundLines(sound) {
   if (!sound) return { lines: [SOUND_NOTE], both: false };
   const s = Math.round(sound.seconds ?? 0);
   const secs = s ? ` (about ${s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`} checked)` : "";
@@ -125,10 +126,17 @@ function soundLines(sound) {
         ? { lines: ["This copy has no sound, so there was none to check."], both: false }
         : { lines: ["Signed without sound, and this copy has none."], both: true };
     case "muted":
-      return { lines: [`The sound is muted at ${ranges(sound.muted)}, so what was said there wasn't checked. `
+      return { lines: [`The sound is muted at ${clockRanges(sound.muted)}, so what was said there wasn't checked. `
         + "The rest matches what was signed."], both: false, amber: true };
     default: return { lines: ["Checking the sound…"], both: false };
   }
+}
+
+/** How much was compared: "Checked 80 frames (about 10 s of video)." */
+export function coverageLine(check, seconds) {
+  const s = Math.round(seconds ?? 0);
+  const secs = !s ? "" : s < 60 ? ` (about ${s} s of video)` : ` (about ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} of video)`;
+  return `Checked ${plural(check.checked, "frame")}${secs}${check.complete ? ", through the end" : ""}.`;
 }
 
 export function verdict(v) {
@@ -265,10 +273,6 @@ function verdictOf(v) {
     if (v.derived.level === "noted") level = "amber";
     lines.push(`${v.derived.label}.`);
   }
-  if (check) {
-    const s = Math.round(v.seconds ?? 0);
-    const secs = !s ? "" : s < 60 ? ` (about ${s} s of video)` : ` (about ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} of video)`;
-    lines.push(`Checked ${plural(check.checked, "frame")}${secs}${check.complete ? ", through the end" : ""}.`);
-  }
+  if (check) lines.push(coverageLine(check, v.seconds));
   return { level, title, lines };
 }

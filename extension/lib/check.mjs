@@ -23,6 +23,7 @@ import { fetchRows, queryFor, rank } from "./frameindex.mjs";
 import { sealDigestOf } from "./sync.mjs";
 import { hex } from "./crypto.mjs";
 import { checkDerived } from "./derived.mjs";
+import { details } from "./details.mjs";
 import { similarCreators, verdict } from "./verdict.mjs";
 
 export const LIST_FORMAT = "framemark-manifest-list/1";
@@ -126,7 +127,8 @@ export async function checkFrames(rawFrames, opts) {
 /** checkFrames, plus the session a video's later frames are checked against (continueSession,
  * docs/design-20-continuous-badges.md D3): the chosen manifest, its key status and identity,
  * and the frame checker's place in the signed video. ``session`` is null unless a manifest was
- * chosen. ``tagReads``: the badge watcher's scan reads before these frames, counted toward the
+ * chosen (its breakdown for the popup is sessionDetails; a tag no signed video matches has one too,
+ * as ``details``). ``tagReads``: the badge watcher's scan reads before these frames, counted toward the
  * MIN_TAG_FRAMES gate with the frames' own (capture.tagReads drops a malformed list). */
 export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedded = null, now = Date.now(), screen = false,
   media = null, verifier = null, frameLookup = false, tagReads = [] }) {
@@ -179,7 +181,7 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
       // A tag read on MIN_TAG_FRAMES frames, a signed video registered under it, and frames that
       // match none: what `framemark verify` calls FAIL. Red, naming no one (tags are 16 bits
       // and anyone can burn one in); with nothing else to check against, the check ends here.
-      return none(verdict({ kind: "no_match", screen, tag }));
+      return { ...none(verdict({ kind: "no_match", screen, tag })), details: readable(() => details({ kind: "no_match", tag, log: readable(() => mirror.logEvidence()) })) };
     }
     if (m === null) {
       return none(verdict({ kind: "no_signature",
@@ -212,9 +214,11 @@ export async function checkFramesSession(rawFrames, { mirror, fetchJson, embedde
   };
   // Format 5: the badge script checks the sound too (sound.mjs), against this session.
   const sound = m.signsAudio && !screen ? newSound(m.audioPresent) : null;
-  const session = { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false, sound, check };
+  const seal = await sealDigestOf(m), evidence = readable(() => mirror.evidence(m.creatorId, m.publicKeyB64, seal, { now }));
+  const session = { tag: vtag, facts, bars, sampled, core, screen, fromStart: ends.fromStart ?? false, sound, check,
+    evidence, soundWanted: false, warning: null };
   const out = verdict({ kind: "checked", ...facts, check, seconds, sound: soundView(session) });
-  if (sound && wantsSound(out, check)) out.soundCheck = true;
+  if (sound && wantsSound(out, check)) out.soundCheck = session.soundWanted = true;
   return { verdict: out, session };
 }
 
@@ -229,6 +233,24 @@ export function wantsSound(out, check) {
 function soundView(session) {
   if (!session.facts.manifest.signsAudio) return null;
   return session.screen ? { status: "unchecked" } : soundSummary(session.sound);
+}
+
+/** The popup's breakdown only explains a verdict, so nothing it trips over may change one: an
+ * exception here would otherwise turn a red badge into a gray "Couldn't check". */
+function readable(read) {
+  try {
+    return read();
+  } catch (e) {
+    console.warn("framemark: the details couldn't be read:", e);
+    return null;
+  }
+}
+
+/** The popup's breakdown of a session's verdict so far (details.mjs). Never sent to the page. */
+export function sessionDetails(session) {
+  return readable(() => details({ kind: "checked", ...session.facts, check: session.check, seconds: session.sampled.seconds,
+    sound: soundView(session), soundWanted: session.soundWanted, evidence: session.evidence, tag: session.tag,
+    warning: session.warning }));
 }
 
 /** What the badge script compares a video's sound with (sound.mjs SoundBlocks), or null. */

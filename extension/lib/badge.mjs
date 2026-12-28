@@ -1,8 +1,8 @@
 // What the in-page badge says (docs/extension.md "Badges"). Only checked verdicts get a badge:
 // green, amber or red. Grey ("no signature", "can't check") draws nothing, so unsigned videos
 // look the way they always did. The badge is a pointer to the popup, not the verdict itself:
-// the page controls everything around it and could draw a fake one, so its tooltip sends the
-// viewer to the toolbar button, which the page can't touch.
+// the page controls everything around it and could draw a fake one, so a click opens framemark's
+// own popup (docs/extension.md "Details"), which the page can't touch. No details in the page.
 //
 // The badge is never drawn on the picture. A "Signed by" label inside the frame is something
 // anyone can burn into an unsigned video, so the rule viewers can learn is simple: framemark's
@@ -10,7 +10,10 @@
 // anything inside the picture is part of the video.
 
 export const MAX_TEXT = 60;
-export const POPUP_HINT = "Click the framemark button for the full check. framemark never draws inside the video.";
+export const POPUP_HINT = "Click for the details, in framemark's own popup. framemark never draws inside the video.";
+/** On the badge for a few seconds when Chrome won't open the popup. */
+export const TOOLBAR_HINT = "Click the framemark button in Chrome's toolbar";
+const HINT_MS = 5000;
 const LEVELS = ["green", "amber", "red"];
 
 /** The badge while a signed video's first verdict is on its way (design-20 D1): its tag was read,
@@ -66,10 +69,16 @@ export function badgePosition(r, size, view) {
  * (badgePosition). It lives in a closed shadow root on its own
  * host element (outside the player, which sites rebuild freely), styled through CSSOM only so
  * no page CSP stops it, and filled with textContent only: titles carry signer-chosen names.
+ * It's a real button (Tab, Enter and Space work). onOpen: async () -> { ok }, asks the service
+ * worker to open the popup; called only for clicks the viewer made, as a page can make up its own.
  */
 export class Badge {
-  constructor(video, doc = document) {
+  constructor(video, doc = document, { onOpen = null, later = (f, ms) => setTimeout(f, ms) } = {}) {
     this.video = video;
+    this.onOpen = onOpen;
+    this.later = later;
+    this.view = null;
+    this.hinting = 0;                    // the running TOOLBAR_HINT, 0 for none
     this.doc = doc;
     this.host = null;
     this.pill = null;
@@ -78,19 +87,56 @@ export class Badge {
     this.schedule = () => { this.frame ||= requestAnimationFrame(() => { this.frame = 0; this.place(); }); };
   }
 
+  /** Show `view`, or nothing (null). A badge already there is changed in place: a followed video
+   * gets a verdict every 2 s, and a new button each time would drop a click or keyboard focus. */
   show(view) {
-    this.clear();
-    if (!view) return;
+    if (!view) { this.clear(); return; }
+    this.view = view;
+    if (!this.host) this.build();
+    this.draw();
+    this.place();
+  }
+
+  draw() {
+    const { pill, view } = this;
+    if (!pill) return;
+    pill.textContent = this.hinting ? TOOLBAR_HINT : `framemark · ${view.text}`;
+    pill.title = view.detail;
+    pill.style.background = COLORS[view.level];
+  }
+
+  async open() {
+    let reply = null;
+    try {
+      reply = await this.onOpen?.();
+    } catch {
+      // the service worker or the extension is gone (an update): point to the toolbar
+    }
+    if (reply?.ok || !this.host) return;
+    const hint = this.hinting = {};
+    this.draw();
+    this.place();
+    this.later(() => {
+      if (this.hinting !== hint) return;
+      this.hinting = 0;
+      this.draw();
+      this.place();
+    }, HINT_MS);
+  }
+
+  build() {
     const host = this.doc.createElement("framemark-badge");
     const root = host.attachShadow({ mode: "closed" });
-    const pill = this.doc.createElement("span");
-    pill.textContent = `framemark · ${view.text}`;
-    pill.title = view.detail;
+    const pill = this.doc.createElement("button");
+    pill.type = "button";
+    // The page's own shortcuts mustn't act on these too (Space pauses on YouTube).
+    pill.addEventListener("click", (e) => { e.stopPropagation(); if (e.isTrusted) this.open(); });
+    for (const type of ["keydown", "keypress", "keyup"]) pill.addEventListener(type, (e) => e.stopPropagation());
     Object.assign(pill.style, {
       display: "inline-block", maxWidth: "min(420px, 80vw)", overflow: "hidden", textOverflow: "ellipsis",
       whiteSpace: "nowrap", font: "600 12px/1.3 system-ui, sans-serif", color: "#fff",
-      background: COLORS[view.level], padding: "4px 8px", borderRadius: "6px 6px 0 0", boxShadow: "0 1px 3px rgba(0,0,0,.4)",
-      cursor: "help",
+      margin: "0", border: "0", textAlign: "left", padding: "4px 8px", borderRadius: "6px 6px 0 0", boxShadow: "0 1px 3px rgba(0,0,0,.4)",
+      cursor: "pointer",
     });
     this.pill = pill;
     root.append(pill);
@@ -102,7 +148,6 @@ export class Badge {
     this.ro.observe(this.video);
     addEventListener("scroll", this.schedule, { capture: true, passive: true });
     addEventListener("resize", this.schedule, { passive: true });
-    this.place();
   }
 
   /** Follow the video, outside its picture; hide when it's gone, too small, off screen, or
@@ -136,5 +181,6 @@ export class Badge {
     this.host.remove();
     this.host = null;
     this.pill = null;
+    this.hinting = 0;
   }
 }

@@ -67,6 +67,8 @@ class El {
   getBoundingClientRect() { return { width: 200, height: 22 }; }
   attachShadow(opts) { this.shadow = { mode: opts.mode, children: [], append: (...c) => this.shadow.children.push(...c) }; return this.shadow; }
   append(...c) { for (const x of c) { x.parent = this; this.children.push(x); } }
+  addEventListener(type, f) { (this.on ??= {})[type] = f; }
+  fire(type, o = {}) { const e = { type, isTrusted: true, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {}, ...o }; this.on?.[type]?.(e); return e; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; }
   set innerHTML(_) { throw new Error("innerHTML used"); }
 }
@@ -83,7 +85,10 @@ Object.assign(globalThis, {
 });
 let rect = { top: 100, left: 50, width: 640, height: 360, bottom: 460, right: 690 };
 const video = { isConnected: true, getBoundingClientRect: () => rect };
-const badge = new Badge(video, doc);
+const opened = [];
+let answer = { ok: true };
+const timers = [];
+const badge = new Badge(video, doc, { onOpen: async () => { opened.push("open"); return answer; }, later: (f, ms) => { timers.push([f, ms]); return timers.length; } });
 const b = {};
 badge.show(badgeView({ level: "green", title: "Signed by <b>x</b>", lines: ["one"] }));
 const host = body.children[0], pill = host?.shadow?.children[0];
@@ -100,7 +105,28 @@ b.small = host.style.display;
 rect = { top: -900, left: 0, width: 640, height: 360, bottom: -540, right: 640 };
 badge.place();
 b.offscreen = host.style.display;
+// A click: only the viewer's own (isTrusted) opens the popup, and the page's shortcuts don't see it.
+rect = { top: 100, left: 50, width: 640, height: 360, bottom: 460, right: 690 };
+badge.place();
+b.element = { tag: pill.tag, type: pill.type };
+pill.fire("click", { isTrusted: false });
+b.untrusted = opened.length;
+b.clickStopped = pill.fire("click").stopped;
+await null; await null;
+b.trusted = opened.length;
+b.keyStopped = pill.fire("keydown", { key: " " }).stopped;
+b.textAfterOpen = pill.textContent;
+// Chrome wouldn't open the popup: the badge points to the toolbar button for a few seconds.
+answer = { ok: false };
+pill.fire("click");
+await new Promise((r) => setImmediate(r));
+b.fallback = pill.textContent;
+// The next verdict updates the same button in place: a click or keyboard focus isn't lost.
 badge.show(badgeView({ level: "red", title: "Changed since signing", lines: [] }));
+b.duringFallback = pill.textContent;
+b.sameButton = host.shadow.children[0] === pill && body.children[0] === host;
+timers.at(-1)?.[0]();
+b.afterFallback = { text: pill.textContent, background: pill.style.background };
 b.replaced = body.children.length;
 badge.show(null);
 b.cleared = { children: body.children.length, listeners: [...listeners] };
