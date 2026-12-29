@@ -821,8 +821,10 @@ includes `--registry`, so creators who register there anchor from their first vi
 - If anchoring fails (registry unreachable, key not registered yet or no longer active), the
   signed video and manifest are kept, since they're valid, just not anchored. `sign` exits 1
   so scripts notice, and the error says where the receipt would have gone and prints the
-  retry command, `framemark anchor <manifest> --key KEY.pem --registry URL`. Retry soon: the
-  registry refuses anchors from keys that are already revoked or expired.
+  retry commands: `framemark anchor <manifest> --key KEY.pem --registry URL`, then, for the
+  tagged styles, `framemark publish <manifest> --registry URL` (anchoring alone doesn't publish
+  the manifest, §4.14). Retry soon: the registry refuses anchors from keys that are already
+  revoked or expired.
 
 *Signing.* After `framemark sign --registry URL` (any `--style`, including the segment
 styles), or `framemark anchor A.manifest.json B.segments.json --key KEY.pem` for a batch, or

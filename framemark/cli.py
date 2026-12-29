@@ -270,7 +270,8 @@ def sign(
     signing time (docs/trust-registry.md §4.6), and a proof bundle (receipt plus the log proofs
     that let verifiers check the anchor offline) is written next to the manifest as
     <name>.anchor.json. Pass --no-anchor to skip that. If anchoring fails the
-    signed files are kept and sign exits 1; retry with `framemark anchor MANIFEST`.
+    signed files are kept and sign exits 1; retry with `framemark anchor MANIFEST`, then
+    `framemark publish MANIFEST` (dctmark/edgestrip), as the error shows.
     """
     from . import defaults
     from . import segment_sign
@@ -282,7 +283,8 @@ def sign(
         raise click.ClickException(f"This machine's ffmpeg has no {encoder} encoder "
                                    "(videotoolbox needs macOS). Use --encoder libx264.")
     # The built-in production default (no --registry, no FRAMEMARK_REGISTRY_URL) anchors only for
-    # creators registered there; a registry the user named fails loudly instead (below).
+    # creators registered there; a registry the user named, or an explicit --anchor/--publish,
+    # fails loudly instead (below).
     implicit = registry is None and defaults.registry_is_implicit()
     if registry is None:
         registry = defaults.default_registry()
@@ -304,13 +306,13 @@ def sign(
     video_id = video_id or input_path.stem
 
     creator_key = load_key(key, password)
-    if implicit and registry and (anchor is None or publish is None):
+    skipped = None      # the default registry, when this video isn't anchored or published there
+    if implicit and registry and not (anchor or publish) and (anchor is None or publish is None):
         ok, why = _registered_at(registry, creator_id, creator_key)
         if not ok:
-            click.secho(f"Registry    : {why}; signing without anchoring or publishing. Register at "
-                        f"{registry.rstrip('/')}/claim, then run `framemark anchor` on the manifest.",
-                        fg="yellow")
-            registry = None
+            click.secho(f"Registry    : {why}; signing without anchoring or publishing.", fg="yellow")
+            skipped, registry = registry, None
+    later_anchor, later_publish = anchor is not False, publish is not False and style in TAGGED_STYLES
     if anchor is None:
         anchor = bool(registry)
     if publish is None:
@@ -345,12 +347,14 @@ def sign(
         if anchor:
             _anchor_seal(registry, creator_id, creator_key, seg_manifest,  # type: ignore[arg-type]
                          manifest_path, key, password,
-                         None if no_overlay else output_path)
+                         None if no_overlay else output_path, publish and style in TAGGED_STYLES)
         # Last: the bundle's metadata remux (in _anchor_seal) would drop the C2PA box.
         if c2pa_record and not no_overlay:
             _embed_c2pa(output_path, input_path, creator_key, creator_id, seg_manifest, registry)
         if publish and style in TAGGED_STYLES:
             _publish_manifest(registry, seg_manifest, manifest_path)  # type: ignore[arg-type]
+        if skipped:
+            _print_later(skipped, manifest_path, key, password, later_anchor, later_publish)
         return
 
     signer = FrameSigner(creator_key, creator_id, video_id)
@@ -429,6 +433,37 @@ def sign(
     # Last: the bundle's metadata remux (in _anchor_seal) would drop the C2PA box.
     if c2pa_record and not no_overlay:
         _embed_c2pa(output_path, input_path, creator_key, creator_id, seal, registry)
+    if skipped:
+        _print_later(skipped, manifest_path, key, password, later_anchor, later_publish)
+
+
+def _registry_commands(manifest_path: Path, key_path: str, password: bool, registry: str | None,
+                       anchor: bool, publish: bool) -> list[str]:
+    """The commands that do afterwards what `sign` couldn't: anchor, then publish (the registry
+    stores a manifest only for a registered key, and anchoring alone doesn't publish it).
+    ``registry`` None leaves --registry out, for the built-in default."""
+    import shlex
+
+    where = ["--registry", registry] if registry else []
+    commands = []
+    if anchor:
+        commands.append(["framemark", "anchor", str(manifest_path), "--key", key_path, *where,
+                         *(["--password"] if password else [])])
+    if publish:
+        commands.append(["framemark", "publish", str(manifest_path), *where])
+    return [shlex.join(c) for c in commands]
+
+
+def _print_later(registry: str, manifest_path: Path, key_path: str, password: bool,
+                 anchor: bool, publish: bool) -> None:
+    """Last lines of a `sign` that skipped the default registry: how to add the video to it."""
+    commands = _registry_commands(manifest_path, key_path, password, None, anchor, publish)
+    if not commands:
+        return
+    click.secho("Not in the registry yet. Once your identity is registered "
+                f"({registry.rstrip('/')}/claim) and the registry can be reached, run:", fg="yellow")
+    for command in commands:
+        click.echo(f"  {command}")
 
 
 def _embed_c2pa(output_path: Path, input_path: Path, creator_key: CreatorKey, creator_id: str,
@@ -515,13 +550,12 @@ def _registered_at(registry: str, creator_id: str, key: CreatorKey) -> tuple[boo
 
 def _anchor_seal(registry: str, creator_id: str, creator_key: CreatorKey,
                  seal: VideoSeal | SegmentManifest, manifest_path: Path, key_path: str,
-                 password: bool, video_path: Path | None) -> None:
+                 password: bool, video_path: Path | None, publish: bool = False) -> None:
     """Anchor one freshly signed seal and write its receipt next to ``manifest_path``.
 
     On failure the signed outputs are left in place (they are valid, just not anchored) and
-    the command exits 1 with the retry command, so scripts notice."""
-    import shlex
-
+    the command exits 1 with the retry commands, so scripts notice. ``publish``: the manifest was
+    to be published next, so the retry includes that."""
     from .cli_registry import _http_post, anchor_receipt_path, write_anchor_bundle
     from .translog import key_id_for
     from .registry_client import AnchorRejected, RegistryUnavailable, anchor_seals
@@ -530,15 +564,13 @@ def _anchor_seal(registry: str, creator_id: str, creator_key: CreatorKey,
     try:
         receipt = anchor_seals(registry, creator_id, creator_key, [seal], http_post=_http_post)[0]
     except (AnchorRejected, RegistryUnavailable) as exc:
-        retry = ["framemark", "anchor", str(manifest_path), "--key", key_path, "--registry", registry]
-        if password:
-            retry.append("--password")
+        retry = "\n    ".join(_registry_commands(manifest_path, key_path, password, registry, True, publish))
         kept = ", ".join(str(p) for p in (video_path, manifest_path) if p is not None)
         raise click.ClickException(
             f"The video is signed but NOT anchored: anchoring its seal in {registry} failed: {exc}\n"
             f"  The signed files are valid and were kept: {kept}\n"
             f"  The anchor receipt would have been written to: {receipt_path}\n"
-            f"  Retry soon, while the key is still active: {shlex.join(retry)}\n"
+            f"  Retry soon, while the key is still active:\n    {retry}\n"
             f"  (or sign with --no-anchor to skip anchoring)")
     bundled = write_anchor_bundle(receipt_path, registry, creator_id, receipt,
                                   key_id_for(creator_key.public_key.to_base64()),

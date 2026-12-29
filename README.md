@@ -217,7 +217,7 @@ Upload `talk.signed.mp4` anywhere. Useful options: `--style dctmark` for a textu
 the picture instead of the strip ([styles](#marker-styles)); `--preset veryfast` or, on a Mac,
 `--encoder videotoolbox` to encode faster; `--no-publish` / `--no-anchor` to keep the
 registry out of it. If anchoring fails, the signed files are kept and `sign` prints the
-`framemark anchor` command to retry.
+commands to retry (`framemark anchor`, then `framemark publish`).
 
 **3. Look after your key:**
 
