@@ -10,13 +10,13 @@ thin strip along the bottom edge, and **dctmark**, a visible texture over the pi
 ## Picture and sound
 
 **Play these with the sound on, for at least 15 seconds.** The badge starts as green "Picture
-signed by" and settles once it has heard enough.
+signed by" and settles once it has heard enough. The signer it names is `identity.framemark.io`.
 
 | Kennedy inaugural address | edgestrip | dctmark |
 |---|---|---|
-| **Signed.** Green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/RyGY83j5dG4) | [Watch](https://youtu.be/_j1p8PKKPYM) |
+| **Signed.** Green, "Picture and sound signed by …" | [Watch](https://youtu.be/RyGY83j5dG4) | [Watch](https://youtu.be/_j1p8PKKPYM) |
 | **Two clauses of one sentence swapped in the sound; picture untouched.** Red, "Sound changed since signing" | [Watch](https://youtu.be/J52qhi79UlQ) | [Watch](https://youtu.be/cCsLmN8E_Zk) |
-| **Signed as a silent video.** Green, "Picture and sound signed by identity.framemark.io" | [Watch](https://youtu.be/4oajgOWoUV0) | [Watch](https://youtu.be/a9atmlYxptQ) |
+| **Signed as a silent video.** Green, "Picture and sound signed by …" | [Watch](https://youtu.be/4oajgOWoUV0) | [Watch](https://youtu.be/a9atmlYxptQ) |
 | **Silent video with sound added, from later in the speech.** Red, "Sound added since signing" | [Watch](https://youtu.be/4WwXanTkKuU) | [Watch](https://youtu.be/it4cQpAw6AQ) |
 
 ## Picture only
