@@ -34,7 +34,7 @@ In the repository's experiments, both recommended marks (`edgestrip`, the defaul
 
 framemark is honest about its limits. A result says "Signed by X", never "true". It proves who published a video, not that the video is real. Re-signing and bad actors with valid identities are addressed with visible signals and due process, not with claims that cryptography cannot keep.
 
-Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. The Chrome extension checks the picture and sound of videos on YouTube. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are proposed (section 11).
+Status: the signing core, the registry, anchoring, proof bundles, the manifest store and a C2PA writer are built and running at registry.framemark.io. The Chrome extension checks the picture and sound of signed videos as they play, on YouTube and on any other site a viewer turns it on for. Platform sign-in is built but not switched on yet, so today only websites can claim an identity. Mobile verification apps, reading C2PA from capture devices, and device-attested capture keys are proposed (section 11).
 
 ## 2. The problem
 
@@ -59,6 +59,7 @@ These approaches answer "where did this file come from?" while the file is intac
 
 ## 4. How framemark works
 
+<!-- repo-only -->
 ```mermaid
 flowchart LR
   A[Creator signs video<br/>Ed25519 key] --> B[Marks in the picture<br/>+ signed frame hashes]
@@ -71,12 +72,13 @@ flowchart LR
   R[Trust registry:<br/>keys bound to domains<br/>and accounts] --> V
   V --> S["Signed by X" /<br/>Changed since signing /<br/>No signature]
 ```
+<!-- /repo-only -->
 
 1. **Signing.** `framemark sign` hashes every frame and signs a segment manifest with the creator's Ed25519 key. Each frame gets a 256-bit perceptual hash and, from manifest format 3, a 4×4 grid of 64-bit tile hashes. From format 5 (framemark 0.3.0), each frame's sound gets a 33-bit perceptual hash too: 32 bits, each saying whether the energy difference between two neighboring bands of the speech range (300–3400 Hz) grows or shrinks from one 128 ms window to the next, plus one bit for whether the frame is quiet (`docs/design-30-audio.md`). The manifest travels in the MP4, in a sidecar file, and in the registry's manifest store.
 2. **Marks that survive re-encodes.** The default style, `edgestrip`, paints a thin coded strip along the bottom edge, 1/90 of the frame height (8 px at 720p, 21 px on a 1920-tall phone video), carrying a short video tag and the exact frame number. `dctmark` spreads a low-frequency pattern over the picture (PSNR about 37 dB), which shows as a visible texture and carries the video tag and the segment position. `phash` adds nothing to the picture and relies on the signed hashes alone. A verifier reads the tag, fetches the manifest by tag from the registry or a mirror, and compares each frame's hashes with the signed ones (`docs/verification-markers.md`). The choice is a trade between the picture and the mark (§7): `edgestrip` leaves the picture alone apart from a visible strip, which a player can hide once it has read it, `dctmark` leaves the frame clear of any graphic but adds a visible texture to all of it, and a `phash` copy carries no tag, so once a platform strips its metadata it can't be looked up. Cropping the bottom edge off breaks either tag, and covering the strip removes `edgestrip`'s; such a copy can't be looked up by its tag, so it shows no badge rather than a false one.
-3. **The trust registry.** Creators bind keys to identities by proving a domain (DNS or `.well-known`) or by signing in to a platform account. Each event is a signed record in an append-only Merkle log with signed tree heads, inclusion and consistency proofs, witness cosigning and mirrors. The registry handles freshness checks, revocation, disputes, lookalike-name detection based on Unicode TR39 confusables, and a 72-hour time-lock on identity takeovers (`docs/trust-registry.md` §4).
+3. **The trust registry.** Creators bind keys to identities by proving a domain (DNS or `.well-known`) or by signing in to a platform account. Each event is a signed record in an append-only Merkle log with signed tree heads, inclusion and consistency proofs, mirrors, and support for outside witnesses (none run yet, section 5). The registry handles freshness checks, revocation, disputes, lookalike-name detection based on Unicode TR39 confusables, and a 72-hour time-lock on identity takeovers (`docs/trust-registry.md` §4).
 4. **Anchoring.** When a registry is configured, signing anchors the video's seal hash in the log, much as RFC 3161 timestamping does. An anchored video keeps verifying after its key expires or is rotated. Signing also writes a proof bundle, kept next to the video and inside the MP4, so verification works offline (§4.6).
-5. **Verifying on the viewer's device.** The CLI, the SDK, the desktop player and the viewer all verify locally. The platform can withhold or alter a file, but it cannot forge a signature, and alterations show up as failures. Results read "Signed by <name>", an amber "except where something is drawn over it" for overlays, "Changed since signing" for edits, "Sound changed since signing" when the picture matches but the soundtrack doesn't, and a gray "No signature" for unsigned footage. Unsigned footage is never labeled fake.
+5. **Verifying on the viewer's device.** The CLI, the SDK, the desktop player and the viewer all verify locally. The platform can withhold or alter a file, but it cannot forge a signature, and alterations show up as failures. Results read "Signed by example.org", an amber "except where something is drawn over it" for overlays, "Changed since signing" for edits, "Sound changed since signing" when the picture matches but the soundtrack doesn't, and a gray "No signature" for unsigned footage. Unsigned footage is never labeled fake.
 
 ## 5. Security model and honest limits
 
@@ -96,7 +98,7 @@ The open limit: a cropped, mirrored or heavily overlaid re-sign still defeats th
 
 **Edits inside the frame.** Format-3 manifests require the central tiles to match even when the whole-frame hash passes. That catches face-sized swaps (section 7). Below 240 rows, frames get the whole-frame check only.
 
-**Adoption by ordinary people.** The person filming a protest on a phone is the least likely to register a domain and run a CLI. framemark's answers are a hosted signing service (built), platform sign-in identities (built), and, planned, pseudonymous and device-attested `device:` identities plus reading C2PA from capture devices (roadmap P8). Unsigned video will be the normal case for years, so the interface treats it as neutral.
+**Adoption by ordinary people.** The person filming a protest on a phone is the least likely to register a domain and run a CLI. framemark's answers are a hosted signing service (built), platform sign-in identities (built, not switched on yet), and, planned, pseudonymous and device-attested `device:` identities plus reading C2PA from capture devices (roadmap P8). Unsigned video will be the normal case for years, so the interface treats it as neutral.
 
 ### What a viewer is told about each claim
 
@@ -157,7 +159,7 @@ framemark uses only standard, widely reviewed primitives, through the Python `cr
 
 **Keys held by the service.** For hosted signing, the server makes one Ed25519 key per delegation and keeps it in its database. The creator authorizes that key with a signed `delegate` record, and verifiers show the result as "`<operator>` for `<creator>`". Anyone who can read that database can sign as that delegation until it expires, reaches its video limit or is revoked (`docs/trust-registry.md` §4.2). The registry's log key never changes: every client pins it, and a new key would mean a new log.
 
-**Trust in the registry is checked, not assumed.** A client verifies inclusion and consistency proofs against the pinned log key, so the operator can't rewrite or fork history without the proofs failing, and witnesses cosign tree heads. Identity proofs must be fresh: a domain binding that hasn't been re-checked within 30 days isn't trusted. A revoked key stops verifying new videos, while videos anchored before the revocation, or before the theft if the revocation gives its time, keep verifying. Taking over an identity waits 72 hours, so its owner can contest it.
+**Trust in the registry is checked, not assumed.** A client verifies inclusion and consistency proofs against the pinned log key, so the operator can't rewrite history a client has already seen without the proofs failing. Showing different clients different logs is what outside witnesses would catch; the software for them is built, but none run yet (section 5). Identity proofs must be fresh: a domain binding that hasn't been re-checked within 30 days isn't trusted. A revoked key stops verifying new videos, while videos anchored before the revocation, or before the theft if the revocation gives its time, keep verifying. Taking over an identity waits 72 hours, so its owner can contest it.
 
 **Quantum computers.** Ed25519, like all elliptic-curve signatures in wide use today, would not resist a large quantum computer. Every signed format carries a version, so a post-quantum signature such as ML-DSA (FIPS 204) [R19] can be added next to Ed25519 without making existing videos unverifiable. NIST deprecates EdDSA after 2030 and disallows it after 2035 [R21]. Adding ML-DSA alongside Ed25519 is planned for 2027 (section 11); the disclosure at the top of this paper summarizes the current news.
 
@@ -214,7 +216,7 @@ framemark complements C2PA. It does not compete with it.
 
 - **Governments and public agencies.** The first users we expect, because when official video can't be trusted, people stop believing true information along with false. An agency signs briefings, emergency instructions and public statements under its own domain (a `.gov` address, say). A clip of an official that circulates on TikTok or X can then be checked against the agency's signature, and an altered copy fails. Anchoring keeps the archive verifiable across key rotations and changes of administration. Two limits apply here as everywhere (section 5): a signature shows the agency published the video, not that what it says is true, and a deepfake of an official is simply unsigned, so the protection depends on the agency signing all of its official video and saying so.
 - **Newsrooms.** Sign every published clip under the organization's domain. A clip that circulates on TikTok or X can still be checked against the newsroom's manifest, and an altered copy fails. Anchoring keeps the archive verifiable after key rotations.
-- **Creators.** Sign under a platform account or a domain, so that re-uploads under another name are flagged by the "First signed by" index and by lookalike-name warnings.
+- **Creators.** Sign under a domain today, or a platform account once sign-in is switched on, so that re-uploads under another name are flagged by the "First signed by" index and by lookalike-name warnings.
 - **Platforms.** Verify on ingest, show a label, and keep the client-side check available, so viewers do not have to take the label on trust. The C2PA record lets existing Content Credentials pipelines read framemark-signed video.
 - **Courts and fact-checkers.** Proof bundles give an offline, self-contained chain: signature, identity record, log inclusion proof and anchor time. That evidence of who published what, and when, can be checked without contacting framemark.
 
@@ -235,8 +237,8 @@ In the repository, and running at registry.framemark.io:
 
 - **Signing.** Frame-by-frame Ed25519 signing with six marker styles, `edgestrip` by default. Manifest format 3 adds tile hashes for the interior-tile check (#16). Format 4 signs a center crop window per frame, so vertical and square copies verify as "cropped" (#24). Format 5 signs the sound with the picture, a perceptual hash per frame (#30). Signing can also write signed "derived from" records (#24) and a C2PA record. 1080p30 signs in about real time (#21).
 - **Verification.** Overlays read as PARTIAL, never a plain pass, in the CLI, SDK and `/v1/verify` (#18). Letterbox and pillarbox bars are removed before checking. A position-free frame index finds trimmed copies and centered crops (P7). Foreign framemark marks are reported, lookalike names are flagged (UTS #39), and results say "Signed by", never "Verified".
-- **Trust registry.** A Merkle log with signed tree heads, witness cosigning and mirrors. Identities from domain proofs and platform sign-in, with freshness reminders, revocation, disputes and a 72-hour takeover time-lock. Anchoring by default, and offline proof bundles in the MP4. A manifest store by video tag and a "first signed by" index. Clients fall back to a public mirror when the registry is down (#26). Every audited trust path has an abuse-case test (#17, #19).
-- **Clients.** The `framemark` CLI and Python SDK on PyPI (#12). The Chrome extension, in the Chrome Web Store with a reproducible build, checks YouTube videos' picture and sound as they play and marks trimmed copies as excerpts (#20, #30).
+- **Trust registry.** A Merkle log with signed tree heads, a mirror, and witness software (no outside witness runs yet, #14). Identities from domain proofs, and from platform sign-in once it is switched on, with freshness reminders, revocation, disputes and a 72-hour takeover time-lock. Anchoring by default, and offline proof bundles in the MP4. A manifest store by video tag and a "first signed by" index. Clients fall back to a public mirror when the registry is down (#26). Every audited trust path has an abuse-case test (#17, #19).
+- **Clients.** The `framemark` CLI and Python SDK on PyPI (#12). The Chrome extension, in the Chrome Web Store with a reproducible build, checks signed videos' picture and sound as they play, on any site the viewer turns it on for, and marks trimmed copies as excerpts (#20, #30).
 
 ### Planned or open
 
