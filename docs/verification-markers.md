@@ -88,6 +88,9 @@ Notes on reading the table:
   measure the marker's own distortion. The markers that cover part of the
   picture have low PSNR because they replace pixels outright; the number says
   nothing about how distracting they are.
+* **After encoding, on another clip.** On a 720p60 example (NASA SVS 5570, Earth), the signed
+  file measured against the unsigned one gave about 36 dB for `dctmark` and about 40 dB above
+  the strip for `edgestrip`, where the only change is one H.264 encode.
 * **The legacy schemes got an assist.** `qr`, `chromawave` and `pixelcode` are
   tied to the master's pixel grid, so for the 480p/360p rows the frame was resized
   back to 1280×720 before decoding. A real verifier would have to guess that size.
@@ -772,6 +775,11 @@ the whole stack signed 1080p with 8 workers in 27 s against 39–48 s for step 2
   (decode, copy into shared memory, pipe to ffmpeg) and the encoder are the largest parts.
 
 Raw results: `docs/bench/sign-300f.{json,md}`.
+
+A run that adds 4K (dctmark, 8 workers, best of 3) is in `docs/bench/sign-300f-2026-12.md`:
+9.6, 16.2, 28.7 and 106.3 ms per frame at 480p, 720p, 1080p and 2160p, so 4K signs at 0.31×
+real time. It ran on an M3 Max (16-core CPU) with 64 GB of RAM while other work was running,
+so the figures are conservative.
 
 ### By style: dctmark vs. edgestrip
 
