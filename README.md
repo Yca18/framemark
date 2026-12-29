@@ -26,8 +26,10 @@ Creators sign with a key tied to an identity they proved (a domain they control)
 survives a re-upload to a video platform, a re-encode or a resize, and any copy can also be checked with
 the CLI, the bundled players or the SDK.
 
-> **Status: alpha.** The signing format and the public registry are live and in use. Expect
-> rough edges, and read the [Trust model](#trust-model) before relying on a result.
+> **Status: a proof of concept, and a request for comments.** framemark proposes an open standard for
+> verifying who a video's picture and sound came from. The signing format and the public registry are
+> live and in use, but expect rough edges, and read the [Trust model](#trust-model) before relying on a
+> result. Comments on the design are welcome as [issues](https://github.com/Yca18/framemark/issues).
 
 ## Contents
 

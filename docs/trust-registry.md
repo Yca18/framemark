@@ -54,15 +54,12 @@ domain check are proposed (`ROADMAP.md` #14, #29); none run yet.
 
 The model for running it is Let's Encrypt: free, automated issuance, proved with the same
 kinds of evidence as ACME (a DNS record or a `.well-known` file), with every binding in a
-public log. Today the registry is a starting point, one hosted service plus a static mirror
-on separate hosting, both run by the project, and the high availability a standard needs is work still to do. Its server code is
+public log. framemark is a proof of concept (see the [white paper](whitepaper.md)): today the
+registry is one hosted service plus a static mirror on separate hosting, both run by the
+project, and the high availability a standard needs is work still to do. Its server code is
 not public yet because it holds abuse defenses (rate limits, lookalike-name detection) that
 are easier to get around once published; the intent is to publish it once those are split
 out. Clients check every answer against the log, whatever code the server runs.
-
-framemark is meant as a fully working starting point for an open standard for signed,
-verifiable media, to move the conversation forward. If the community builds something
-better, or a standards body takes the format further, that is a good outcome.
 
 | TLS | framemark |
 |---|---|

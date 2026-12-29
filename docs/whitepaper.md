@@ -6,6 +6,8 @@
 
 White paper · November 2026, updated December 2026 · Sources checked 2026-11-29/30 and 2026-12-08. framemark's own figures come from its [repository](https://github.com/Yca18/framemark); each one names the doc or script it comes from.
 
+> **Status: a proof of concept, and a request for comments.** framemark works today, but its purpose is to start a discussion. Read this paper as you would an RFC: it proposes an open standard for verifying who a video's picture and sound came from. It hasn't been submitted to a standards body. The open problems are in section 5, and comments, objections and better ideas are welcome as [GitHub issues](https://github.com/Yca18/framemark/issues). If the community builds something better, or a standards body takes it further, that is a good outcome. Whatever changes here, videos already signed are meant to keep verifying.
+
 ## 1. Summary
 
 People can no longer tell from the pixels whether a video is what it claims to be. The industry's answers so far are metadata that records where a file came from (C2PA Content Credentials [R1]) and labels that platforms apply on their own servers [R9, R10, R11]. Both break in the same place: social platforms re-encode, resize and crop uploads, which strips metadata and changes the pixels.
@@ -17,11 +19,9 @@ framemark signs video frame by frame, picture and sound, in a form that survives
 
 **A result says "Signed by X", never "true".** It shows who signed a video and whether it still matches, not that what it shows is real.
 
-**Status.** Signing, the registry, its log and the Chrome extension are running today. The extension checks signed videos as they play, on YouTube and on any other site a viewer turns it on for. Only websites can claim an identity for now: platform sign-in is built but not switched on. Checking on phones is proposed, not built.
+**What runs today.** Signing, the registry, its log and the Chrome extension. The extension checks signed videos as they play, on YouTube and on any other site a viewer turns it on for. Only websites can claim an identity for now: platform sign-in is built but not switched on. Checking on phones is proposed, not built.
 
 The signing tool, verifier, SDK and extension are open source (MIT), and the registry's records are public data. The registry's server code isn't public yet, because it holds abuse defenses, such as rate limits and lookalike-name detection, that are easier to get around once published. We would like to publish it once those are split out. Either way, every client checks the server's answers against the public log.
-
-framemark is meant as a working starting point for an open standard for signed video. If the community builds something better, or a standards body takes it further, that is a good outcome.
 
 ## 2. The problem
 
