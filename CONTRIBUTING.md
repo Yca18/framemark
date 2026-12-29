@@ -163,6 +163,6 @@ extension) maps the same statuses to the same level:
 - Planned work is in `ROADMAP.md`, cited elsewhere as "roadmap #N"; numbers never change.
   Move an item to Done when it ships.
 - Design decisions go in `docs/trust-registry.md` (numbered sections; mark proposals as pending
-  until adopted). Update `README.md` and `docs/getting-started.md` if user-facing behavior
-  changes.
+  until adopted). Update `README.md`, `docs/getting-started.md` (the steps) and
+  `docs/cli-reference.md` (options and results) if user-facing behavior changes.
 - Releases: `docs/releasing.md`. Only the maintainer tags releases.

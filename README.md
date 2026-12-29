@@ -415,6 +415,7 @@ copies (first, middle or last frames dropped; re-signed with another key) and ve
 | Document | What's in it |
 |---|---|
 | [Getting started](https://github.com/Yca18/framemark/blob/main/docs/getting-started.md) | Install, register, sign, verify, rotate and revoke, step by step |
+| [Command-line reference](https://github.com/Yca18/framemark/blob/main/docs/cli-reference.md) | More options, what each result and exit code means, and fixes for common errors |
 | [White paper](https://github.com/Yca18/framemark/blob/main/docs/whitepaper.md) | What framemark can and can't do today, with measurements |
 | [Trust registry](https://github.com/Yca18/framemark/blob/main/docs/trust-registry.md) | The protocol: identities, the log, anchoring, witnesses, mirrors |
 | [Verification markers](https://github.com/Yca18/framemark/blob/main/docs/verification-markers.md) | The six marker styles compared, with screenshots and benchmarks |
