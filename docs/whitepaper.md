@@ -62,16 +62,16 @@ flowchart LR
 <!-- /repo-only -->
 
 1. **Signing.** `framemark sign` takes a perceptual hash of every frame: 256 bits for the whole frame and 64 bits for each tile of a 4×4 grid. Each frame's sound gets a 33-bit hash (`docs/design-30-audio.md`). The hashes go into a manifest signed with the creator's Ed25519 key, which travels in the MP4, in a file next to it, and in the registry.
-2. **A tag in the picture.** When a platform strips the metadata, a tag in the picture lets a verifier find the manifest again. There are three styles:
+2. **A tag in the picture.** When a platform strips the metadata, a tag in the picture lets a verifier find the manifest again. Three styles are meant for sharing:
 
     - `edgestrip`, the default, paints a thin coded strip along the bottom edge, 1/90 of the frame's height, and leaves the rest of the picture alone. It carries the tag and the exact frame number.
     - `dctmark` spreads a pattern over the whole picture. There is no strip, but it shows as a visible texture, strongest on smooth and dark areas.
     - `phash` adds nothing, so a copy that has lost its metadata can't be looked up by a tag.
 
-    Cropping off the bottom edge breaks either tag, and covering the strip breaks `edgestrip`'s. Such a copy shows no badge rather than a false one.
+    Cropping off the bottom edge breaks either tag, and covering the strip breaks `edgestrip`'s. Such a copy shows no badge rather than a false one. Three older styles (`qr`, `chromawave`, `pixelcode`) are kept for compatibility and fail most platform re-encodes.
 
 3. **The registry.** Creators tie keys to identities by proving a domain, with a DNS record or a file on the site. Each event is a signed record in an append-only Merkle log. The registry also handles re-checks, revocation, disputes, lookalike names, and a 72-hour wait on identity takeovers (`docs/trust-registry.md` §4).
-4. **Anchoring.** Signing also records the video in the log, much like a timestamp, so it keeps verifying after its key expires or is replaced. A proof bundle, kept in the MP4 and next to it, lets it be checked offline.
+4. **Anchoring.** Signing also records the video in the log, much like a timestamp, so it keeps verifying after its key expires or is replaced. A video that wasn't anchored turns amber once its key is replaced, and fails once the key is revoked or expires. A proof bundle, kept in the MP4 and next to it, lets it be checked offline.
 5. **Checking on the viewer's device.** A platform can withhold or alter a file, but it can't forge a signature, and alterations show up as failures. Results read "Signed by example.org", amber for part of a video or for something drawn over it, "Changed since signing" for edits, "Sound changed since signing" when only the sound doesn't match, and a gray "No signature" for unsigned video. Unsigned video is never called fake.
 
 ## 5. What a check tells you, and what it can't
@@ -91,7 +91,8 @@ A check that didn't happen is listed as "Not checked" or "Couldn't check", with 
 
 - Show which registered identity signed a video, and that its frames and sound are the ones signed, after the re-encoding, resizing, letterboxing and captions that social platforms apply (section 7).
 - Let anyone check that on their own device, against a public log.
-- Keep an anchored video verifiable after its key expires, is replaced or is revoked.
+- Show when sound was replaced, dubbed, shifted against the picture, or added to a video that was signed silent.
+- Keep a video verifiable after its key expires, is replaced or is revoked, if it was anchored while the key was valid.
 
 ### What it can't do yet
 
@@ -103,12 +104,12 @@ Work that would address these is noted by its number on the [roadmap](https://gi
     - Lookalike names are flagged, such as `a1ice.test` for `alice.test`.
     - A second framemark mark found in the picture is reported.
     - "First signed by" flags a re-signed copy or clip of a video someone else anchored earlier. Cropping, mirroring or heavy overlays still defeat it.
-    - An honest re-publisher can sign a "derived from" record that names the source (#24).
+    - An honest re-publisher can sign a "derived from" record that names the source (#24). It shows amber if the frames don't match that source.
 
     Still open: an abuse policy with public flags (P4), and signed statements of whether a video was captured, edited or generated (P5).
 
 3. **Edited copies verify only in part.** Trims, overlays, and vertical or square center crops are handled. A crop of a video signed at 720p or more shows amber "cropped" and can be found with no tag left (#24). Crops well off center or zoomed, mirrored copies, split screens and picture-in-picture still fail. Reactions and compilations verify as their re-publisher's work. Below 240 rows, a frame gets only the whole-frame check, which can miss a small swap.
-4. **It isn't where most people watch.** Most social video is watched in phone apps, which a third party can't inspect. The extension covers desktop browsers, but not DRM-protected players. Until a platform or operating system does the checking, it is something a viewer has to choose (P9). Signing is also still a job for someone with a website and a command line. Hosted signing is built, and platform sign-in is built but not switched on.
+4. **It isn't where most people watch.** Most social video is watched in phone apps, which a third party can't inspect. The extension covers desktop browsers, but not DRM-protected players. Until a platform or operating system does the checking, it is something a viewer has to choose (P9). Signing is also still a job for someone with a website and a command line. That leaves out most people who film something important on a phone, and anyone who can't safely give their name. Hosted signing is built, platform sign-in is built but not switched on, and pseudonymous identities are proposed (P8).
 5. **It doesn't show who filmed it.** Signing happens after editing, on the creator's computer, and nothing ties the pixels to a camera or a moment. Proposed: reading C2PA records from cameras, and keys that a device vouches for (P8).
 6. **An identity is only as strong as its proof and its key.** A domain proof shows control of a domain, not who a person or organization is.
 
@@ -139,7 +140,7 @@ framemark uses only standard, widely reviewed methods, through the Python `crypt
 - **The tag in the picture is a hint, not proof.** It isn't signed, and anyone can copy it. It only tells a verifier which manifest to compare with. Unrelated videos can share its 16-bit video tag, so the frame hashes decide the match.
 - **Matching a frame is a similarity test.** The signed hash is as strong as Ed25519, but a shown frame matches it within a distance: 12 of 256 bits for the whole frame. That is what lets a re-encoded copy pass. Someone able to craft images could in principle make a different picture with a matching hash. The tile hashes and the signed frame order narrow what such a picture can be (section 7).
 
-**The life of a key.** A creator makes a key on their own computer and registers only its public half. To replace it, the old and new keys both sign the change. A stolen key is revoked, with the time it was taken if that is known: videos anchored before then keep verifying, and everything else it signed stops. If a key is lost, a fresh domain proof replaces it after a 72-hour wait, during which a current key can block the change. A domain that hasn't been re-checked within 30 days isn't trusted.
+**The life of a key.** A creator makes a key on their own computer and registers only its public half. To replace it, the old and new keys both sign the change. A stolen key is revoked, with the time it was taken if that is known: videos anchored before that time keep verifying (before the revocation, if no time is given), and everything else it signed stops. If a key is lost, a fresh domain proof replaces it after a 72-hour wait, during which a current key can block the change. A domain that hasn't been re-checked within 30 days isn't trusted.
 
 **Hosted signing** is the exception: the server makes and keeps a key for each creator who authorizes it. Results then read "`<operator>` for `<creator>`". Anyone who can read the server's database could sign as that creator until the permission expires, reaches its video limit or is revoked (`docs/trust-registry.md` §4.2).
 
@@ -167,7 +168,7 @@ Most rows use one public-domain Apollo 11 clip, and the platform copies are simu
 - Swapping a face-sized area in the center (20% of the width and height) passes on 0–1% of frames, down from 84–89% before the center tiles were required to match. On copies cropped to vertical it passes on about 5%. One failing frame is enough to fail the video.
 - 34.3% of frames in the benchmark clip match another frame more than 2 seconds away. That is why frame order comes from the tag and from continuity, not from the hash alone.
 
-**Sound** (`docs/design-30-audio.md`): all 70 honest copies of seven clips match, across AAC, HE-AAC, Opus and MP3 down to 32 kbit/s and loudness changes, and so do YouTube's own three streams of a signed clip. Every edit tested is caught except turning one word up or down: words swapped, replaced, inserted or removed, a dubbed voice, sound shifted against the picture, and a 400 ms mute.
+**Sound** (`docs/design-30-audio.md`): all 70 honest copies of seven clips match, across AAC, HE-AAC, Opus and MP3 down to 32 kbit/s and loudness changes, and so do YouTube's own three streams of a signed clip. Every edit tested is caught except turning one word up or down: words swapped, replaced, inserted or removed, a dubbed voice, sound shifted against the picture, and a 400 ms mute (shown as amber "muted").
 
 **Picture quality.** `edgestrip` covers 1.1% of the picture along the bottom edge and leaves the rest to the video encoder. `dctmark` changes all of it (37.4 dB PSNR, SSIM 0.946). That is why `edgestrip` is the default.
 
