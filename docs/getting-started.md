@@ -311,7 +311,7 @@ framemark sign talk.mp4 --key my-key.pem --creator-id example.test --output talk
 ```
 Video       : talk.mp4  (854×480 @ 30.000 fps, ~600 frames)
 Creator     : example.test  |  Video ID: talk
-Style       : dctmark
+Style       : edgestrip
 Signed 600 frames in 20 segments.
 Sound        : signed (one audio hash per frame)
 Signed video : talk.signed.mp4  (manifest also in MP4 metadata)
@@ -486,7 +486,7 @@ exit code. The players check the picture only: use `verify` or the extension for
 | **Red** | (picture only) | `FAIL` (1), "the picture matches, but the sound was changed" | The sound was replaced, cut, spliced or dubbed, is out of sync with the picture, or was added to a video signed silent. |
 | **Gray** | No framemark signature | `FAIL` (1) | Nothing to check: the video was never signed, or the tag was destroyed. |
 
-"First signed by X on <date>" in amber means the same footage was anchored earlier by
+"First signed by X on 2026-11-30" in amber means the same footage was anchored earlier by
 another creator. That's evidence of an earlier signature, not proof of who made it.
 
 "Clip of X's video" next to "Signed by Y" means Y signed a clip and declared X's video as its
