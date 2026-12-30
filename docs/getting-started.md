@@ -127,7 +127,7 @@ a container image, and revoke the key if the machine is ever compromised.
 
 This lists your key under your website in the public record. The
 [claim page](https://registry.framemark.io/claim) walks you through it: choose **A website or
-organization**, create or load your key, enter your domain, and press **Show me what to add**. Then add
+organization**, create or load your key, enter your domain, and press **Show setup steps**. Then add
 one of these to your website and press **Check**:
 
 - **a DNS record:** a `TXT` record named `_framemark` with the value the page shows. It can take a few
